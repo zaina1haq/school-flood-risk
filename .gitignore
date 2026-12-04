@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+data/raw/
+data/processed/
+data/external/
+papers/*.pdf
+.ipynb_checkpoints/
