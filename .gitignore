@@ -229,3 +229,6 @@ papers/*.pdf
 
 # macOS
 .DS_Store
+
+# Personal notes
+START_HERE.md
