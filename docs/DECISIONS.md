@@ -10,7 +10,7 @@ Each section has one owner, who is the only person who edits it. Everything here
 | 2 | Master grid | The grid of `wb_S.tif`: 653 columns × 1338 rows, 100 m cells, top-left E 138,561 / N 217,338. Every new raster must match it cell for cell |
 | 3 | School ID | `school_id`, text, `NBL-0001`, `NBL-0002`, … plus `source` (`OSM`, `MOE2015`, `GEOMOLG`) and `source_id` (original ID). Never regenerate IDs once shared |
 | 4 | Formats | Vector GeoPackage (.gpkg); raster GeoTIFF; tables CSV UTF-8 (`utf-8-sig` so Arabic opens in Excel); maps PNG 200 dpi |
-| 5 | File names | lower_case_with_underscores; step suffixes (`_raw`, `_clean`); notebooks `0x_zaina_…`, `1x_basmala_…` |
+| 5 | File names | lower_case_with_underscores; step suffixes (`_raw`, `_clean`); notebooks numbered by owner: `0x_*.ipynb` = Zaina, `1x_*.ipynb` = Basmala |
 
 ## Ownership
 
@@ -33,7 +33,7 @@ Each section has one owner, who is the only person who edits it. Everything here
 
 ## 3. Nablus school layer (B3) [Basmala, 5 Dec 2026]
 
-Source: HOT OSM export, snapshot 2026-12-02. Notebook: `notebooks/11_basmala_schools.ipynb`. Counts at each step: `results/school_cleaning_log.csv`.
+Source: HOT OSM export, snapshot 2026-12-02. Notebook: `notebooks/11_schools.ipynb`. Counts at each step: `results/school_cleaning_log.csv`.
 
 1. **Scope.** Pilot area = Nablus Governorate, COD-AB ADM2 `PS0115` (605 km²). Kindergartens, colleges and universities are excluded, matching the PCBS definition of a school.
 2. **`building=school` features.** This export stores `amenity` and `building` as separate features. In Nablus, 48 of the 56 features tagged only `building=school` lie inside or within 100 m of a known school (they are its buildings) and were dropped. The other 8 were kept as possible extra schools (`tag_src = building`).
@@ -45,7 +45,7 @@ Source: HOT OSM export, snapshot 2026-12-02. Notebook: `notebooks/11_basmala_sch
 
 ## 4. Second school layer: Ministry of Education / UNICEF 2015 [Basmala, 5 Dec 2026]
 
-Notebook: `notebooks/13_basmala_moe2015_schools.ipynb`.
+Notebook: `notebooks/13_moe2015_schools.ipynb`.
 
 1. Clipped to the same COD-AB Nablus polygon: **323 schools** (230 in the Nablus education directorate, 90 in South Nablus, 3 listed under Salfit). No duplicate school codes.
 2. **IDs:** `NBL-1001` onwards (`source = MOE2015`, `source_id = schid`), so they never collide with the OSM IDs `NBL-0001…`.
