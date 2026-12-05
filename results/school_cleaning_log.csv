@@ -1,0 +1,13 @@
+﻿step,count,note
+"raw export, all Palestine",6174,"kindergartens, schools, colleges, universities; points + polygons"
+amenity=school (all Palestine),3167,
+"building=school only, no amenity (all Palestine)",1945,candidates; most are buildings of known schools
+amenity=school in Nablus,246,clipped to nablus_governorate.gpkg (COD-AB)
+building-only in Nablus,56,clipped to nablus_governorate.gpkg (COD-AB)
+building-only dropped (inside/within 100 m of a known school),48,
+building-only kept as possible extra schools,8,tag_src = building
+candidate schools before de-duplication,254,"{'point': 198, 'polygon': 56}"
+removed as duplicates (point/polygon ≤50 m = same school),23,see duplicates_review_nablus.csv
+points kept as separate schools sharing a campus,7,different names within 50 m of one building
+"of which Hebrew-named (Israeli settlement schools, not in PCBS)",14,flag only; unnamed ones cannot be identified
+FINAL schools_nablus_clean.gpkg,231,15 without a name

@@ -1,0 +1,12 @@
+# Data sources
+
+One row per dataset in `data/raw/`. Files live on the shared Drive (`school-flood-data/`), not in Git.
+
+| Dataset | Owner | URL / origin | Licence | Downloaded | CRS | Features / size | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| FHI and S rasters (`wb_FH.rar`: `wb_fhi.tif`, `wb_S.tif` + auxiliary files) | Zaina | Dr. Sameer Shadeed (Shadeed 2019 FHI; S from the 2010 SCS-CN study) | Given for the course project | 2026-12 | EPSG:28191 | 653 × 1338 cells, 100 m | FHI float32 1.83–7.51, NoData −3.4e38; S uint16 90–946 mm, NoData 65535. `data/raw/wb_FHI/` |
+| HOT OSM Education Facilities, State of Palestine (GeoPackage) | Basmala | https://data.humdata.org/dataset/hotosm_pse_education_facilities | ODbL, © OpenStreetMap contributors | 2026-12-05 (OSM snapshot 2026-12-02) | EPSG:4326 | 6,174 (4,117 polygons, 2,055 points, 2 multipolygons) | One .gpkg with points and polygons; includes kindergartens, colleges, universities. `data/raw/schools/hotosm_pse_education_facilities_osm.gpkg` |
+| OCHA COD-AB, State of Palestine administrative boundaries (Ministry of Planning), SHP | Basmala | https://data.humdata.org/dataset/cod-ab-pse | HDX, public | 2026-12-05 (valid_on 2023-10-19, v01) | EPSG:4326 | ADM2: 16 governorates | Nablus = `PS0115`, 605 km². `data/raw/boundaries/pse_admin2.shp` |
+| PCBS: Distribution of Schools by Supervising Authority, Region and Governorate, 2011/2012–2024/2025 | Basmala | https://www.pcbs.gov.ps/Portals/_Rainbow/Documents/Schools_en.html | PCBS, public | 2026-12-05 | – (table) | 89 rows | Source inside the table: MoEHE education survey database, 2025. "School" excludes kindergartens. `data/raw/pcbs/pcbs_schools_2011-2024.xlsx` |
+| MoE/UNICEF West Bank schools (2015), SHP | Basmala | https://data.humdata.org/dataset/0306a338-951c-45ec-a9b1-184a0f099d05 | HDX, public | 2026-12-05 | EPSG:4326 | 2,359 points | Official 8-digit school code `schid`, Arabic and English names, locality, education directorate (`districtna`; not the same as governorate). 323 in Nablus Governorate. `data/raw/schools_moe2015/schools_WB.shp` |
+| Open-Meteo forecast, 3 Nablus schools (past 5 days + 3 forecast days, hourly precipitation) | Basmala | https://api.open-meteo.com/v1/forecast (request in `notebooks/14_basmala_openmeteo.ipynb`) | CC BY 4.0, non-commercial free tier; credit "Weather data by Open-Meteo.com" | 2026-12-05 | EPSG:4326 (model grid points) | 3 locations × 192 hours | `data/external/openmeteo_nablus_72h.json` |
