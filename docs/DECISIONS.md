@@ -1,6 +1,19 @@
 # Decisions
 
-Each section has one owner, who is the only person who edits it. Everything here is provisional until the meeting on Sunday 6 December 2026.
+Each section has one owner, who is the only person who edits it.
+
+**Decision records:**
+- Professors (meeting of Sunday 6 Dec 2026): `docs/MEETING_2026-12-11_DECISIONS.md`.
+- Team decisions (11 Dec 2026): `docs/TEAM_DECISIONS_2026-12-11.md`.
+- Plan: `docs/PLAN.md`.
+
+The conventions below remain valid.
+
+**Git workflow (agreed 11 Dec 2026):**
+- Zaina works on `zaina` and Basmala on `basmala`.
+- `main` is the shared integration branch.
+- Completed and validated work goes into `main` through a Pull Request, after the other person has reviewed it.
+- Nobody commits, pushes, merges or switches branches on someone else's behalf.
 
 ## 1. Conventions (agreed for the weekend, from the Shared Plan, 4 Dec 2026) [both]
 
@@ -14,7 +27,8 @@ Each section has one owner, who is the only person who edits it. Everything here
 
 ## Ownership
 
-- Zaina: rasters (FHI, S, CN, runoff, DEM). Basmala: vectors, PCBS, Open-Meteo, papers.
+- **Zaina:** rasters (FHI, S, CN), rainfall, runoff, MCP server, assistant (LLM ↔ MCP).
+- **Basmala:** school layers, PCBS import and crosswalk, RAG index, layer catalogue, Streamlit chat-and-map interface.
 - Each person edits only her own notebooks.
 
 ## 2. Rasters and runoff [Zaina]
@@ -30,6 +44,12 @@ Each section has one owner, who is the only person who edits it. Everything here
   for older land-use data.
 - **Decision:** treat both rasters as EPSG:28191 and **assign it explicitly** when reading them
   (e.g. `crs="EPSG:28191"` in Python, Set Layer CRS in QGIS). Do not rely on the file's CRS.
+
+### 2026-12-11 — FHI classification rule (Zaina, team decision T2)
+
+- **Breaks:** 3.77 / 4.63 / 5.13 / 5.65, recomputed by Jenks on all valid cells. This is Dr. Shadeed's method; the numbers were not published.
+- **Rule:** round FHI to 2 decimals; a value equal to a break goes to the **lower** class; NoData → class 0.
+- **Code:** `src/fhi.py` (Step 1.2). Every notebook uses this function and never re-implements it.
 
 ## 3. Nablus school layer (B3) [Basmala, 5 Dec 2026]
 

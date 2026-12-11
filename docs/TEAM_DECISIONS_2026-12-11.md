@@ -1,0 +1,79 @@
+# Team decisions
+
+**Decided by:** Zaina and Basmala, 11 December 2026.
+**Basis:** the professors' decisions (`docs/MEETING_2026-12-11_DECISIONS.md`, meeting of Sunday 6 Dec 2026), the evidence review (`docs/DECISION_REVIEW_2026-12-11.md`) and the official course brief (the two course PDFs, currently in the repository root; to be moved to `docs/course/` in Step 0.1).
+**Plan:** `docs/PLAN.md`.
+
+The professors did **not** make the decisions in this file. They are the team's own decisions, each based on the evidence cited.
+
+## Status of the project
+
+| Item | Decision |
+| --- | --- |
+| Scope | **Confirmed.** Nablus School Flood Exposure Screening is the project the professor suggested. The Ramallah land-use questions in the course documents are only examples. Not a blocker. |
+| Course requirements | All requirements of the course brief apply to our domain: layer catalogue, read-only MCP server, PCBS indicator tool with a geography crosswalk, RAG with page citations, Arabic chat-and-map interface, 20–30 verified Arabic test queries, and the six deliverables. |
+| LLM | Free choice, and paying for API use is acceptable. We choose when we reach the assistant step (Step 9.1). Criteria: Arabic understanding, reliable tool calling and MCP integration, structured output, cost, ease of implementation, and reliability during the demo. |
+| Discussion date | **Sunday 20 December 2026** (booked). Each of us works about 8–10 h a day until then. |
+| Roadmap | Approved (`docs/PLAN.md`). We work step by step, and each step is validated before dependent steps start. |
+
+## Professor decisions (repeated for reference)
+
+| ID | Decision |
+| --- | --- |
+| P1 | S is spatially distributed. Never use an average S or an average CN as a runoff input. |
+| P2 | Scope = Spatial Variation of S. Each cell keeps its own S, gets its own R, and Q is computed per cell. |
+| P3 | S is constant in time. No AMC or soil-moisture modification. Temporal Variation = future research. |
+
+## Team decisions
+
+| ID | Decision | Evidence / reason |
+| --- | --- | --- |
+| T1 | Use the original `wb_S.tif`. Runoff is computed per cell from that cell's own R and S. The CN analysis stays as data understanding. The dry → average soil experiment stays, labelled exploratory. | P1–P3 |
+| T2 | **FHI classes: 3.77 / 4.63 / 5.13 / 5.65.** FHI is rounded to 2 decimals first. A value equal to a break goes to the **lower** class (the ArcMap convention). | Shadeed (2019) used Jenks natural breaks in ArcMap but did not publish the numbers. Jenks on all 562,026 cells gives exactly these breaks, and they reproduce his Table 4 district areas (mean difference 0.9 percentage points). FHI is stored as float32 with noise of ≤ 9 × 10⁻⁷ around 2-decimal values (for example, "5.65" is stored as 5.6499996, 5.6500001 and 5.6500006), so it must be rounded before comparing. |
+| T3 | School analysis: **I1** = the school's own cell (R, S, Q, FHI value and class). **I2** = cells whose centres lie within **250 m and 500 m** (21 and 81 cells): `Q_mean`, `Q_max`, `pct_runoff`, `n_valid`, `pct_valid`, `status`. No routing, flow accumulation or DEM. | With I1 alone, 175 of 323 schools tie under uniform rain. I2 separates them. Wording: "runoff **generated within** X m", never "reaching the school". |
+| T4 | Ia = 0.2·S and Dr. Shadeed's equation, unchanged. Reuse and test the existing function. | Professor equation |
+| T5 | NoData is kept: never filled or interpolated, and never treated as zero runoff. I2 reports coverage. | Nablus has 0 missing cells. Across the West Bank, the missing cells are the Dead Sea (199.6 km²), border strips (37.5 km²) and one 1.7 km² hole south of Hebron. |
+| T6 | Schools: **MoE/UNICEF 2015 is primary**, OSM 2026 is for comparison and verification. Records are never merged automatically. No GeoMOLG token. | MoE has official codes. It dates from 2015 and under-represents private schools (5 listed vs 50 in PCBS 2024/25). The GeoMOLG school layer needs a token and has no codes. |
+| T7 | Rainfall: Open-Meteo `models=ecmwf_ifs` (ECMWF IFS HRES, about 9 km). Never `best_match`. One ICON-EU comparison is optional. | IFS is the most widely verified global model, but there is no proof it is the most accurate for Palestine. `best_match` silently switches between models. |
+| T8 | Master grid = `wb_S.tif` (EPSG:28191, 100 m, 653 × 1338). Each cell gets the rainfall of its nearest model grid point, and the values are preserved. S is never resampled. The window is configurable, default 24 h. | Repeating a 9 km value over 100 m cells does **not** create 100 m rainfall information. |
+| T9 | Keep Basmala's COD-AB download (5 Dec), unless the 8 Dec version changes the geometry materially. | The 8 Dec version has the same version number and valid-from date, the same Nablus area (605 km²) and the same 323 MoE schools. Only the codes changed (`PS0115` → `PSE.001.004`; the old code is kept in `srcid`). |
+| T10 | FHI and runoff stay **separate indicators**, shown side by side. There is no invented score, threshold, risk class or warning. The tool is a **School Flood Exposure Screening and Decision Support tool**. | Nothing has been validated against observed floods |
+
+## Implementation assumptions (team choices, documented as such)
+
+| ID | Assumption |
+| --- | --- |
+| A1 | Rainfall window: 24 h forecast total by default, configurable. It is not a professor-approved event duration. |
+| A2 | FHI is rounded to 2 decimals before it is classified. |
+| A3 | I2 neighbourhood = cells whose centre is within the radius of the school's cell centre. |
+| A4 | I2 coverage: ≥ 80 % valid → `ok`; 50–80 % → `partial`; < 50 % → `insufficient` (no statistics reported). |
+| A5 | School authority is inferred from the MoE code: prefix 40 = UNRWA; "خاصة" in the name = private; otherwise government. It is labelled "inferred". |
+| A6 | The rainfall request lattice is about 3 km, then de-duplicated by the returned model grid point. |
+| A7 | School location = the MoE point, not a building footprint. |
+
+## Optional (only after all essential work passes its tests)
+
+- ICON-EU comparison.
+- `pct_S90` in I2.
+- Screening matrix (only if needed, proposed separately).
+- Live forecast refresh button.
+- West Bank-wide extension.
+- OSM "possible new schools" list.
+
+## Future research
+
+- Temporal variation of S (`docs/FUTURE_RESEARCH_TEMPORAL_VARIATION.md`).
+- Runoff routing and DEM hydrology.
+- Parcel lookup, neighbourhood boundaries and routing (from the course brief).
+- Validation against observed floods.
+- Forecast verification for West Bank rainfall.
+
+## Remaining uncertainties
+
+| ID | Uncertainty | Effect |
+| --- | --- | --- |
+| U1 | Dr. Shadeed's exact ArcMap breaks (ArcMap may have sampled) | Low: our breaks reproduce his published areas |
+| U2 | Cause of the 1.7 km² NoData hole south of Hebron | None in Nablus |
+| U3 | Forecast accuracy for West Bank rainfall (no peer-reviewed comparison found) | Stated as a limitation |
+| U4 | How current MoE 2015 is; private schools under-represented | Stated as a limitation |
+| U5 | Where the Open-Meteo forecast initialisation time comes from | Checked in Step 3.1 |
