@@ -38,7 +38,8 @@ IA_RATIO = 0.2                                # Ia = 0.2 * S, never changed
 
 # --- Rainfall (T7, T8, A1) ------------------------------------------------
 RAIN_MODEL = "ecmwf_ifs"                      # never "best_match"
-RAIN_WINDOW_HOURS = 24                        # configurable default
+RAIN_TIMEZONE = "Asia/Hebron"                 # T11: window = TOMORROW's local calendar day, 00:00 -> 00:00
+RAIN_MAX_LEAD_H = 90                          # IFS HRES is natively hourly to +90 h; later steps are interpolated
 RAIN_META_URL = "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json"  # latest run time (used by the official Model Updates page)
 RAIN_SINGLE_RUN_URL = "https://single-runs-api.open-meteo.com/v1/forecast"   # one pinned model run (`run=`); free, no key, non-commercial, CC BY 4.0
 RAIN_AVAILABILITY_WAIT_MIN = 10  # Open-Meteo: wait 10 min after a run becomes available before using it

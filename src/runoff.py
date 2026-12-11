@@ -94,6 +94,11 @@ def write_raster(path, values, tags: dict | None = None) -> dict:
     return meta
 
 
+def initial_abstraction(S) -> np.ndarray:
+    """Ia = 0.2 * S (mm): rain absorbed before runoff starts. NaN stays NaN."""
+    return config.IA_RATIO * np.asarray(S, dtype="float64")
+
+
 def run_uniform(mm: float, S, s_profile: dict) -> np.ndarray:
     """Q for the same rainfall `mm` on every cell (demo scenarios: a dry forecast gives Q = 0)."""
     return runoff_raster(uniform_rain(mm), master_profile(), S, s_profile)
@@ -103,6 +108,9 @@ def runoff_summary(R, S, Q, mask=None) -> dict:
     """Plain-number summary of one runoff result over the valid cells (optionally inside `mask`).
 
     volume: 1 mm of runoff on one 100 m x 100 m cell = 10 m3.
+    Ia = 0.2 S is the rain a cell absorbs before any runoff starts (T12: reported with R and Q).
+    `max_R_minus_Ia_mm` < 0 means no cell produces runoff; its size is how far the forecast
+    rain stays below Ia even at the cell closest to producing runoff.
     """
     valid = np.isfinite(Q) & np.isfinite(R) & np.isfinite(S)
     if mask is not None:
@@ -115,6 +123,8 @@ def runoff_summary(R, S, Q, mask=None) -> dict:
         "cells_with_runoff": int(wet.sum()),
         "pct_cells_with_runoff": round(100 * float(wet.mean()), 1) if valid.any() else float("nan"),
         "cells_rain_above_Ia": int((r > config.IA_RATIO * s).sum()),
+        "min_Ia_mm": round(float((config.IA_RATIO * s).min()), 2),
+        "max_R_minus_Ia_mm": round(float((r - config.IA_RATIO * s).max()), 2),
         "mean_R_mm": round(float(r.mean()), 2),
         "max_R_mm": round(float(r.max()), 2),
         "mean_Q_mm": round(float(q.mean()), 2),

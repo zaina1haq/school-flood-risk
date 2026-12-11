@@ -85,11 +85,13 @@ The **Open-Meteo Forecast API** (free for non-commercial use, CC BY 4.0) already
 
 **What the resolution means:** each forecast value represents a model cell of about **7–9 km**. A 100 m raster built from it contains about **5,000–8,000 identical cells per model cell**. That is a change of *grid*, not a gain in *information*.
 
-### 3.2 Accumulation window [TEAM A1: an implementation assumption]
+### 3.2 Accumulation window [TEAM T11, replaces A1]
 
-- R must be a storm depth in mm, because the SCS-CN equation uses event totals (NRCS NEH 630, Ch. 10).
-- **Default:** R = total hourly precipitation over the next **24 h** from a fixed start time. The window is a parameter, so it can be changed.
-- This is a team implementation assumption, **not** a professor-approved design-event duration.
+- R must be a storm depth in mm, because the SCS-CN equation uses event totals (NRCS NEH 630, Ch. 10). The equation has no time term, so rainfall intensity within the day is not represented (stated as a limitation).
+- **Window = tomorrow's local calendar day in Palestine (`Asia/Hebron`), 00:00 to the following midnight.** The two local midnights are converted to UTC with the official time-zone rules: 24 h on normal days, 23 h on the spring daylight-saving day, 25 h on the autumn one (2026: 28 March = 23 h, 24 October = 25 h).
+- Open-Meteo `precipitation` stamped T is the sum over the preceding hour, so the window (start, end] sums the stamps start+1 h … end. Winter example: 12 Dec = 11 Dec 22:00 → 12 Dec 22:00 UTC = stamps 11 Dec 23:00 … 12 Dec 22:00 UTC.
+- The whole day must lie after the download (a forecast, never observations) and within +90 h of the model run (IFS is natively hourly up to +90 h).
+- One pinned model run per download (Single Runs API, `run=<init>`); every archive folder and output file is new and is never overwritten. The manifest records the local date, local and UTC window, model run and request time.
 
 ### 3.3 From model points to the 100 m grid
 
@@ -146,9 +148,9 @@ def scs_runoff(R, S):
 
 | Analysis | What is computed per school | Status |
 | --- | --- | --- |
-| **I1. School cell** | R, S, Q, FHI value and FHI class of the school's own 100 m cell | **Approved** |
+| **I1. School cell** | R, S, **Ia = 0.2 S** (T12), Q, FHI value and FHI class of the school's own 100 m cell | **Approved** |
 | **I2. Neighbourhood** | For cells whose centre lies within **250 m** (21 cells) and **500 m** (81 cells) of the school's cell centre: `Q_mean`, `Q_max`, `pct_runoff` (% of valid cells with Q > 0), `n_valid`, `pct_valid`, `status` | **Approved** |
-| Upslope contribution (routing, DEM) | Water flowing *to* the school | **Future research**, not in this project |
+| I3. Upslope contribution (routing, DEM) | Runoff generated upslope that drains through the school's cell | **Under evaluation**: see `docs/HAZARD_METHODOLOGY_PROPOSAL.md` (options A/B/C) |
 | Screening matrix (FHI class × runoff band) | Combined category | **Optional**, only if needed, and proposed separately |
 
 **I2 coverage rule [TEAM A4]:**

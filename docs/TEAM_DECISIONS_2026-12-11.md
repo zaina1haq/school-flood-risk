@@ -38,18 +38,25 @@ The professors did **not** make the decisions in this file. They are the team's 
 | T8 | Master grid = `wb_S.tif` (EPSG:28191, 100 m, 653 × 1338). Each cell gets the rainfall of its nearest model grid point, and the values are preserved. S is never resampled. The window is configurable, default 24 h. | Repeating a 9 km value over 100 m cells does **not** create 100 m rainfall information. |
 | T9 | Keep Basmala's COD-AB download (5 Dec), unless the 8 Dec version changes the geometry materially. | The 8 Dec version has the same version number and valid-from date, the same Nablus area (605 km²) and the same 323 MoE schools. Only the codes changed (`PS0115` → `PSE.001.004`; the old code is kept in `srcid`). |
 | T10 | FHI and runoff stay **separate indicators**, shown side by side. There is no invented score, threshold, risk class or warning. The tool is a **School Flood Exposure Screening and Decision Support tool**. | Nothing has been validated against observed floods |
+| T11 | **Rainfall window = tomorrow's local calendar day** (`Asia/Hebron`, 00:00 → next 00:00), converted to UTC with the official rules (23 h / 25 h on daylight-saving days). Preceding-hour precipitation convention: stamps start+1 h … end. One pinned model run; new archive and output files, never overwritten. Replaces A1. (Decided 11 Dec, D1.) | The objective is tomorrow's expected rainfall at schools; SCS-CN uses event (daily) depths. |
+| T12 | **Ia = 0.2 S is reported with R and Q** wherever they are reported (I1 gets `Ia_mm`; summaries report how far R is from Ia). (Decided 11 Dec, D2.) | Ia is the equation's own runoff-onset point, so it explains a zero or non-zero Q without inventing a threshold. |
 
 ## Implementation assumptions (team choices, documented as such)
 
 | ID | Assumption |
 | --- | --- |
-| A1 | Rainfall window: 24 h forecast total by default, configurable. It is not a professor-approved event duration. |
+| A1 | ~~Rainfall window: next 24 h~~ **Superseded by T11** (11 Dec). |
 | A2 | FHI is rounded to 2 decimals before it is classified. |
 | A3 | I2 neighbourhood = cells whose centre is within the radius of the school's cell centre. |
 | A4 | I2 coverage: ≥ 80 % valid → `ok`; 50–80 % → `partial`; < 50 % → `insufficient` (no statistics reported). |
 | A5 | School authority is inferred from the MoE code: prefix 40 = UNRWA; "خاصة" in the name = private; otherwise government. It is labelled "inferred". |
 | A6 | The rainfall request lattice is about 3 km, then de-duplicated by the returned model grid point. |
 | A7 | School location = the MoE point, not a building footprint. |
+
+## Other decisions of 11 Dec
+
+- **D3:** the school hazard-assessment method is decided by the team, from the literature and our data (no further professor meetings). Proposal: `docs/HAZARD_METHODOLOGY_PROPOSAL.md`. Until decided, T10 stands unchanged.
+- **D4 (rejected):** student numbers are not needed and are not a deliverable.
 
 ## Optional (only after all essential work passes its tests)
 

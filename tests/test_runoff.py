@@ -132,8 +132,18 @@ def test_runoff_summary_small_case():
     s = runoff_summary(R, S, Q)
     assert s["valid_cells"] == 3 and s["cells_with_runoff"] == 2
     assert s["cells_rain_above_Ia"] == 2
+    assert s["min_Ia_mm"] == 18.0 and s["max_R_minus_Ia_mm"] == 62.0        # 80 - 0.2 * 90
     assert s["max_Q_mm"] == pytest.approx(25.29, abs=0.01)
     assert s["runoff_volume_m3"] == pytest.approx((5.66 + 25.29) * 10, abs=1)   # 1 mm on 1 cell = 10 m3
+
+
+def test_ia_and_shortfall_when_dry():
+    from src.runoff import initial_abstraction, runoff_summary
+    S = np.array([[90.0, 212.0, np.nan]])
+    assert np.allclose(initial_abstraction(S)[0, :2], [18.0, 42.4]) and np.isnan(initial_abstraction(S)[0, 2])
+    R = np.array([[1.7, 0.5, 1.0]])
+    s = runoff_summary(R, S, scs_runoff(R, S))
+    assert s["cells_with_runoff"] == 0 and s["max_R_minus_Ia_mm"] == pytest.approx(-16.3)
 
 
 @pytest.mark.data

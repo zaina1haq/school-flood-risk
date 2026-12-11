@@ -14,18 +14,24 @@ Workflow
 Honest limitation: the model grid is ~9 km. Copying a 9 km value onto 100 m cells does not
 create 100 m rainfall information; it only lets each cell be combined with its own S.
 
+Forecast window (team decision T11, replaces A1): TOMORROW's local calendar day in Palestine
+(`Asia/Hebron`), from 00:00 to the following midnight. The local midnights are converted to UTC
+with the official time-zone rules, so the window is 24 h on normal days, 23 h on the spring
+daylight-saving day and 25 h on the autumn one (e.g. 28 Mar 2026 = 23 h, 24 Oct 2026 = 25 h).
+The whole window lies after the download time, so R is a forecast, not observations.
+
 Time convention: Open-Meteo `precipitation` is the sum over the PRECEDING hour, so the value
 stamped T covers (T-1h, T]. A window (start, end] therefore uses the stamps start+1h ... end.
-The default window starts at the first full UTC hour after the download (A1: 24 h total), so it
-only contains hours that are still in the future: a forecast, not observations.
-Example: window 14:00 -> 14:00 next day uses the 24 stamps 15:00 ... 14:00.
+Example (winter, UTC+2): local day 12 Dec = 11 Dec 22:00 UTC -> 12 Dec 22:00 UTC, which uses the
+24 stamps 11 Dec 23:00 ... 12 Dec 22:00 UTC.
 """
 from __future__ import annotations
 
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -40,6 +46,7 @@ from src.runoff import write_raster
 _TO_WGS84 = Transformer.from_crs(config.CRS, "EPSG:4326", always_xy=True)
 _FROM_WGS84 = Transformer.from_crs("EPSG:4326", config.CRS, always_xy=True)
 _TIME_FMT = "%Y-%m-%dT%H:%MZ"
+LOCAL_TZ = ZoneInfo(config.RAIN_TIMEZONE)
 
 
 def _utc(ts) -> datetime:
@@ -121,24 +128,44 @@ def choose_run(info: dict, now: datetime) -> datetime:
     return init - timedelta(hours=info["update_interval_h"]) if fresh else init
 
 
-def default_window(request_time: datetime, hours=config.RAIN_WINDOW_HOURS):
-    """(start, end] = the next `hours` hours from the first full UTC hour after the request."""
-    start = request_time.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-    return start, start + timedelta(hours=hours)
+def tomorrow_local(request_time: datetime) -> date:
+    """Tomorrow's date in Palestine (Asia/Hebron) at the moment of the request."""
+    return request_time.astimezone(LOCAL_TZ).date() + timedelta(days=1)
 
 
-def fetch_run(lattice: pd.DataFrame, hours=config.RAIN_WINDOW_HOURS, archive=config.RAIN_ARCHIVE,
+def local_day_window(day: date) -> tuple[datetime, datetime]:
+    """(start, end] in UTC of the local calendar day `day`: local 00:00 to the next local 00:00.
+
+    The official tz rules give 23 h or 25 h on daylight-saving change days.
+    """
+    midnight = datetime.min.time()
+    start = datetime.combine(day, midnight, tzinfo=LOCAL_TZ).astimezone(timezone.utc)
+    end = datetime.combine(day + timedelta(days=1), midnight, tzinfo=LOCAL_TZ).astimezone(timezone.utc)
+    return start, end
+
+
+def fetch_run(lattice: pd.DataFrame, day: date | None = None, archive=config.RAIN_ARCHIVE,
               session=None, sleep=time.sleep, now=None) -> Path:
-    """Download one pinned model run for all lattice points and archive it. Returns the run folder."""
+    """Download one pinned model run for all lattice points and archive it. Returns the run folder.
+
+    `day` = local calendar day to forecast (default: tomorrow in Asia/Hebron). The whole day
+    must lie after the download time (a forecast) and within the run's hourly range (+90 h).
+    """
     session = session or requests.Session()
     info = model_run_info(session)
     request_time = now or datetime.now(timezone.utc)
     init = choose_run(info, request_time)
-    start, end = default_window(request_time, hours)
-    if start <= init:
-        raise ValueError(f"window start {start} is not after the model run {init}")
+    day = day or tomorrow_local(request_time)
+    start, end = local_day_window(day)
+    if start < request_time:
+        raise ValueError(f"local day {day} has already started ({_fmt(start)}); only future days are forecasts")
+    if end - init > timedelta(hours=config.RAIN_MAX_LEAD_H):
+        raise ValueError(f"local day {day} ends more than {config.RAIN_MAX_LEAD_H} h after the run {init}")
+    hours = int((end - start) / timedelta(hours=1))
     run_id = f"{config.RAIN_MODEL}_{init:%Y%m%d%H}_req{request_time:%Y%m%dT%H%M}Z"
     run_dir = Path(archive) / run_id
+    if (run_dir / "manifest.json").exists():
+        raise FileExistsError(f"{run_dir} already exists; archived runs are never overwritten")
     (run_dir / "raw").mkdir(parents=True, exist_ok=True)
 
     params = {"hourly": "precipitation", "models": config.RAIN_MODEL,
@@ -163,8 +190,12 @@ def fetch_run(lattice: pd.DataFrame, hours=config.RAIN_WINDOW_HOURS, archive=con
         "run_id": run_id, "model": config.RAIN_MODEL, "init_utc": _fmt(init),
         "latest_run_on_server_utc": info["init_utc"], "latest_available_utc": info["available_utc"],
         "request_time_utc": _fmt(request_time),
+        "window_local_date": day.isoformat(), "timezone": config.RAIN_TIMEZONE,
+        "window_start_local": start.astimezone(LOCAL_TZ).isoformat(),
+        "window_end_local": end.astimezone(LOCAL_TZ).isoformat(),
         "window_start_utc": _fmt(start), "window_end_utc": _fmt(end), "window_hours": hours,
-        "window_rule": "(start, end]; precipitation stamped T = sum over (T-1h, T]",
+        "window_rule": ("local calendar day 00:00 -> next 00:00 (Asia/Hebron), as (start, end] in UTC; "
+                        "precipitation stamped T = sum over (T-1h, T], so stamps start+1h ... end are summed"),
         "api_url": config.RAIN_SINGLE_RUN_URL, "params": params,
         "lattice_m": config.RAIN_LATTICE_M, "lattice_margin_m": config.RAIN_LATTICE_MARGIN_M,
         "n_requested": int(len(lattice)), "n_batches": len(batches),
@@ -232,7 +263,11 @@ def assign_nearest(points: pd.DataFrame, S):
 
 
 def build_rain(run_dir, S, out_dir=config.RAIN_OUT) -> dict:
-    """Offline: archived run -> R raster, point-ID raster, points CSV, metadata."""
+    """Offline: archived run -> R raster, point-ID raster, points CSV, metadata.
+
+    Refuses to overwrite an existing output that came from a DIFFERENT archived run
+    (rebuilding the same run gives identical files, so that is allowed).
+    """
     points, manifest = load_points(run_dir)
     ids, dist = assign_nearest(points, S)
     R = np.full(S.shape, np.nan)
@@ -241,12 +276,20 @@ def build_rain(run_dir, S, out_dir=config.RAIN_OUT) -> dict:
 
     init = _parse(manifest["init_utc"])
     wstart = _parse(manifest["window_start_utc"])
-    stem = f"wb_R_{config.RAIN_MODEL}_{init:%Y%m%d%H}_from{wstart:%Y%m%d%H}_{manifest['window_hours']}h"
+    if "window_local_date" in manifest:      # T11 runs: named after the forecast day
+        stem = f"wb_R_{config.RAIN_MODEL}_{init:%Y%m%d%H}_for{manifest['window_local_date'].replace('-', '')}"
+    else:                                     # older next-24-h runs keep their original names
+        stem = f"wb_R_{config.RAIN_MODEL}_{init:%Y%m%d%H}_from{wstart:%Y%m%d%H}_{manifest['window_hours']}h"
     out_dir = Path(out_dir)
+    old = out_dir / f"{stem}.json"
+    if old.exists() and json.loads(old.read_text(encoding="utf-8")).get("run_id") != manifest["run_id"]:
+        raise FileExistsError(f"{old.name} was built from another archived run; not overwritten")
     used = np.unique(ids[ok]).astype(int)
     tags = {"run_id": manifest["run_id"], "model": manifest["model"],
             "init_utc": manifest["init_utc"], "window_start_utc": manifest["window_start_utc"],
             "window_end_utc": manifest["window_end_utc"], "window_hours": manifest["window_hours"],
+            **{k: manifest[k] for k in ("window_local_date", "timezone", "window_start_local",
+                                        "window_end_local") if k in manifest},
             "attribution": manifest["attribution"], "S_source": config.S_PATH.name,
             "method": "nearest model grid point, values preserved (T8)"}
     summary = {"n_model_points": int(len(points)), "n_points_used": int(len(used)),
