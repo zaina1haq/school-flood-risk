@@ -21,8 +21,8 @@
 | 1.4 | Primary school layer | B | pending | | |
 | 1.5 | Regenerate school FHI classes | B | pending | | |
 | 2.1–2.3 | Runoff module, tests, TEST rasters | Z | **done** | 2026-12-11, Zaina | `src/runoff.py`: `scs_runoff` (NaN → NaN, negative → error), `runoff_raster` (grid check), `uniform_rain`, `write_raster` (GeoTIFF tags + `.json` sidecar: time, git commit, inputs). `tests/test_runoff.py`: 23 tests incl. 6 hand checks, threshold, 0 ≤ Q < R, monotonic, NaN, grid mismatch, uniform 80 mm = **5.34 mm**, 6 dry-scenario rows. nb 03 now imports `scs_runoff`; re-run, `runoff_hand_checks.csv` / `runoff_scenarios.csv` byte-identical. **Handoff H3 → Basmala:** `data/processed/` is not in git, so run `python scripts/make_test_rasters.py` (writes `TEST_wb_R/Q_uniform50/80.tif` + `.json` in `data/processed/runoff/`; 50 mm → mean Q 0.74, 80 mm → 5.34). `pytest`: 45 passed |
-| 3.1–3.4 | Rainfall on the master grid | Z | pending | | |
-| 4.1 | Runoff raster | Z | pending | | |
+| 3.1–3.4 | Rainfall on the master grid | Z | **done (revised after review)** | 2026-12-11, Zaina | `src/rain.py`, nb 04, `tests/test_rain.py` (16 tests, fake API). **Review of 11 Dec:** (a) run time is read from the model `meta.json`, the same file the official Model Updates page loads; the Forecast API response itself carries no run time. (b) Downloads now use the **Single Runs API with `run=<init>`**, so all 10 batches are pinned to one run; offline rebuild rejects any series that does not start at that run time. The first (unpinned) run was checked afterwards: all 10 batches matched the 06 UTC run exactly. (c) Window (start, end] uses stamps start+1h … end (precipitation = preceding hour); tested. (d) Window starts after the download, so all 24 h are future forecast hours; each download takes the newest run (latest run < 10 min old → previous run) into a new folder; old runs only via `OFFLINE_RUN`. **Current run:** model run 2026-12-11 06:00 UTC, window 11 Dec 15:00 → 12 Dec 15:00 UTC, 121 unique model points (98 used), R 0–1.7 mm (mean 0.50). All checks pass incl. 3 spot checks (towns; redo with schools after H2) and identical offline rebuild. **H4 → Basmala:** `data/processed/rain/wb_R_ecmwf_ifs_2026121106_from2026121115_24h.*` via Drive. `pytest`: 62 passed |
+| 4.1 | Runoff raster | Z | **done (Nablus summary deferred)** | 2026-12-11, Zaina | `src/runoff.py` + `run_uniform`, `runoff_summary`; nb 05. Forecast Q = 0 on all 563,470 cells (R ≤ 1.7 mm, Ia ≥ 18 mm): correct, not a bug. Checks pass: 0 ≤ Q ≤ R, Q = 0 exactly where R ≤ 0.2S, NaN exactly where inputs NaN, 5 cells by hand (forecast + 80 mm). Uniform scenarios: 50 mm → mean Q 0.74, 80 mm → 5.34 (regression), 100 mm → 10.76. Outputs: `data/processed/runoff/wb_Q_ecmwf_ifs_2026121106_from2026121115_24h.tif` + `.json`, `results/runoff_summary_*.csv`, `results/runoff_hand_checks_wb_Q_*.csv`, `maps/runoff_Q_*.png`. **Deferred:** Nablus-only rows (need Nablus boundary from Basmala). **H5 → Basmala:** Q raster via Drive. |
 | 5.1–5.2 | School indicators I1 + I2, maps | B | pending | | |
 | 6.1 | PCBS import + crosswalk | B | pending | | |
 | 7.1–7.2 | RAG index, layer catalogue | B | pending | | |
@@ -55,6 +55,23 @@
 | `docs/sunday_meeting_brief.pdf` | Z | **Outdated** | | Untrack it in Step 0.1 |
 | `README.md` | Both | **Missing** | | Becomes the setup guide (Step 11.1) |
 
+## Handoffs and branch status (11 Dec)
+
+- Zaina's commit `2b96525` (Steps 1.1–2.3) is on `zaina`, not yet pushed. `origin/basmala` has no commits beyond `main`, so merging is conflict-free.
+- Route: push `zaina` → PR into `main` → Basmala runs `git fetch origin` and `git merge origin/main` on `basmala`.
+- H1 (`src/fhi.py`) and H3 (`scripts/make_test_rasters.py`) are ready. H4 (forecast R) and H5 (forecast Q) are ready but are data files: share `data/processed/rain/` and `data/processed/runoff/wb_Q_*` via Drive.
+- Basmala shares her 5 Dec boundary file and MoE school layer (agreed dataset). She may compare the latest HDX version separately; it replaces nothing without a joint decision.
+
+## Deferred validation / analysis (waiting for data)
+
+| Item | Waiting for | Then |
+| --- | --- | --- |
+| Table 4 district check (nb 02) | Nablus/district boundaries (B) | re-run nb 02 |
+| Nablus-only runoff summary (nb 05) | Nablus boundary (B) | add a `mask=` row with `runoff_summary` |
+| Rainfall spot checks at 3 MoE schools (nb 04) | MoE school layer, H2 (B) | replace the 3 towns |
+| Archived heavy-rain forecast for the demo | joint decision (optional, not in scope now) | Single Runs API keeps runs back to 2024: only a `run=` and window override would be needed |
+- District boundaries are **not** needed for Phase 3. They are needed for Nablus summaries (4.1), the MCP place tools (8.1) and the PCBS crosswalk (6.1); Basmala already has `pse_admin2.shp` (Step 1.3) and should share `data/raw/boundaries/` via Drive. The Table 4 district check in nb 02 is optional validation.
+
 ## Inconsistencies to fix (with the step that fixes each)
 
 1. **FHI tie rule.** ~~Notebook 02~~ (fixed in 1.2); notebooks 12 and 13 put a value equal to a break in the **upper** class; T2 requires the lower class. → 1.2, 1.5
@@ -65,8 +82,8 @@
 6. ~~**No production tools.** `requirements.txt` lacks `scipy` and `pytest`, and `src/` and `tests/` don't exist yet.~~ **Fixed in 0.3** (11 Dec).
 7. **Unlabelled exploratory notebook.** `14_openmeteo` uses `best_match` without saying it is exploratory. → 0.4
 8. **COD-AB codes.** Our files use `PS0115`; the current HDX version uses `PSE.001.004` (the old code is kept in `srcid`). → 1.3, `DATA_SOURCES.md`
-9. **Open-Meteo entry in `DATA_SOURCES.md`.** It has no model name. → 3.x
-10. **No run metadata.** ~~→ 2.1~~ `write_raster` now records time, git commit and inputs (fixed in 2.1); rainfall manifest still → 3.x
+9. ~~**Open-Meteo entry in `DATA_SOURCES.md`.**~~ Fixed in 3.x: `best_match` row labelled exploratory; production `ecmwf_ifs` row added.
+10. ~~**No run metadata.**~~ Fixed: `write_raster` tags (2.1) and rainfall `manifest.json` per run (3.x).
 
 ## Outputs to regenerate after the FHI correction (Steps 1.2 and 1.5)
 

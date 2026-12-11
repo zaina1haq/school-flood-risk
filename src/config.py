@@ -39,6 +39,17 @@ IA_RATIO = 0.2                                # Ia = 0.2 * S, never changed
 # --- Rainfall (T7, T8, A1) ------------------------------------------------
 RAIN_MODEL = "ecmwf_ifs"                      # never "best_match"
 RAIN_WINDOW_HOURS = 24                        # configurable default
+RAIN_META_URL = "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json"  # latest run time (used by the official Model Updates page)
+RAIN_SINGLE_RUN_URL = "https://single-runs-api.open-meteo.com/v1/forecast"   # one pinned model run (`run=`); free, no key, non-commercial, CC BY 4.0
+RAIN_AVAILABILITY_WAIT_MIN = 10  # Open-Meteo: wait 10 min after a run becomes available before using it
+RAIN_CELL_SELECTION = "nearest"   # nearest model grid point (API default "land" picks by elevation)
+RAIN_LATTICE_M = 3000.0           # request spacing (A6); model grid is ~9 km, so every point is hit
+RAIN_LATTICE_MARGIN_M = 6000.0    # keep lattice points within this distance of a valid S cell
+RAIN_BATCH_SIZE = 100             # locations per HTTP request
+RAIN_MAX_LOCATIONS_PER_MIN = 500  # stay under the free limit of 600 calls/min, even if each location counts
+RAIN_ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0), model ECMWF IFS HRES 9 km"
+RAIN_ARCHIVE = DATA_EXTERNAL / "openmeteo"     # raw JSON + manifest per run
+RAIN_OUT = DATA_PROCESSED / "rain"             # R rasters
 
 # --- School neighbourhoods I2 (T3, A3, A4) --------------------------------
 I2_RADII_M = (250, 500)

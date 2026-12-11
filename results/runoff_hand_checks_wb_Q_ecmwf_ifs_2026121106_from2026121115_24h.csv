@@ -1,0 +1,11 @@
+cell,row,col,case,R_mm,S_mm,Ia_mm,Q_by_hand,Q_raster,match
+Nablus city,365,356,forecast,0.8,90.0,18.0,0.0,0.0,True
+Nablus city,365,356,uniform 80 mm,80.0,90.0,18.0,25.289,25.289,True
+wettest forecast cell,766,251,forecast,1.7,387.0,77.4,0.0,0.0,True
+wettest forecast cell,766,251,uniform 80 mm,80.0,387.0,77.4,0.017,0.017,True
+lowest S (90 mm),3,325,forecast,0.5,90.0,18.0,0.0,0.0,True
+lowest S (90 mm),3,325,uniform 80 mm,80.0,90.0,18.0,25.289,25.289,True
+random cell 1,1109,155,forecast,0.5,212.0,42.4,0.0,0.0,True
+random cell 1,1109,155,uniform 80 mm,80.0,212.0,42.4,5.664,5.664,True
+random cell 2,787,629,forecast,0.0,212.0,42.4,0.0,0.0,True
+random cell 2,787,629,uniform 80 mm,80.0,212.0,42.4,5.664,5.664,True

@@ -1,0 +1,4 @@
+place,R_raster_mm,R_direct_mm,same_model_point,match_0_1mm
+Nablus city,0.8,0.8,True,True
+Huwwara,0.2,0.2,True,True
+Tubas,0.4,0.4,True,True
