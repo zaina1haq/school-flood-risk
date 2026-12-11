@@ -226,3 +226,9 @@ data/processed/
 data/external/
 papers/*.pdf
 .ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# Personal notes
+START_HERE.md

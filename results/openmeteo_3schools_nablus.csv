@@ -1,0 +1,4 @@
+﻿school_id,name,area,model_lat,model_lon,past_5_days_mm,next_3_days_mm,wettest_day_mm,max_hour_mm
+NBL-0055,Bazaria Elementary School for Girls,north,32.27559,35.197765,35.3,22.2,13.8,1.9
+NBL-0001,'A'ishah Secondary School for Girls,Nablus city,32.23915,35.291164,19.5,13.9,9.5,2.7
+NBL-0067,Duma Secondary School for Boys,south,32.042763,35.317398,7.2,6.4,5.5,1.5
