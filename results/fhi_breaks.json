@@ -1,0 +1,45 @@
+{
+  "method": "Jenks natural breaks, 5 classes: Dr. Shadeed's published method (Shadeed 2019, p. 12). Numeric breaks are NOT published in the paper; recomputed exactly (Fisher-Jenks) on all valid cells of wb_fhi.tif.",
+  "decision": "Team decision T2, docs/TEAM_DECISIONS_2026-12-11.md",
+  "rule": "Round FHI to 2 decimals; value equal to a break -> lower class; NoData -> class 0. Code: src/fhi.py classify_fhi()",
+  "source_raster": "wb_fhi.tif (Shadeed 2019 FHI)",
+  "valid_cells": 562026,
+  "breaks_inner": [
+    3.77,
+    4.63,
+    5.13,
+    5.65
+  ],
+  "range": [
+    1.83,
+    7.51
+  ],
+  "labels": [
+    "Very low",
+    "Low",
+    "Medium",
+    "High",
+    "Very high"
+  ],
+  "area_km2": [
+    434.2,
+    848.0,
+    1583.1,
+    2056.4,
+    698.5
+  ],
+  "shares_percent": [
+    7.73,
+    15.09,
+    28.17,
+    36.59,
+    12.43
+  ],
+  "paper_2019_area_km2": [
+    432,
+    836,
+    1608,
+    2046,
+    702
+  ]
+}

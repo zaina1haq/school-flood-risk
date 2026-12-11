@@ -1,0 +1,122 @@
+"""Steps 2.1-2.3: tests for src/runoff.py (team decisions T4, T5)."""
+import json
+
+import numpy as np
+import pytest
+import rasterio
+from rasterio.transform import Affine
+
+from src import config
+from src.grid import master_profile, read_raster
+from src.runoff import runoff_raster, scs_runoff, uniform_rain, write_raster
+
+
+# --- The equation ------------------------------------------------------------
+
+@pytest.mark.parametrize("R, S, expected", [   # results/runoff_hand_checks.csv (nb 03)
+    (30, 200, 0.00), (100, 200, 13.85), (80, 212, 5.66),
+    (80, 90, 25.29), (50, 90, 8.39), (80, 946, 0.00),
+])
+def test_hand_checks(R, S, expected):
+    assert float(scs_runoff(R, S)) == pytest.approx(expected, abs=0.01)
+
+
+def test_threshold_exactly_ia_gives_zero():
+    S = np.array([90.0, 212.0, 946.0])
+    assert np.all(scs_runoff(0.2 * S, S) == 0.0)
+
+
+def test_rain_below_ia_gives_zero():
+    S = np.array([90.0, 212.0, 946.0])
+    assert np.all(scs_runoff(0.2 * S - 0.1, S) == 0.0)
+    assert np.all(scs_runoff(0.0, S) == 0.0)
+
+
+def test_runoff_between_zero_and_rain():
+    R, S = np.meshgrid(np.linspace(0.1, 400, 200), np.linspace(1, 946, 200))
+    Q = scs_runoff(R, S)
+    assert np.all(Q >= 0) and np.all(Q < R)
+
+
+def test_monotonic():
+    R = np.linspace(0, 400, 2001)
+    for S in (90, 212, 946):
+        assert np.all(np.diff(scs_runoff(R, S)) >= 0)            # more rain -> more runoff
+    S = np.linspace(1, 946, 2001)
+    assert np.all(np.diff(scs_runoff(120, S)) <= 0)              # more retention -> less runoff
+
+
+def test_nan_stays_nan_never_zero():
+    Q = scs_runoff(np.array([80.0, np.nan, 10.0]), np.array([np.nan, 212.0, 212.0]))
+    assert np.isnan(Q[0]) and np.isnan(Q[1])     # NoData in either input -> NaN
+    assert Q[2] == 0.0                            # a real "no runoff" is still 0
+
+
+def test_negative_input_is_an_error():
+    with pytest.raises(ValueError):
+        scs_runoff(-1, 200)
+    with pytest.raises(ValueError):
+        scs_runoff(50, -5)
+
+
+def test_uint16_s_is_safe():
+    # S is stored as uint16; (R - Ia) etc. must be computed in float, not wrapped integers
+    assert float(scs_runoff(np.uint16(100), np.uint16(200))) == pytest.approx(13.85, abs=0.01)
+
+
+# --- Rasters -----------------------------------------------------------------
+
+def test_grid_mismatch_is_an_error():
+    good = master_profile()
+    shifted = {**good, "transform": good["transform"] @ Affine.translation(1, 0)}
+    R = uniform_rain(80)
+    with pytest.raises(ValueError):
+        runoff_raster(R, shifted, R, good)
+    with pytest.raises(ValueError):
+        runoff_raster(R, good, R[:-1], good)
+
+
+def test_write_raster_round_trip(tmp_path):
+    values = uniform_rain(12.5)
+    values[0, 0] = np.nan
+    path = tmp_path / "x.tif"
+    write_raster(path, values, {"scenario": "unit test", "storm_mm": 12.5})
+    back, profile = read_raster(path)
+    assert np.isnan(back[0, 0]) and back[1, 1] == 12.5
+    with rasterio.open(path) as src:
+        assert src.tags()["scenario"] == "unit test"
+    meta = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+    assert meta["storm_mm"] == 12.5 and meta["crs"] == config.CRS and "created_utc" in meta
+
+
+def test_write_raster_rejects_wrong_shape(tmp_path):
+    with pytest.raises(ValueError):
+        write_raster(tmp_path / "bad.tif", np.zeros((10, 10)))
+
+
+# --- Regression on the real S raster (nb 03 values) ---------------------------
+
+@pytest.fixture(scope="module")
+def s_raster():
+    return read_raster(config.S_PATH)
+
+
+@pytest.mark.data
+def test_uniform_80mm_mean(s_raster):
+    S, profile = s_raster
+    Q = runoff_raster(uniform_rain(80), master_profile(), S, profile)
+    assert np.nanmean(Q) == pytest.approx(5.34, abs=0.005)
+    assert np.array_equal(np.isnan(Q), np.isnan(S))    # NaN exactly where S is NoData
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("P, mean_q, pct_runoff", [   # results/runoff_scenarios.csv, dry rows
+    (20, 0.0, 4.7), (40, 0.3, 17.4), (60, 1.8, 68.7),
+    (80, 5.3, 91.8), (100, 10.8, 92.1), (160, 35.7, 92.8),
+])
+def test_dry_scenarios(s_raster, P, mean_q, pct_runoff):
+    S, _ = s_raster
+    Q = scs_runoff(P, S)
+    valid = Q[np.isfinite(Q)]
+    assert round(float(valid.mean()), 1) == mean_q
+    assert round(100 * float((valid > 0).mean()), 1) == pct_runoff
