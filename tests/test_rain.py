@@ -1,6 +1,6 @@
 """Steps 3.1-3.4: tests for src/rain.py with a FAKE Open-Meteo (no internet needed)."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 import pytest
@@ -86,10 +86,26 @@ def test_window_with_missing_hour_is_nan():
     assert np.isnan(rain.window_sum(times[:20], [1.0] * 20, start, start + timedelta(hours=24)))
 
 
-def test_default_window_starts_next_full_hour():
-    start, end = rain.default_window(NOW, 24)
-    assert start == datetime(2026, 12, 11, 14, tzinfo=timezone.utc)
-    assert end - start == timedelta(hours=24)
+def test_tomorrow_is_the_next_local_day():
+    assert rain.tomorrow_local(NOW) == date(2026, 12, 12)                 # 15:05 local on 11 Dec
+    late = datetime(2026, 12, 11, 22, 30, tzinfo=timezone.utc)             # 00:30 local on 12 Dec
+    assert rain.tomorrow_local(late) == date(2026, 12, 13)
+
+
+def test_local_day_window_winter():
+    start, end = rain.local_day_window(date(2026, 12, 12))                 # UTC+2
+    assert start == datetime(2026, 12, 11, 22, tzinfo=timezone.utc)
+    assert end == datetime(2026, 12, 12, 22, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("day, hours", [
+    (date(2026, 7, 1), 24),       # summer, UTC+3
+    (date(2026, 3, 28), 23),      # clocks go forward
+    (date(2026, 10, 24), 25),     # clocks go back
+])
+def test_local_day_window_daylight_saving(day, hours):
+    start, end = rain.local_day_window(day)
+    assert (end - start) / timedelta(hours=1) == hours
 
 
 # --- lattice -------------------------------------------------------------------
@@ -126,7 +142,9 @@ def test_manifest(run_dir):
     d, _ = run_dir
     m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
     assert m["model"] == "ecmwf_ifs" and m["init_utc"] == "2026-12-11T06:00Z"
-    assert m["window_start_utc"] == "2026-12-11T14:00Z" and m["window_end_utc"] == "2026-12-12T14:00Z"
+    assert m["window_local_date"] == "2026-12-12" and m["timezone"] == "Asia/Hebron"
+    assert m["window_start_utc"] == "2026-12-11T22:00Z" and m["window_end_utc"] == "2026-12-12T22:00Z"
+    assert m["window_start_local"] == "2026-12-12T00:00:00+02:00" and m["window_hours"] == 24
     assert "CC BY 4.0" in m["attribution"]
 
 
@@ -200,8 +218,13 @@ def test_window_covers_24_future_hours_of_the_run(run_dir):
     m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
     raw = json.loads(sorted((d / "raw").glob("batch_*.json"))[0].read_text(encoding="utf-8"))
     times = raw["response"][0]["hourly"]["time"]
-    used = [t for t in times if "2026-12-11T14:00" < t <= "2026-12-12T14:00"]
-    assert len(used) == 24 and used[0] == "2026-12-11T15:00" and used[-1] == "2026-12-12T14:00"
+    used = [t for t in times if "2026-12-11T22:00" < t <= "2026-12-12T22:00"]   # (start, end] in UTC
+    assert len(used) == 24 and used[0] == "2026-12-11T23:00" and used[-1] == "2026-12-12T22:00"
+    pts, _ = rain.load_points(d)
+    first = raw["response"][0]
+    expected = sum(v for t, v in zip(first["hourly"]["time"], first["hourly"]["precipitation"]) if t in used)
+    assert pts.loc[(pts.lat == round(first["latitude"], 5)) & (pts.lon == round(first["longitude"], 5)),
+                   "R_mm"].item() == pytest.approx(expected)
     assert m["window_start_utc"] > m["request_time_utc"] > m["init_utc"]   # future hours only
 
 
@@ -211,6 +234,37 @@ def test_retries_then_succeeds(tmp_path, small_S):
     rain.fetch_run(rain.request_lattice(small_S), archive=tmp_path, session=fake,
                    sleep=waits.append, now=NOW)
     assert waits[:2] == [5, 15]
+
+
+def test_a_day_that_has_started_is_refused(tmp_path, small_S):
+    with pytest.raises(ValueError, match="already started"):
+        rain.fetch_run(rain.request_lattice(small_S), day=date(2026, 12, 11), archive=tmp_path,
+                       session=FakeOpenMeteo(), sleep=no_sleep, now=NOW)
+
+
+def test_day_beyond_hourly_range_is_refused(tmp_path, small_S):
+    with pytest.raises(ValueError, match="90 h"):
+        rain.fetch_run(rain.request_lattice(small_S), day=date(2026, 12, 16), archive=tmp_path,
+                       session=FakeOpenMeteo(), sleep=no_sleep, now=NOW)
+
+
+def test_archived_run_is_never_overwritten(run_dir, small_S):
+    d, _ = run_dir
+    with pytest.raises(FileExistsError):
+        rain.fetch_run(rain.request_lattice(small_S), archive=d.parent, session=FakeOpenMeteo(),
+                       sleep=no_sleep, now=NOW)
+
+
+def test_output_from_another_run_is_not_overwritten(run_dir, small_S, tmp_path):
+    d, _ = run_dir
+    out = tmp_path / "rain"
+    info = rain.build_rain(d, small_S, out)
+    rain.build_rain(d, small_S, out)                       # same run again: allowed
+    meta = out / f"{info['stem']}.json"
+    meta.write_text(meta.read_text(encoding="utf-8").replace(info["manifest"]["run_id"], "other_run"),
+                    encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        rain.build_rain(d, small_S, out)
 
 
 def test_service_down_raises(tmp_path, small_S):

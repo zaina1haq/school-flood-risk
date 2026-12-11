@@ -1,6 +1,6 @@
 """Build the TEST rainfall and runoff rasters (Step 2.3, handoff H3).
 
-Uniform storms of 50 mm and 80 mm on every cell, and the runoff they give with
+Uniform storms of 50, 80 and 100 mm on every cell, and the runoff they give with
 each cell's own S. They let Step 5.1 (school indicators I1/I2) be built and tested
 before the real ECMWF IFS forecast raster exists (Step 3.x).
 
@@ -11,6 +11,7 @@ data/processed/ is not in git, so each team member runs this once:
 Outputs (data/processed/runoff/):
     TEST_wb_R_uniform50.tif / .json    TEST_wb_Q_uniform50.tif / .json
     TEST_wb_R_uniform80.tif / .json    TEST_wb_Q_uniform80.tif / .json
+    TEST_wb_R_uniform100.tif / .json   TEST_wb_Q_uniform100.tif / .json
 """
 import sys
 from pathlib import Path
@@ -25,7 +26,7 @@ from src.grid import master_profile, read_raster  # noqa: E402
 from src.runoff import runoff_raster, uniform_rain, write_raster  # noqa: E402
 
 OUT = config.DATA_PROCESSED / "runoff"
-STORMS_MM = (50, 80)
+STORMS_MM = (50, 80, 100)
 
 
 def main() -> None:

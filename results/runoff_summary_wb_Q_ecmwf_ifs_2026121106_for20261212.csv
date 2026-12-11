@@ -1,0 +1,5 @@
+case,area,valid_cells,cells_with_runoff,pct_cells_with_runoff,cells_rain_above_Ia,min_Ia_mm,max_R_minus_Ia_mm,mean_R_mm,max_R_mm,mean_Q_mm,max_Q_mm,runoff_volume_m3,runoff_ratio
+"FORECAST 2026-12-12 (24 h, run 2026-12-11T06:00Z)",West Bank,563470,0,0.0,0,18.0,-14.0,0.81,4.0,0.0,0.0,0,0.0
+"uniform 50 mm (scenario, not a forecast)",West Bank,563470,372202,66.1,372202,18.0,32.0,50.0,50.0,0.74,8.39,4164172,0.015
+"uniform 80 mm (scenario, not a forecast)",West Bank,563470,517407,91.8,517407,18.0,62.0,80.0,80.0,5.34,25.29,30108037,0.067
+"uniform 100 mm (scenario, not a forecast)",West Bank,563470,519175,92.1,519175,18.0,82.0,100.0,100.0,10.76,39.09,60638078,0.108

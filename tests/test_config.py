@@ -11,7 +11,7 @@ def test_decided_constants():
     assert list(config.FHI_LABELS) == [0, 1, 2, 3, 4, 5]
     assert config.IA_RATIO == 0.2                                 # T4
     assert config.RAIN_MODEL == "ecmwf_ifs"                       # T7
-    assert config.RAIN_WINDOW_HOURS == 24                         # A1
+    assert config.RAIN_TIMEZONE == "Asia/Hebron"                  # T11 (replaces A1)
     assert config.I2_RADII_M == (250, 500)                        # T3 (no 100 m)
     assert config.COVERAGE_MIN < config.COVERAGE_OK               # A4
 
