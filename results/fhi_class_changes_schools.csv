@@ -1,0 +1,21 @@
+﻿layer,school_id,source_id,name,fhi,on_break,class_5dec_label,fhi_class_label
+OSM 2026,NBL-0042,node/431907071,Awarta Secondary School For Boys,5.65,True,Very high,High
+OSM 2026,NBL-0051,node/432178810,Bait Wazan Elemintary School,5.65,True,Very high,High
+OSM 2026,NBL-0055,node/432159919,Bazaria Elemintaryi School For Girls,5.65,True,Very high,High
+OSM 2026,NBL-0078,node/432090420,Jalud Elemintary Mix School,5.13,True,High,Medium
+OSM 2026,NBL-0108,node/432059557,Qoseen For Girls,5.65,True,Very high,High
+OSM 2026,NBL-0112,node/431958388,Qusrah Secondary School For Boys,5.13,True,High,Medium
+OSM 2026,NBL-0113,node/432072350,Qusrah Secondary School For Girls,5.13,True,High,Medium
+OSM 2026,NBL-0186,way/1583054469,Bazaria Elemintary Mix School,5.65,True,Very high,High
+OSM 2026,NBL-0187,way/1583042844,Bazaria Secondary School For Boys- Under Construction,5.65,True,Very high,High
+OSM 2026,NBL-0214,way/491891146,תלמוד-תורה יצהר,5.13,True,High,Medium
+MoE/UNICEF 2015,NBL-1014,11112020,عورتا الثانوية للبنين,5.65,True,Very high,High
+MoE/UNICEF 2015,NBL-1051,11112058,قصرة الاساسية المختلطة,5.13,True,High,Medium
+MoE/UNICEF 2015,NBL-1052,11112059,قصرة الاساسية للبنين,5.13,True,High,Medium
+MoE/UNICEF 2015,NBL-1053,11112060,قصرة الثانوية للبنات,5.13,True,High,Medium
+MoE/UNICEF 2015,NBL-1065,11112072,جالود الثانوية المختلطة,5.13,True,High,Medium
+MoE/UNICEF 2015,NBL-1221,12112094,borqa secondary for boys,5.65,True,Very high,High
+MoE/UNICEF 2015,NBL-1230,12112120,al Aqrabnya secondary Coed,5.65,True,Very high,High
+MoE/UNICEF 2015,NBL-1234,12112132,quseen basic mokhtalata,5.65,True,Very high,High
+MoE/UNICEF 2015,NBL-1242,12112145,qoseen secondary for girls,5.65,True,Very high,High
+MoE/UNICEF 2015,NBL-1311,40212413,al akrabanys basic coed,5.65,True,Very high,High
