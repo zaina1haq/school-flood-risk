@@ -1,0 +1,324 @@
+﻿school_id,source_id,name_ar,osm_school_id,osm_name,dist_m,match_150m
+NBL-1001,11112007,بيتا الثانوية للبنين,NBL-0189,Beita Secondary School For Boys,5.6,True
+NBL-1002,11112008,بيتا الاساسيه للبنين,NBL-0223,,21.3,True
+NBL-1003,11112009,بيتا الثانوية للبنات,NBL-0188,Beita Girls Elementary School,32.7,True
+NBL-1004,11112010,بيتا الاساسية المختلطة,NBL-0056,Beita Mixed Elementary School,10.0,True
+NBL-1005,11112011,بيتا الاساسية للبنات,NBL-0188,Beita Girls Elementary School,24.9,True
+NBL-1006,11112012,بيرقوزا الاساسية المختلطة,NBL-0070,Future Generation School,765.2,False
+NBL-1007,11112013,السلام الأساسية للبنبن,NBL-0029,Al Salam Elemintary School For Boys,28.1,True
+NBL-1008,11112014,مادما الثانوية للبنين,NBL-0088,Madama Boys Secondary School,35.7,True
+NBL-1009,11112015,مادما الثانوية المختلطة,NBL-0088,Madama Boys Secondary School,485.2,False
+NBL-1010,11112016,بورين الثانوية المختلطة,NBL-0191,Bourin Secondary School For Boys,60.2,True
+NBL-1011,11112017,بورين الاساسية للبنين,NBL-0190,Bourin School For Girls,27.7,True
+NBL-1012,11112018,عصيرة القبلية الثانوية للبنات,NBL-0034,Asirah Al Kabaliyah Elemintary School,159.7,False
+NBL-1013,11112019,عصيرة القبلية الثانوية المختلطة,NBL-0034,Asirah Al Kabaliyah Elemintary School,32.7,True
+NBL-1014,11112020,عورتا الثانوية للبنين,NBL-0042,Awarta Secondary School For Boys,34.1,True
+NBL-1015,11112021,عورتا الثانوية للبنات,NBL-0041,Awarta Secondary Mix School,39.2,True
+NBL-1016,11112022,عورتا الاساسية للبنين,NBL-0041,Awarta Secondary Mix School,340.5,False
+NBL-1017,11112023,عورتا الاساسية المختلطة,NBL-0185,Awarta Elemintary School For Girls,10.5,True
+NBL-1018,11112024,عوريف  الثانوية للبنين,NBL-0006,Ainabous School,1781.8,False
+NBL-1019,11112025,عوريف الثانوية للبنات,NBL-0034,Asirah Al Kabaliyah Elemintary School,2259.0,False
+NBL-1020,11112026,عوريف الاساسية للبنين,NBL-0006,Ainabous School,1973.5,False
+NBL-1021,11112027,اودلا الاساسية للبنين,NBL-0200,Oudala Elemintary Mix School (A),7.6,True
+NBL-1022,11112028,اودلا الثانوية المختلطة,NBL-0201,Oudala Elemintary Mix School (B),16.6,True
+NBL-1023,11112029,عمر بن الخطاب الاساسيه للبنين,NBL-0199,Omar Bin Al Khatab School,64.2,True
+NBL-1024,11112030,حواره الاساسية للبنات,NBL-0194,Huwara Boys Elementary School,32.1,True
+NBL-1025,11112031,حواره الثانويه للبنين,NBL-0216,مدرسة حوار الثانوية للبنين,26.0,True
+NBL-1026,11112032,عقاب مفضي الثانوية للبنات,NBL-0229,,23.0,True
+NBL-1027,11112033,عينابوس الثانوية للبنات,NBL-0180,Ainabous Secondary School For Girls,29.7,True
+NBL-1028,11112034,عينابوس الاساسية للبنين,NBL-0179,Ainabous Secondary School For Boys,18.7,True
+NBL-1029,11112035,يانون الاساسيه المختلطة,NBL-0047,Bait Fourik School For Boys,2701.1,False
+NBL-1030,11112036,جماعين الاساسية للبنين,NBL-0079,Jamain Elemintary School For Boys,59.4,True
+NBL-1031,11112037,جماعين الثانوية للبنين,NBL-0081,Jamain Secondary School For Boys,10.4,True
+NBL-1032,11112038,جماعين الثانوية للبنات,NBL-0082,Jamain Secondary School For Girls,22.5,True
+NBL-1033,11112039,جماعين الاساسية للبنات,NBL-0079,Jamain Elemintary School For Boys,32.0,True
+NBL-1034,11112040,اوصرين الاساسية للبنين,NBL-0097,Osarien Secondary Schoo For Boys,62.9,True
+NBL-1035,11112041,اوصرين الثانوية للبنات,NBL-0098,Osrien Secondary School For Girls,41.5,True
+NBL-1036,11112042,عقربا الثانوية للبنين,NBL-0184,Aqraba Secondary School For Boys,24.7,True
+NBL-1037,11112043,عقربا الثانوية للبنات,NBL-0033,Aqraba Elemintary School For Girls,24.2,True
+NBL-1038,11112044,عقربا الاساسيه للبنين,NBL-0183,Aqraba Elemintary School For Boys,11.0,True
+NBL-1039,11112045,عقربا الاساسية للبنات,NBL-0033,Aqraba Elemintary School For Girls,44.6,True
+NBL-1040,11112046,خالد بن الوليد الاساسية للبنين,NBL-0197,Khalid Bin Al Walid School For Boys,4.8,True
+NBL-1041,11112047,خولة بنت الازور الاساسية للبنات,NBL-0198,Khawlah Bint Al Azwar For Girls,13.7,True
+NBL-1042,11112048,يتما الاساسية للبنين,NBL-0133,Yetma Secondary School For Girls,111.9,True
+NBL-1043,11112049,يتما الثانوية للبنات,NBL-0133,Yetma Secondary School For Girls,15.4,True
+NBL-1044,11112050,قبلان الثانوية للبنات,NBL-0103,Qabalan Elemintary School For Girls,8.2,True
+NBL-1045,11112051,قبلان الاساسية العليا للبنين,NBL-0104,Qabalan Secondary School For Boys,25.0,True
+NBL-1046,11112052,قبلان الاساسية للبنين,NBL-0102,Qabalan Elemintary School For Boys,34.0,True
+NBL-1047,11112053,قبلان الاساسية للبنات,NBL-0103,Qabalan Elemintary School For Girls,53.2,True
+NBL-1048,11112054,الزهراء الثانوية للبنات,NBL-0031,Al Zahara' Secondary School For Girls,30.3,True
+NBL-1049,11112056,جوريش الثانوية للبنين,NBL-0084,Jorish School For Girls,69.3,True
+NBL-1050,11112057,الشهيدة رهام دوابشة الثانوية المختلطة,NBL-0084,Jorish School For Girls,18.5,True
+NBL-1051,11112058,قصرة الاساسية المختلطة,NBL-0111,Qusrah Basic School For Girls,23.9,True
+NBL-1052,11112059,قصرة الاساسية للبنين,NBL-0112,Qusrah Secondary School For Boys,65.2,True
+NBL-1053,11112060,قصرة الثانوية للبنات,NBL-0113,Qusrah Secondary School For Girls,12.8,True
+NBL-1054,11112061,تلفيت الثانوية المختلطة,NBL-0128,Talfit Secondary Mix School,94.2,True
+NBL-1055,11112062,تلفيت الثانوية للبنات,NBL-0129,Talfit Secondary School For Girls,91.7,True
+NBL-1056,11112063,الساوية الثانوية للبنات,NBL-0182,Al Sawiya Elemintary School For Girls,13.4,True
+NBL-1057,11112064,الساوية / اللبن الثانوية المختلطة,NBL-0181,Al Sawiya & Al Lubban Secondary School For Boys,36.3,True
+NBL-1058,11112065,الساوية الاساسية المختلطة,NBL-0124,Sawiya Elemintary Mix School,10.9,True
+NBL-1059,11112066,مجدل بني فاضل الثانوية للبنين,NBL-0089,Majdal Bni Fadil Secondary School For Girls,97.7,True
+NBL-1060,11112067,مجدل بني فاضل الثانوية للبنات,NBL-0089,Majdal Bni Fadil Secondary School For Girls,23.7,True
+NBL-1061,11112068,اللبن الاساسية المختلطة,NBL-0020,Al Lubban Elemintary Mix School,28.3,True
+NBL-1062,11112069,اللبن الثانوية للبنات,NBL-0181,Al Sawiya & Al Lubban Secondary School For Boys,596.0,False
+NBL-1063,11112070,قريوت الثانوية المختلطة,NBL-0106,Qaruot Secondary Mix School,51.5,True
+NBL-1064,11112071,قريوت الثانوية للبنات,NBL-0107,Qaruot Secondary School For Girls,40.7,True
+NBL-1065,11112072,جالود الثانوية المختلطة,NBL-0078,Jalud Elemintary Mix School,28.7,True
+NBL-1066,11112073,عموريا الاساسيه المختلطة,NBL-0221,,24.7,True
+NBL-1067,11112074,دوما الثانوية المختلطة,NBL-0067,Duma Secondary School For Boys,32.1,True
+NBL-1068,11112075,الشهيد علي دوابشه الاساسية المختلطة,NBL-0066,Duma Basic School For Girls,32.9,True
+NBL-1069,11112076,اكرم حلوم الثانوية للبنات,NBL-0007,Akrum Haloum School For Girls,30.9,True
+NBL-1070,11112077,جماعين الاساسية المختلطة,NBL-0079,Jamain Elemintary School For Boys,88.4,True
+NBL-1071,11112078,خربة الطويل الأساسية المختلطة,NBL-0183,Aqraba Elemintary School For Boys,1661.1,False
+NBL-1072,11112079,الراشد الثانوية للبنين,NBL-0026,Al Rashed Secondary School For Boys,42.4,True
+NBL-1073,11112080,الشهيد ياسر عرفات الثانوية للبنين,NBL-0113,Qusrah Secondary School For Girls,823.4,False
+NBL-1074,11112081,محمد بن راشد آل مكتوم الثانوية للبنات,NBL-0070,Future Generation School,193.9,False
+NBL-1075,11112082,عوريف الأساسية المختلطة,NBL-0006,Ainabous School,1975.9,False
+NBL-1076,11112083,بورين الثانوية للبنات,NBL-0190,Bourin School For Girls,478.7,False
+NBL-1077,11112084,عمر بن عبد العزيز الاساسية المختلطة,NBL-0029,Al Salam Elemintary School For Boys,253.7,False
+NBL-1078,11112085,عبد الرحيم عوده محمود الاساسية للبنين,NBL-0133,Yetma Secondary School For Girls,81.0,True
+NBL-1079,11112086,الاستقلال الاساسية المختلطة,NBL-0100,Palestine Children's School,760.1,False
+NBL-1080,11112087,مجدل بني فاضل الاساسية المختلطة,NBL-0089,Majdal Bni Fadil Secondary School For Girls,287.6,False
+NBL-1081,11112089,الشهيد خليل الوزير,NBL-0197,Khalid Bin Al Walid School For Boys,266.8,False
+NBL-1082,11112090,صلاح الدين الايوبي الاساسية المختلطة,NBL-0136,Zita Secondary School For Girls,575.1,False
+NBL-1083,11332701,النجاح الخاصه الاساسية المختلطة,NBL-0199,Omar Bin Al Khatab School,692.7,False
+NBL-1084,11332706,أجيال المستقبل,NBL-0070,Future Generation School,23.6,True
+NBL-1085,11332707,زهرة المدائن,NBL-0101,Palestine Elemintary School,212.7,False
+NBL-1086,11332708,رواد المعرفة الخاصة,NBL-0104,Qabalan Secondary School For Boys,348.6,False
+NBL-1087,11332709,طيور الجنة الخاصة الاساسية,NBL-0104,Qabalan Secondary School For Boys,274.6,False
+NBL-1088,11332710,احباب سلطان الخاصة,NBL-0026,Al Rashed Secondary School For Boys,120.1,True
+NBL-1089,11332711,العربية الامريكية الخاصة,NBL-0070,Future Generation School,1068.4,False
+NBL-1090,11332712,منابر النور,NBL-0199,Omar Bin Al Khatab School,355.4,False
+NBL-1091,12000000,nablus directorate,NBL-0092,Nablus Secondary School For Girls,61.1,True
+NBL-1092,12111022,ibn seena basic for girls,NBL-0019,Al Khansa' Secondary School For Girls,38.0,True
+NBL-1093,12111023,fahmi safi basic for boys,NBL-0154,مدرسة الحاج فهمي الصيفي للاولاد,88.9,True
+NBL-1094,12111026,el-shaheed saed sael basic for boys,NBL-0118,Said Sail Elemintary School For Boys,72.2,True
+NBL-1095,12111028,omar abd alhadi,NBL-0018,Al Janah School,85.0,True
+NBL-1096,12111029,el salahia secondary for girls,NBL-0028,Al Salahiah School For Boys,55.6,True
+NBL-1097,12111033,almaari basic for boys,NBL-0161,مدرسة المعري الاساسية للبنين,80.2,True
+NBL-1098,12111048,ibnhazm basic for boys,NBL-0073,Ibn Hazm School For Boys,128.9,True
+NBL-1099,12111055,omar bn alkhatab sec for boys,NBL-0096,Omar Bin Al Khatab Elemintary School For Boys,104.4,True
+NBL-1100,12111057,adel zeter basic for girls,NBL-0005,Adel Zoaiter Elementary School For Girls,86.9,True
+NBL-1101,12111058,elmalek  talal secondary for boys,NBL-0010,Al Awkaf School,28.5,True
+NBL-1102,12111059,ibn qotiaba basic for boys,NBL-0231,,117.6,True
+NBL-1103,12111060,bassam ashaka basic for boys,NBL-0013,Al Haj Mazoz Al Masri Secondary School For Girls,83.7,True
+NBL-1104,12111061,alameria basic for girls,NBL-0009,Al Ameriah School For Girls,101.5,True
+NBL-1105,12111062,thafer masri secondary for girls,NBL-0115,Riad Al Salihen Schools,85.0,True
+NBL-1106,12111068,nablus basic for girls,NBL-0144,جلاكسي للتدريب,154.5,False
+NBL-1107,12111069,omar al mokhtar basic for girls,NBL-0019,Al Khansa' Secondary School For Girls,61.9,True
+NBL-1108,12111070,beesan basic for girls,NBL-0057,Bisan Elemintary School For Girls,83.5,True
+NBL-1109,12111080,asma basic for girls,NBL-0040,Asma' Elemintary School For Girls,108.0,True
+NBL-1110,12111083,asheia secondary for girls,NBL-0001,'A'shah Secondary School For Girls,127.3,True
+NBL-1111,12111084,abd el lateef hawash basic for girls,NBL-0164,مدرسة جمال عبد الناصر,113.9,True
+NBL-1112,12111087,qadri toqan secondrary for boys,NBL-0013,Al Haj Mazoz Al Masri Secondary School For Girls,62.8,True
+NBL-1113,12111090,tareg bn ziad basic for boys,NBL-0076,Islamic School For Boys,30.5,True
+NBL-1114,12111091,hasan arafat basic boys,NBL-0028,Al Salahiah School For Boys,76.9,True
+NBL-1115,12111099,alfatimia secondary for girls,NBL-0164,مدرسة جمال عبد الناصر,106.8,True
+NBL-1116,12111101,othman bn afan basic for girls,NBL-0099,Othman Bin Afan School For Boys,96.1,True
+NBL-1117,12111105,alkhansa basic for girls,NBL-0032,Amr Bin Al 'as For Boys,17.4,True
+NBL-1118,12111106,jameelh bohered basic for girls,NBL-0144,جلاكسي للتدريب,217.6,False
+NBL-1119,12111109,jamal abd el naser secondary for girls,NBL-0164,مدرسة جمال عبد الناصر,93.0,True
+NBL-1120,12111111,el emam ali basic for girls,NBL-0005,Adel Zoaiter Elementary School For Girls,154.8,False
+NBL-1121,12111112,abu baker basic olia for boys,NBL-0004,Abu Baker Al Sedeq School,61.7,True
+NBL-1122,12111115,nablus secondary asenaia for boys,NBL-0142,المدرسة الصناعية,203.6,False
+NBL-1123,12111121,alrazi basic for boys,NBL-0027,Al Razi School For Boys,95.4,True
+NBL-1124,12111122,khadejia basic for girls,NBL-0086,Khadija School For Girls,100.8,True
+NBL-1125,12111125,elkarmel basic for girls,NBL-0005,Adel Zoaiter Elementary School For Girls,94.8,True
+NBL-1126,12111130,sameer sad eldeen secondary for girls,NBL-0001,'A'shah Secondary School For Girls,54.7,True
+NBL-1127,12111131,zanabia basic for girls,NBL-0159,مدرسة الكندي الثانوية للبنين,119.8,True
+NBL-1128,12111141,zainabia basic for boys,NBL-0159,مدرسة الكندي الثانوية للبنين,40.5,True
+NBL-1129,12111142,nezamia A for girls,NBL-0019,Al Khansa' Secondary School For Girls,110.3,True
+NBL-1130,12111143,rafeedia basic for girls,NBL-0114,Rafidia Girls School,79.9,True
+NBL-1131,12111144,rashda almasri secondary for girls,NBL-0014,Al Hajeh Rashdah Secondary School For Girls,38.4,True
+NBL-1132,12111147,kamal jonblat secondary for girls,NBL-0114,Rafidia Girls School,54.8,True
+NBL-1133,12111148,jarzeem basic  mukhtalata,NBL-0225,,1149.6,False
+NBL-1134,12111150,alkendy secondary for boys,NBL-0159,مدرسة الكندي الثانوية للبنين,77.5,True
+NBL-1135,12111155,saeed bn amer basic for girls,NBL-0083,Jamal Al Masri Secondary School For Girls,101.6,True
+NBL-1136,12111159,mohammad ezat darwazi basic mokhtalata,NBL-0168,مدرسة عبد الرحيم جردانة,260.3,False
+NBL-1137,12111201,abdalraheem mahmood basic for girls,NBL-0156,مدرسة الشهيد عبد الرحيم محمودالثانوية للبنات,107.6,True
+NBL-1138,12111204,nezamia B for girls,NBL-0074,Ibn Sina Elemintary School For Boys,81.5,True
+NBL-1139,12111206,haj maazooz almasri secondary for girls,NBL-0013,Al Haj Mazoz Al Masri Secondary School For Girls,87.7,True
+NBL-1140,12111207,mogeeth ansari basic for boys,NBL-0003,Abd Al Mogheth Al Ansari Secondary School For Girls,43.9,True
+NBL-1141,12111208,amro bn elas secondary for boys,NBL-0073,Ibn Hazm School For Boys,65.0,True
+NBL-1142,12111209,alkhaldia basic for girls,NBL-0164,مدرسة جمال عبد الناصر,110.2,True
+NBL-1143,12111214,haseeb sabakh basic for boys,NBL-0083,Jamal Al Masri Secondary School For Girls,111.0,True
+NBL-1144,12111215,alqudsl basic mokhtalata,NBL-0025,Al Quds Mix School,134.6,True
+NBL-1145,12111217,ibn elhayatham basic for boys,NBL-0005,Adel Zoaiter Elementary School For Girls,98.9,True
+NBL-1146,12111220,abd el rahim jardanah basic for boys,NBL-0024,Al Nizameiah Elementary School For Girls,128.4,True
+NBL-1147,12111221,fadwa tokan basic for girls,NBL-0114,Rafidia Girls School,57.9,True
+NBL-1148,12111229,abd elhameed elsayeh secondary for boys,NBL-0010,Al Awkaf School,58.7,True
+NBL-1149,12111230,el salahia secondary for boys,NBL-0028,Al Salahiah School For Boys,56.6,True
+NBL-1150,12111231,belal bn rbah basik mokhtalata,NBL-0146,روضة براعم الاقصى التعليمية,878.0,False
+NBL-1151,12111232,saed bn abi waqas basic for girls,NBL-0003,Abd Al Mogheth Al Ansari Secondary School For Girls,528.0,False
+NBL-1152,12111233,alghazalia basic for boys,NBL-0003,Abd Al Mogheth Al Ansari Secondary School For Girls,100.7,True
+NBL-1153,12111241,borhan kamal basic for boys,NBL-0028,Al Salahiah School For Boys,418.1,False
+NBL-1154,12111242,naeem abdalhadi basic for boys,NBL-0169,مدرسة عبد الهاديالاساسية للبنين,75.4,True
+NBL-1155,12111243,alemam shafee basic for girls,NBL-0016,Al Imam Al Shaf'i,140.5,True
+NBL-1156,12111244,alhaja fatma ehbashi basic mokhtalata,NBL-0166,مدرسة زواتا,886.1,False
+NBL-1157,12111247,yaser arfat basic for girls,NBL-0132,Yasir Arafat Elemintary School For Boys,94.4,True
+NBL-1158,12111250,sarem alnajami secondary for boys,NBL-0152,مدرسة الامير صارم الدين للبنين,83.6,True
+NBL-1159,12111251,hasan bn ali basic for boys,NBL-0170,مدرسة علي الطيبي الثانوية للبنين,338.0,False
+NBL-1160,12111252,mohammad tufaha secondary for girls,NBL-0090,Mohamed Tufaha Elemintary School For Girls,120.6,True
+NBL-1161,12111253,ali teebi basic for girls,NBL-0170,مدرسة علي الطيبي الثانوية للبنين,217.8,False
+NBL-1162,12111254,khadeejeh om al momneen basic mokhtalata,NBL-0168,مدرسة عبد الرحيم جردانة,521.1,False
+NBL-1163,12111300,rawhi malhas secondary for boys,NBL-0177,,82.8,True
+NBL-1164,12111301,jamal omar masri secondary for girls,NBL-0083,Jamal Al Masri Secondary School For Girls,128.3,True
+NBL-1165,12111302,abu baker  basic donia for boys,NBL-0004,Abu Baker Al Sedeq School,99.4,True
+NBL-1166,12111305,sameer abdalhadi basic for girls,NBL-0121,Samer Naim Abd Al Hadi School For Boys,98.4,True
+NBL-1167,12111306,eraq taeh secondary for girls,NBL-0177,,91.8,True
+NBL-1168,12111307,reid burhan kamal basic for boys,NBL-0178,,383.3,False
+NBL-1169,12111308,almasaken secondary for boys,NBL-0004,Abu Baker Al Sedeq School,378.9,False
+NBL-1170,12111311,almakhfia basic for boys,NBL-0096,Omar Bin Al Khatab Elemintary School For Boys,83.7,True
+NBL-1171,12111312,lutfia alsafy secondary for  boys,NBL-0018,Al Janah School,201.0,False
+NBL-1172,12111317,rasheed muneeb basic for boys,NBL-0057,Bisan Elemintary School For Girls,56.7,True
+NBL-1173,12111318,naser alledawi basic mukhtalata,NBL-0157,مدرسة القادة الصغار,655.2,False
+NBL-1174,12111319,Ibn Hazem  A for boyes,NBL-0073,Ibn Hazm School For Boys,102.4,True
+NBL-1175,12111320,Ibrahim Snober basic for gorls,NBL-0230,,69.7,True
+NBL-1176,12111322,Al-yarmook secondary for girls,NBL-0146,روضة براعم الاقصى التعليمية,433.1,False
+NBL-1177,12111323,Qurtaba Secondary for girls,NBL-0151,مدرسة الأمهات,161.9,False
+NBL-1178,12111325,Mahmoud abokhazala basic for girls,NBL-0150,محمود ابو غزالة,78.1,True
+NBL-1179,12111327,Nablus Al Turkaya basic for girls,NBL-0217,مدرسة كامبرج القديمة,138.9,True
+NBL-1180,12111329,qarman Bassic for girls,NBL-0003,Abd Al Mogheth Al Ansari Secondary School For Girls,229.5,False
+NBL-1181,12111330,Yousef Al barqawee for boys,NBL-0160,مدرسة المخفية,893.6,False
+NBL-1182,12111331,Shareef Sboh Basic _school,NBL-0156,مدرسة الشهيد عبد الرحيم محمودالثانوية للبنات,242.3,False
+NBL-1183,12111335,kawther Yaeesh basic coad,NBL-0016,Al Imam Al Shaf'i,259.0,False
+NBL-1184,12111336,ali khlil hamad basic coad,NBL-0143,جامعة القدس المفتوحة,187.7,False
+NBL-1185,12111337,Al-Sheik Asad Sharaf Basic School For Girls,NBL-0172,مدرسة مهند المصري,297.3,False
+NBL-1186,12111338,Omar Al-Aloul Basic School for Girls,NBL-0083,Jamal Al Masri Secondary School For Girls,134.4,True
+NBL-1187,12111339,Abedelrahman Al-Shinnar Basic School for Boys,NBL-0157,مدرسة القادة الصغار,398.5,False
+NBL-1188,12111342,Mohammed Amin Al-Sadi Secondary school for Boys,NBL-0145,ذكور عسكر ألاساسيه,237.7,False
+NBL-1189,12111343,Hamdi Al-Akker Basic School,NBL-0143,جامعة القدس المفتوحة,708.2,False
+NBL-1190,12111344,Muhannad Al_Masri Basic School for boys,NBL-0172,مدرسة مهند المصري,100.8,True
+NBL-1191,12112002,sabastia secondary for girls,NBL-0116,Sabastia School For Girls,93.5,True
+NBL-1192,12112003,beit eba secondary for girls,NBL-0174,مدرسه بنات بيت ايبا,54.2,True
+NBL-1193,12112007,beit wazan basic mokhtalata,NBL-0171,مدرسة مسقط الثانوية المختلطة,542.4,False
+NBL-1194,12112010,beet dajan secondary for mokhtalata,NBL-0045,Bait Dajan Secondary School For Boys,94.5,True
+NBL-1195,12112011,ajnsenia basic mokhtaata,NBL-0075,Ijnisinia Mix School,66.7,True
+NBL-1196,12112012,deir sharaf secondary for girls,NBL-0062,Dair Sharaf Secondary Mix School,27.0,True
+NBL-1197,12112014,talooza secondary for  mokhtalata,NBL-0167,مدرسة طلوزة الثانوية المختلطة,39.0,True
+NBL-1198,12112016,sabastia basic for boys,NBL-0116,Sabastia School For Girls,370.8,False
+NBL-1199,12112017,naqoora secondary moktalata,NBL-0023,Al Naqura Secondary Mix School,96.5,True
+NBL-1200,12112019,yaseed secondary for  boys,NBL-0167,مدرسة طلوزة الثانوية المختلطة,3476.1,False
+NBL-1201,12112021,zawata basic mokhtalata,NBL-0166,مدرسة زواتا,561.0,False
+NBL-1202,12112027,azmoot basic f0r girls,NBL-0043,Azmut High School For Boys,269.8,False
+NBL-1203,12112031,rojeeb secondary for  boys,NBL-0065,Dohit Al Adab School,980.4,False
+NBL-1204,12112034,beit emreen secondary for girls,NBL-0050,Bait Omreen School,62.6,True
+NBL-1205,12112035,naqoora basic girls,NBL-0022,Al Naqura Elementary School For Girls,114.2,True
+NBL-1206,12112037,beet dajan secondary for girls,NBL-0046,Bait Dajan Secondary School For Girls,67.0,True
+NBL-1207,12112039,Frosh Beit dajan seconadry Coed,NBL-0228,,1587.8,False
+NBL-1208,12112045,beit imreen secondary  for mokhtalata,NBL-0094,Nos Jbail school,1284.4,False
+NBL-1209,12112047,bazaria secondary for boys,NBL-0187,Bazaria Secondary School For Boys- Under Construction,107.8,True
+NBL-1210,12112049,yaseed secondary for girls,NBL-0167,مدرسة طلوزة الثانوية المختلطة,3312.7,False
+NBL-1211,12112050,dier elhatab secondary for girls,NBL-0063,Deer Ahatab For Girls,67.8,True
+NBL-1212,12112051,sabastia secondary for boys,NBL-0116,Sabastia School For Girls,410.5,False
+NBL-1213,12112052,elitehad basic for boys,NBL-0017,Al Itihad Secondary Mix School,98.3,True
+NBL-1214,12112056,kofor kaleel basic for boys,NBL-0087,Kofur Kalil Elemintary School For Boys,152.1,False
+NBL-1215,12112065,aseer ashamalia  basic for boys,NBL-0035,Asirah Al Shamaliah Elementary School For Boys,42.6,True
+NBL-1216,12112073,nesf ejbail basic moktalata,NBL-0094,Nos Jbail school,78.1,True
+NBL-1217,12112079,burqa basic for boys,NBL-0058,Burqa Elemintary School,67.3,True
+NBL-1218,12112082,azmoot secondary for girls,NBL-0044,Azmut School for Boys,240.7,False
+NBL-1219,12112085,salim secondary for girls,NBL-0063,Deer Ahatab For Girls,771.4,False
+NBL-1220,12112093,mohammad al maktoom  secondary for girls,NBL-0065,Dohit Al Adab School,916.3,False
+NBL-1221,12112094,borqa secondary for boys,NBL-0192,Burqa Boys Middle School,70.1,True
+NBL-1222,12112096,wadi albadan secondary al- mokhtalata,NBL-0204,albadan secondary school,90.0,True
+NBL-1223,12112098,tel secondary for boys,NBL-0131,Till Secondary School For Girls,832.2,False
+NBL-1224,12112100,burqa sec for girls,NBL-0060,Burqa Secondary School For Girls,64.3,True
+NBL-1225,12112114,deir sharaf secondory moktalata,NBL-0062,Dair Sharaf Secondary Mix School,127.4,True
+NBL-1226,12112116,salim deir alhatab  secondary  for boys,NBL-0120,Salem And Deer Al Hatab School For Boys,83.7,True
+NBL-1227,12112117,tel basic for boys,NBL-0131,Till Secondary School For Girls,917.7,False
+NBL-1228,12112118,beit foreek basic for boys,NBL-0047,Bait Fourik School For Boys,74.6,True
+NBL-1229,12112119,salim der alhatab basic for boys,NBL-0120,Salem And Deer Al Hatab School For Boys,94.5,True
+NBL-1230,12112120,al Aqrabnya secondary Coed,NBL-0046,Bait Dajan Secondary School For Girls,5805.3,False
+NBL-1231,12112127,tel secondary for girls,NBL-0130,Tel girls secondory school,54.7,True
+NBL-1232,12112128,beit foreek secondory for girls,NBL-0049,Bait Fourik Secondary School For Girls,68.9,True
+NBL-1233,12112129,jawhaer lal nehro secondary for girls,NBL-0035,Asirah Al Shamaliah Elementary School For Boys,625.9,False
+NBL-1234,12112132,quseen basic mokhtalata,NBL-0109,Qoseen School For Boys,110.0,True
+NBL-1235,12112133,eraq boreen secondary mukhtalata,NBL-0196,Iraq Bourin School,108.6,True
+NBL-1236,12112134,beit foreek secondary for boys,NBL-0048,Bait Fourik School For Boys,72.4,True
+NBL-1237,12112135,sara secondary for girls,NBL-0123,Sarrah Secondary School For Girls,48.4,True
+NBL-1238,12112136,sara secondary for  boys,NBL-0122,Sarrah Secondary School,79.5,True
+NBL-1239,12112137,talooza secondary for girls,NBL-0167,مدرسة طلوزة الثانوية المختلطة,251.3,False
+NBL-1240,12112139,aseera secondary for boys,NBL-0035,Asirah Al Shamaliah Elementary School For Boys,2427.4,False
+NBL-1241,12112141,kofor kaleel  secondary for girls,NBL-0087,Kofur Kalil Elemintary School For Boys,291.8,False
+NBL-1242,12112145,qoseen secondary for girls,NBL-0108,Qoseen For Girls,79.3,True
+NBL-1243,12112151,bazaria secondary for girls,NBL-0055,Bazaria Elemintaryi School For Girls,80.1,True
+NBL-1244,12112205,beit forik basic for girls,NBL-0049,Bait Fourik Secondary School For Girls,410.2,False
+NBL-1245,12112227,el badan basic al-mokhalata,NBL-0173,مدرسة وادي الباذان الاساسية,151.5,False
+NBL-1246,12112234,tel basic for girls,NBL-0131,Till Secondary School For Girls,79.9,True
+NBL-1247,12112235,zawata secondary mokhtalata,NBL-0166,مدرسة زواتا,73.8,True
+NBL-1248,12112237,azmoot secondary for boys,NBL-0043,Azmut High School For Boys,61.1,True
+NBL-1249,12112239,aseer ashamalia basic high for girls,NBL-0036,Asirah Elementary School For Girls,166.2,False
+NBL-1250,12112245,quseen secondary for boys,NBL-0110,Qusin Mixed Secondary School,67.3,True
+NBL-1251,12112246,Ein Sheblee basic Coed,NBL-0228,,3451.5,False
+NBL-1252,12112248,deirsharf basic for boys,NBL-0062,Dair Sharaf Secondary Mix School,96.9,True
+NBL-1253,12112255,beit foreek olia basic for boys,NBL-0047,Bait Fourik School For Boys,74.1,True
+NBL-1254,12112259,dear alhatab basic mokhtalata,NBL-0064,Deer Alhatab Elementary Mix School,78.2,True
+NBL-1255,12112303,maskat basic for boys,NBL-0035,Asirah Al Shamaliah Elementary School For Boys,913.8,False
+NBL-1256,12112309,salim basic mookhtalata,NBL-0063,Deer Ahatab For Girls,1223.1,False
+NBL-1257,12112310,bazaria basic for boys,NBL-0055,Bazaria Elemintaryi School For Girls,116.1,True
+NBL-1258,12112313,beit emreen basic for boys,NBL-0050,Bait Omreen School,140.3,True
+NBL-1259,12112314,maskat secondary el-mokhtalata,NBL-0171,مدرسة مسقط الثانوية المختلطة,43.0,True
+NBL-1260,12112315,rojeeb basic al-mokhtala,NBL-0065,Dohit Al Adab School,957.9,False
+NBL-1261,12112316,mohammad almaktoom basic for boys,NBL-0130,Tel girls secondory school,245.7,False
+NBL-1262,12112321,aseera shamalia basic low for girls,NBL-0036,Asirah Elementary School For Girls,150.4,False
+NBL-1263,12112324,hamza bn abd al mutaleb secandary coed,NBL-0215,مدرسة البنات,5004.1,False
+NBL-1264,12112326,Amar bn Yaser coed,NBL-0065,Dohit Al Adab School,834.2,False
+NBL-1265,12112328,bortigal basic for girls,NBL-0175,مدرسه بيت فوريك,490.1,False
+NBL-1266,12112332,beet dajan basic for boys,NBL-0045,Bait Dajan Secondary School For Boys,137.2,True
+NBL-1267,12112333,talooza basic for boyes,NBL-0167,مدرسة طلوزة الثانوية المختلطة,39.0,True
+NBL-1268,12112334,rojeeb basic for boys,NBL-0065,Dohit Al Adab School,1042.5,False
+NBL-1269,12112340,Beit Furik Minimum Boys School (B),NBL-0047,Bait Fourik School For Boys,267.1,False
+NBL-1270,12112341,Burqa Basic School For Girls,NBL-0193,Burqa Elementary Boys School,97.3,True
+NBL-1271,12112345,Sabha Al-Harazeen  School,NBL-0175,مدرسه بيت فوريك,149.8,True
+NBL-1272,12311703,dawhet el-iman alislamia basic al-moktalata,NBL-0002,Abd Al Minim Al Saieh School For Girls,74.2,True
+NBL-1273,12311704,reyad assalheen basic al-moktalata,NBL-0115,Riad Al Salihen Schools,73.9,True
+NBL-1274,12311706,el eslamia secondary  for boys,NBL-0076,Islamic School For Boys,114.4,True
+NBL-1275,12311730,el som we el bokem  basic al-moktalata,NBL-0028,Al Salahiah School For Boys,340.6,False
+NBL-1276,12321705,rahbat maryosef secondary al-mokhtala,NBL-0144,جلاكسي للتدريب,141.8,True
+NBL-1277,12331709,talaeh el amal secondary al-mokhtalata,NBL-0147,روضة طلائع الأمل,121.3,True
+NBL-1278,12331711,alrAwdah secondary al-mokhtala,NBL-0028,Al Salahiah School For Boys,313.0,False
+NBL-1279,12331712,albostami basic al-moktalata,NBL-0014,Al Hajeh Rashdah Secondary School For Girls,200.4,False
+NBL-1280,12331714,almanahel basic mukhtalata,NBL-0153,مدرسة البسطامي,126.5,True
+NBL-1281,12331716,taaleem hadeeth basic al-moktalata,NBL-0012,Al Ghazaliah Elemintary School For Girls,135.3,True
+NBL-1282,12331721,el tofolah el saeadeh,NBL-0147,روضة طلائع الأمل,146.4,True
+NBL-1283,12331723,eslamia basic for boys,NBL-0077,Islamic Secondary School For Boys,120.2,True
+NBL-1284,12331724,ithar basic al-moktalata,NBL-0118,Said Sail Elemintary School For Boys,398.0,False
+NBL-1285,12331726,eslamia basic for girls,NBL-0010,Al Awkaf School,79.6,True
+NBL-1286,12331728,akademit alkuran basic for boys,NBL-0165,مدرسة جيل المستقبل,166.8,False
+NBL-1287,12331729,almanar basic mokhtalata,NBL-0146,روضة براعم الاقصى التعليمية,221.3,False
+NBL-1288,12331731,backoloria elrewad basic al-moktalata,NBL-0028,Al Salahiah School For Boys,289.7,False
+NBL-1289,12331732,dahwat eladab el ahlia basic al-moktalata,NBL-0146,روضة براعم الاقصى التعليمية,1050.3,False
+NBL-1290,12331733,el ataa mokkhtalata,NBL-0147,روضة طلائع الأمل,147.2,True
+NBL-1291,12331735,alomaria basic mokhtalata,NBL-0118,Said Sail Elemintary School For Boys,238.6,False
+NBL-1292,12331736,assnabel basic al-moktalata,NBL-0004,Abu Baker Al Sedeq School,325.7,False
+NBL-1293,12331737,Jeel Al Mostabal Basic Coed,NBL-0165,مدرسة جيل المستقبل,82.2,True
+NBL-1294,12331738,leader coed basic,NBL-0157,مدرسة القادة الصغار,76.7,True
+NBL-1295,12331740,Modern English coed Basic,NBL-0153,مدرسة البسطامي,14.1,True
+NBL-1296,12331741,Acadamy American coed basic,NBL-0118,Said Sail Elemintary School For Boys,184.0,False
+NBL-1297,12331742,cambrige basic coed,NBL-0217,مدرسة كامبرج القديمة,43.5,True
+NBL-1298,12331743,روضة Step One,NBL-0204,albadan secondary school,1467.7,False
+NBL-1299,12331745,akadmemaet-el ahad basic coad,NBL-0157,مدرسة القادة الصغار,830.7,False
+NBL-1300,12331746,Al-Omarya basic schools,NBL-0014,Al Hajeh Rashdah Secondary School For Girls,140.2,True
+NBL-1301,12331747,Palestine Basic school,NBL-0105,Qadri Tuqan Elementary School For Boys,397.0,False
+NBL-1302,12331748,Al-diyar Modern School,NBL-0146,روضة براعم الاقصى التعليمية,893.9,False
+NBL-1303,12332701,al shorooq basic mokhtalata,NBL-0171,مدرسة مسقط الثانوية المختلطة,780.6,False
+NBL-1304,12332744,almajed basic coad,NBL-0131,Till Secondary School For Girls,407.6,False
+NBL-1305,12332745,Jeel Al-Ma'aref Basic School,NBL-0049,Bait Fourik Secondary School For Girls,792.0,False
+NBL-1306,13112020,زيتا جماعين الثانوية المختلطة,NBL-0125,School Under Construction,307.7,False
+NBL-1307,13112051,بنات زيتا جماعين الثانوية,NBL-0136,Zita Secondary School For Girls,120.0,True
+NBL-1308,13112072,زيتا جماعين الاساسية المختلطة,NBL-0136,Zita Secondary School For Girls,105.0,True
+NBL-1309,40211403,nablus basic for boys,NBL-0095,Omar Al Mokhtar Elemintary School For Girls,138.0,True
+NBL-1310,40211412,nablus basic al-mokhtala,NBL-0011,Al Farouq Mix School,43.5,True
+NBL-1311,40212413,al akrabanys basic coed,NBL-0046,Bait Dajan Secondary School For Girls,5733.7,False
+NBL-1312,40213401,asker ola for boys,NBL-0145,ذكور عسكر ألاساسيه,89.2,True
+NBL-1313,40213402,asker thania for boys,NBL-0145,ذكور عسكر ألاساسيه,105.0,True
+NBL-1314,40213404,balata basic for boys second,NBL-0053,Balata Secondary School For girls,73.2,True
+NBL-1315,40213406,asker ola for girls,NBL-0037,Askar Elemintary School For Girls,76.2,True
+NBL-1316,40213407,asker athania for girls,NBL-0151,مدرسة الأمهات,87.7,True
+NBL-1317,40213408,balata ola for girls,NBL-0053,Balata Secondary School For girls,139.6,True
+NBL-1318,40213409,balata thania for girls,NBL-0053,Balata Secondary School For girls,96.4,True
+NBL-1319,40213410,balat ola for boys,NBL-0068,Elemintary School For Girls,104.5,True
+NBL-1320,40213415,camp racam 1 for gils,NBL-0226,,106.9,True
+NBL-1321,40213416,camp racam 1 for boys,NBL-0195,Ibn Kotaybah Elemintary School For Boys,117.8,True
+NBL-1322,40213417,asker athania basic for girls,NBL-0039,Askar school for girls,76.7,True
+NBL-1323,40213418,asker mojtamaia new for boys,NBL-0039,Askar school for girls,42.4,True
