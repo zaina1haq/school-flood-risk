@@ -92,3 +92,33 @@ def write_raster(path, values, tags: dict | None = None) -> dict:
                            for k, v in meta.items()})
     path.with_suffix(".json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return meta
+
+
+def run_uniform(mm: float, S, s_profile: dict) -> np.ndarray:
+    """Q for the same rainfall `mm` on every cell (demo scenarios: a dry forecast gives Q = 0)."""
+    return runoff_raster(uniform_rain(mm), master_profile(), S, s_profile)
+
+
+def runoff_summary(R, S, Q, mask=None) -> dict:
+    """Plain-number summary of one runoff result over the valid cells (optionally inside `mask`).
+
+    volume: 1 mm of runoff on one 100 m x 100 m cell = 10 m3.
+    """
+    valid = np.isfinite(Q) & np.isfinite(R) & np.isfinite(S)
+    if mask is not None:
+        valid &= mask
+    r, q, s = R[valid], Q[valid], S[valid]
+    wet = q > 0
+    cell_m2 = config.CELL_SIZE ** 2
+    return {
+        "valid_cells": int(valid.sum()),
+        "cells_with_runoff": int(wet.sum()),
+        "pct_cells_with_runoff": round(100 * float(wet.mean()), 1) if valid.any() else float("nan"),
+        "cells_rain_above_Ia": int((r > config.IA_RATIO * s).sum()),
+        "mean_R_mm": round(float(r.mean()), 2),
+        "max_R_mm": round(float(r.max()), 2),
+        "mean_Q_mm": round(float(q.mean()), 2),
+        "max_Q_mm": round(float(q.max()), 2),
+        "runoff_volume_m3": round(float(q.sum()) / 1000 * cell_m2),
+        "runoff_ratio": round(float(q.sum() / r.sum()), 3) if r.sum() > 0 else 0.0,
+    }

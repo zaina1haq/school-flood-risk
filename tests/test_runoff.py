@@ -120,3 +120,26 @@ def test_dry_scenarios(s_raster, P, mean_q, pct_runoff):
     valid = Q[np.isfinite(Q)]
     assert round(float(valid.mean()), 1) == mean_q
     assert round(100 * float((valid > 0).mean()), 1) == pct_runoff
+
+
+# --- Step 4.1 helpers --------------------------------------------------------------
+
+def test_runoff_summary_small_case():
+    from src.runoff import runoff_summary
+    R = np.array([[80.0, 80.0], [10.0, np.nan]])
+    S = np.array([[212.0, 90.0], [212.0, 212.0]])
+    Q = scs_runoff(R, S)
+    s = runoff_summary(R, S, Q)
+    assert s["valid_cells"] == 3 and s["cells_with_runoff"] == 2
+    assert s["cells_rain_above_Ia"] == 2
+    assert s["max_Q_mm"] == pytest.approx(25.29, abs=0.01)
+    assert s["runoff_volume_m3"] == pytest.approx((5.66 + 25.29) * 10, abs=1)   # 1 mm on 1 cell = 10 m3
+
+
+@pytest.mark.data
+def test_run_uniform_80mm(s_raster):
+    from src.runoff import run_uniform, runoff_summary
+    S, profile = s_raster
+    Q = run_uniform(80, S, profile)
+    s = runoff_summary(uniform_rain(80), S, Q)
+    assert s["mean_Q_mm"] == 5.34 and s["pct_cells_with_runoff"] == 91.8
