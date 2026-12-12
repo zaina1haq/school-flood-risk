@@ -1,4 +1,4 @@
-﻿school_id,source,source_id,name,name_ar,name_en,locality,directorate,fhi,S_mm,CN,fhi_class,fhi_class_label
+﻿school_id,source,source_id,name,name_ar,name_en,locality_name,directorate,fhi,S_mm,CN,fhi_class,fhi_class_label
 NBL-1001,MOE2015,11112007,بيتا الثانوية للبنين,بيتا الثانوية للبنين,beitaa secondary boys,بيتا,جنوب نابلس,5.37,171.0,59.8,4,High
 NBL-1002,MOE2015,11112008,بيتا الاساسيه للبنين,بيتا الاساسيه للبنين,beta basic boys,بيتا,جنوب نابلس,5.37,171.0,59.8,4,High
 NBL-1003,MOE2015,11112009,بيتا الثانوية للبنات,بيتا الثانوية للبنات,beita secondry girls,بيتا,جنوب نابلس,5.47,171.0,59.8,4,High
@@ -12,7 +12,7 @@ NBL-1010,MOE2015,11112016,بورين الثانوية المختلطة,بوري�
 NBL-1011,MOE2015,11112017,بورين الاساسية للبنين,بورين الاساسية للبنين,boreen sec co-ed b,بورين,جنوب نابلس,5.29,90.0,73.8,4,High
 NBL-1012,MOE2015,11112018,عصيرة القبلية الثانوية للبنات,عصيرة القبلية الثانوية للبنات,aseera-q sec girls,عصيرة القبلية,جنوب نابلس,6.05,90.0,73.8,5,Very high
 NBL-1013,MOE2015,11112019,عصيرة القبلية الثانوية المختلطة,عصيرة القبلية الثانوية المختلطة,aseera-q sec coad,عصيرة القبلية,جنوب نابلس,5.95,90.0,73.8,5,Very high
-NBL-1014,MOE2015,11112020,عورتا الثانوية للبنين,عورتا الثانوية للبنين,awarta sec boys,عورتا,جنوب نابلس,5.65,171.0,59.8,5,Very high
+NBL-1014,MOE2015,11112020,عورتا الثانوية للبنين,عورتا الثانوية للبنين,awarta sec boys,عورتا,جنوب نابلس,5.65,171.0,59.8,4,High
 NBL-1015,MOE2015,11112021,عورتا الثانوية للبنات,عورتا الثانوية للبنات,awarta sec girls,عورتا,جنوب نابلس,5.61,171.0,59.8,4,High
 NBL-1016,MOE2015,11112022,عورتا الاساسية للبنين,عورتا الاساسية للبنين,awarta basic boys,عورتا,جنوب نابلس,6.33,90.0,73.8,5,Very high
 NBL-1017,MOE2015,11112023,عورتا الاساسية المختلطة,عورتا الاساسية المختلطة,awarta basic girls,عورتا,جنوب نابلس,6.39,90.0,73.8,5,Very high
@@ -49,9 +49,9 @@ NBL-1047,MOE2015,11112053,قبلان الاساسية للبنات,قبلان ا
 NBL-1048,MOE2015,11112054,الزهراء الثانوية للبنات,الزهراء الثانوية للبنات,al-zahraa sec girls,قبلان,جنوب نابلس,4.93,387.0,39.6,3,Medium
 NBL-1049,MOE2015,11112056,جوريش الثانوية للبنين,جوريش الثانوية للبنين,joreesh sec boys,جوريش,جنوب نابلس,5.03,90.0,73.8,3,Medium
 NBL-1050,MOE2015,11112057,الشهيدة رهام دوابشة الثانوية المختلطة,الشهيدة رهام دوابشة الثانوية المختلطة,joreesh sec co-ed,جوريش,جنوب نابلس,5.79,90.0,73.8,5,Very high
-NBL-1051,MOE2015,11112058,قصرة الاساسية المختلطة,قصرة الاساسية المختلطة,QUSRA BASIC GIRLS,قصرة,جنوب نابلس,5.13,212.0,54.5,4,High
-NBL-1052,MOE2015,11112059,قصرة الاساسية للبنين,قصرة الاساسية للبنين,QUSRA BASIC BOYS,قصرة,جنوب نابلس,5.13,90.0,73.8,4,High
-NBL-1053,MOE2015,11112060,قصرة الثانوية للبنات,قصرة الثانوية للبنات,QUSRA SEC GIRLS,قصرة,جنوب نابلس,5.13,212.0,54.5,4,High
+NBL-1051,MOE2015,11112058,قصرة الاساسية المختلطة,قصرة الاساسية المختلطة,QUSRA BASIC GIRLS,قصرة,جنوب نابلس,5.13,212.0,54.5,3,Medium
+NBL-1052,MOE2015,11112059,قصرة الاساسية للبنين,قصرة الاساسية للبنين,QUSRA BASIC BOYS,قصرة,جنوب نابلس,5.13,90.0,73.8,3,Medium
+NBL-1053,MOE2015,11112060,قصرة الثانوية للبنات,قصرة الثانوية للبنات,QUSRA SEC GIRLS,قصرة,جنوب نابلس,5.13,212.0,54.5,3,Medium
 NBL-1054,MOE2015,11112061,تلفيت الثانوية المختلطة,تلفيت الثانوية المختلطة,talfeet sec co-ad,تلفيت,جنوب نابلس,4.83,387.0,39.6,3,Medium
 NBL-1055,MOE2015,11112062,تلفيت الثانوية للبنات,تلفيت الثانوية للبنات,talfeet sec girls,تلفيت,جنوب نابلس,4.83,90.0,73.8,3,Medium
 NBL-1056,MOE2015,11112063,الساوية الثانوية للبنات,الساوية الثانوية للبنات,sawya sec girls,الساوية,جنوب نابلس,4.93,387.0,39.6,3,Medium
@@ -63,7 +63,7 @@ NBL-1061,MOE2015,11112068,اللبن الاساسية المختلطة,اللب�
 NBL-1062,MOE2015,11112069,اللبن الثانوية للبنات,اللبن الثانوية للبنات,alluban sec girls,أللبن الشرقية,جنوب نابلس,4.93,387.0,39.6,3,Medium
 NBL-1063,MOE2015,11112070,قريوت الثانوية المختلطة,قريوت الثانوية المختلطة,qaruot sec co-ad,قريوت,جنوب نابلس,5.99,387.0,39.6,5,Very high
 NBL-1064,MOE2015,11112071,قريوت الثانوية للبنات,قريوت الثانوية للبنات,qaruot sec girls,قريوت,جنوب نابلس,4.67,387.0,39.6,3,Medium
-NBL-1065,MOE2015,11112072,جالود الثانوية المختلطة,جالود الثانوية المختلطة,jalud basic co-ed,جالود,جنوب نابلس,5.13,212.0,54.5,4,High
+NBL-1065,MOE2015,11112072,جالود الثانوية المختلطة,جالود الثانوية المختلطة,jalud basic co-ed,جالود,جنوب نابلس,5.13,212.0,54.5,3,Medium
 NBL-1066,MOE2015,11112073,عموريا الاساسيه المختلطة,عموريا الاساسيه المختلطة,amorya basic co-ad,عمورية,جنوب نابلس,5.09,90.0,73.8,3,Medium
 NBL-1067,MOE2015,11112074,دوما الثانوية المختلطة,دوما الثانوية المختلطة,doma sec co-ad,دوما,جنوب نابلس,6.15,90.0,73.8,5,Very high
 NBL-1068,MOE2015,11112075,الشهيد علي دوابشه الاساسية المختلطة,الشهيد علي دوابشه الاساسية المختلطة,doma basic co-ad,دوما,جنوب نابلس,6.25,90.0,73.8,5,Very high
@@ -219,7 +219,7 @@ NBL-1217,MOE2015,12112079,burqa basic for boys,burqa basic for boys,burqa basic 
 NBL-1218,MOE2015,12112082,azmoot secondary for girls,azmoot secondary for girls,azmoot secondary for girls,,نابلس,6.71,90.0,73.8,5,Very high
 NBL-1219,MOE2015,12112085,salim secondary for girls,salim secondary for girls,salim secondary for girls,,نابلس,6.63,171.0,59.8,5,Very high
 NBL-1220,MOE2015,12112093,mohammad al maktoom  secondary for girls,mohammad al maktoom  secondary for girls,mohammad al maktoom  secondary for girls,,نابلس,6.37,90.0,73.8,5,Very high
-NBL-1221,MOE2015,12112094,borqa secondary for boys,borqa secondary for boys,borqa secondary for boys,,نابلس,5.65,387.0,39.6,5,Very high
+NBL-1221,MOE2015,12112094,borqa secondary for boys,borqa secondary for boys,borqa secondary for boys,,نابلس,5.65,387.0,39.6,4,High
 NBL-1222,MOE2015,12112096,wadi albadan secondary al- mokhtalata,wadi albadan secondary al- mokhtalata,wadi albadan secondary al- mokhtalata,,نابلس,5.63,212.0,54.5,4,High
 NBL-1223,MOE2015,12112098,tel secondary for boys,tel secondary for boys,tel secondary for boys,,نابلس,5.19,212.0,54.5,4,High
 NBL-1224,MOE2015,12112100,burqa sec for girls,burqa sec for girls,burqa sec for girls,,نابلس,6.81,90.0,73.8,5,Very high
@@ -228,11 +228,11 @@ NBL-1226,MOE2015,12112116,salim deir alhatab  secondary  for boys,salim deir alh
 NBL-1227,MOE2015,12112117,tel basic for boys,tel basic for boys,tel basic for boys,,نابلس,6.05,212.0,54.5,5,Very high
 NBL-1228,MOE2015,12112118,beit foreek basic for boys,beit foreek basic for boys,beit foreek basic for boys,,نابلس,6.37,90.0,73.8,5,Very high
 NBL-1229,MOE2015,12112119,salim der alhatab basic for boys,salim der alhatab basic for boys,salim der alhatab basic for boys,,نابلس,5.91,171.0,59.8,5,Very high
-NBL-1230,MOE2015,12112120,al Aqrabnya secondary Coed,al Aqrabnya secondary Coed,al Aqrabnya secondary Coed,,نابلس,5.65,171.0,59.8,5,Very high
+NBL-1230,MOE2015,12112120,al Aqrabnya secondary Coed,al Aqrabnya secondary Coed,al Aqrabnya secondary Coed,,نابلس,5.65,171.0,59.8,4,High
 NBL-1231,MOE2015,12112127,tel secondary for girls,tel secondary for girls,tel secondary for girls,,نابلس,5.37,171.0,59.8,4,High
 NBL-1232,MOE2015,12112128,beit foreek secondory for girls,beit foreek secondory for girls,beit foreek secondory for girls,,نابلس,6.27,90.0,73.8,5,Very high
 NBL-1233,MOE2015,12112129,jawhaer lal nehro secondary for girls,jawhaer lal nehro secondary for girls,jawhaer lal nehro secondary for girls,,نابلس,5.15,387.0,39.6,4,High
-NBL-1234,MOE2015,12112132,quseen basic mokhtalata,quseen basic mokhtalata,quseen basic mokhtalata,,نابلس,5.65,171.0,59.8,5,Very high
+NBL-1234,MOE2015,12112132,quseen basic mokhtalata,quseen basic mokhtalata,quseen basic mokhtalata,,نابلس,5.65,171.0,59.8,4,High
 NBL-1235,MOE2015,12112133,eraq boreen secondary mukhtalata,eraq boreen secondary mukhtalata,eraq boreen secondary mukhtalata,,نابلس,5.25,212.0,54.5,4,High
 NBL-1236,MOE2015,12112134,beit foreek secondary for boys,beit foreek secondary for boys,beit foreek secondary for boys,,نابلس,5.57,212.0,54.5,4,High
 NBL-1237,MOE2015,12112135,sara secondary for girls,sara secondary for girls,sara secondary for girls,,نابلس,5.59,171.0,59.8,4,High
@@ -240,7 +240,7 @@ NBL-1238,MOE2015,12112136,sara secondary for  boys,sara secondary for  boys,sara
 NBL-1239,MOE2015,12112137,talooza secondary for girls,talooza secondary for girls,talooza secondary for girls,,نابلس,5.11,387.0,39.6,3,Medium
 NBL-1240,MOE2015,12112139,aseera secondary for boys,aseera secondary for boys,aseera secondary for boys,,نابلس,5.61,212.0,54.5,4,High
 NBL-1241,MOE2015,12112141,kofor kaleel  secondary for girls,kofor kaleel  secondary for girls,kofor kaleel  secondary for girls,,نابلس,4.95,387.0,39.6,3,Medium
-NBL-1242,MOE2015,12112145,qoseen secondary for girls,qoseen secondary for girls,qoseen secondary for girls,,نابلس,5.65,171.0,59.8,5,Very high
+NBL-1242,MOE2015,12112145,qoseen secondary for girls,qoseen secondary for girls,qoseen secondary for girls,,نابلس,5.65,171.0,59.8,4,High
 NBL-1243,MOE2015,12112151,bazaria secondary for girls,bazaria secondary for girls,bazaria secondary for girls,,نابلس,5.55,171.0,59.8,4,High
 NBL-1244,MOE2015,12112205,beit forik basic for girls,beit forik basic for girls,beit forik basic for girls,,نابلس,6.37,90.0,73.8,5,Very high
 NBL-1245,MOE2015,12112227,el badan basic al-mokhalata,el badan basic al-mokhalata,el badan basic al-mokhalata,,نابلس,6.07,212.0,54.5,5,Very high
@@ -309,7 +309,7 @@ NBL-1307,MOE2015,13112051,بنات زيتا جماعين الثانوية,بنا
 NBL-1308,MOE2015,13112072,زيتا جماعين الاساسية المختلطة,زيتا جماعين الاساسية المختلطة,zeta jammaenbasic boys,زيتا جماعين*,سلفيت,5.53,90.0,73.8,4,High
 NBL-1309,MOE2015,40211403,nablus basic for boys,nablus basic for boys,nablus basic for boys,,نابلس,6.61,90.0,73.8,5,Very high
 NBL-1310,MOE2015,40211412,nablus basic al-mokhtala,nablus basic al-mokhtala,nablus basic al-mokhtala,,نابلس,6.81,90.0,73.8,5,Very high
-NBL-1311,MOE2015,40212413,al akrabanys basic coed,al akrabanys basic coed,al akrabanys basic coed,,نابلس,5.65,171.0,59.8,5,Very high
+NBL-1311,MOE2015,40212413,al akrabanys basic coed,al akrabanys basic coed,al akrabanys basic coed,,نابلس,5.65,171.0,59.8,4,High
 NBL-1312,MOE2015,40213401,asker ola for boys,asker ola for boys,asker ola for boys,,نابلس,6.69,212.0,54.5,5,Very high
 NBL-1313,MOE2015,40213402,asker thania for boys,asker thania for boys,asker thania for boys,,نابلس,6.69,212.0,54.5,5,Very high
 NBL-1314,MOE2015,40213404,balata basic for boys second,balata basic for boys second,balata basic for boys second,,نابلس,6.63,90.0,73.8,5,Very high

@@ -1,0 +1,5 @@
+﻿,"R at schools, mm (min-max)",schools with Q > 0 at their cell,schools with runoff generated within 500 m,I2 500 m status ok / partial / insufficient,"closest school to runoff onset: min(Ia - R), mm"
+TEST_uniform50,50.0-50.0,277,321,323/0/0,-32.0
+TEST_uniform80,80.0-80.0,323,323,323/0/0,-62.0
+TEST_uniform100,100.0-100.0,323,323,323/0/0,-82.0
+ecmwf_ifs_2026121106_for20261212,0.1-2.7,0,0,323/0/0,15.3

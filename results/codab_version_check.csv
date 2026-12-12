@@ -1,0 +1,11 @@
+﻿check,5_dec_2026 (results/notebook 11),11_dec_2026 (HDX download),result
+version,1,1,same
+valid from,2023-10-19,2023-10-19,same
+Nablus code,PS0115 (adm2_pcode),PSE.001.004 (adm2_pcode); PS0115 in adm2_srcid,code renamed; old code kept
+date column,valid_on,valid_from,renamed (notebook 11 updated)
+ADM2 features,16,17,17 = 16 governorates + Latrun No Man's Land (XJL)
+"Nablus area, EPSG:28191 (km2)",605.0,605.0,same
+MoE schools in Nablus,323,323,same
+same school codes (schid) as the 5 Dec list,323,323,same set
+closest school to the Nablus boundary (m),,164,no school is close enough to change side with a small boundary shift
+symmetric-difference area of the two Nablus polygons,,,not computed: the 5 Dec files are no longer available
