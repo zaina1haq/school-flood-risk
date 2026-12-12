@@ -272,3 +272,21 @@ def test_service_down_raises(tmp_path, small_S):
     with pytest.raises(RuntimeError, match="unavailable"):
         rain.fetch_run(rain.request_lattice(small_S), archive=tmp_path, session=fake,
                        sleep=no_sleep, now=NOW)
+
+
+@pytest.mark.parametrize("now, status, current", [
+    (datetime(2026, 12, 11, 15, 40, tzinfo=timezone.utc), "tomorrow", True),
+    (datetime(2026, 12, 11, 22, 30, tzinfo=timezone.utc), "today", False),    # 00:30 local on 12 Dec
+    (datetime(2026, 12, 13, 9, 0, tzinfo=timezone.utc), "past", False),
+    (datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc), "later", False),
+])
+def test_forecast_freshness(now, status, current):
+    f = rain.forecast_freshness({"window_local_date": "2026-12-12"}, now)
+    assert (f["status"], f["is_current"]) == (status, current)
+    if status == "past":
+        assert "ARCHIVED" in f["label"]
+
+
+def test_forecast_freshness_without_local_date():
+    f = rain.forecast_freshness({"window_start_utc": "2026-12-11T15:00Z"}, NOW)
+    assert f["status"] == "unknown" and not f["is_current"]

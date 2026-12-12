@@ -1,6 +1,6 @@
 # Progress review and step log
 
-**Last updated:** 2026-12-11 · **Discussion:** Sunday 20 Dec 2026 · **Plan:** `docs/PLAN.md` · **Decisions:** `docs/MEETING_2026-12-11_DECISIONS.md` (professors), `docs/TEAM_DECISIONS_2026-12-11.md` (team)
+**Last updated:** 2026-12-12 · **Discussion:** Sunday 20 Dec 2026 · **Plan:** `docs/PLAN.md` · **Decisions:** `docs/MEETING_2026-12-11_DECISIONS.md` (professors), `docs/TEAM_DECISIONS_2026-12-11.md` (team)
 
 **How to use this file:**
 - After each step is **validated**, its owner updates the step log below.
@@ -16,15 +16,16 @@
 | 0.3 | Project skeleton and dependencies | Z | **done** | 2026-12-11, Zaina | `src/config.py`, `pytest.ini`, `tests/conftest.py`, `tests/test_config.py`; scipy 1.18.1 + pytest 9.2.0 added to `requirements.txt`; `pytest`: 3 passed |
 | 0.4 | Exploratory labels (nb 03, nb 14) | Z, B | nb 03 **done**; nb 14 pending (B) | 2026-12-11, Zaina (nb 03) | Out-of-scope note added above §Z5 of nb 03 |
 | 1.1 | `src/grid.py` | Z | **done** | 2026-12-11, Zaina | `read_raster` (NoData → NaN, EPSG:28191 assigned), `master_profile`, `assert_on_master_grid`, `cell_of`, `cell_center`. `src/__init__.py` ignores the PostGIS `PROJ_LIB`/`GDAL_DATA` env vars (they broke EPSG lookups). `tests/test_grid.py` |
-| 1.2 | FHI classification fix | Z | **done** | 2026-12-11, Zaina | `src/fhi.py` `classify_fhi` (round 2 dp, tie → lower class, NaN → 0) + `fhi_label`; `tests/test_fhi.py` (edges, float32 noise, WB shares, paper areas ±25 km²). nb 02 rewritten and re-run: exact Jenks = config breaks; new `results/fhi_breaks.json`, `maps/fhi_classes.png`. District check (Table 4) skipped on Zaina's machine (no `data/raw/boundaries`). **Handoff H1 → Basmala:** use `from src.fhi import classify_fhi` in Step 1.5. `pytest`: 22 passed |
-| 1.3 | COD-AB version check | B | pending | | |
-| 1.4 | Primary school layer | B | pending | | |
-| 1.5 | Regenerate school FHI classes | B | pending | | |
+| 1.2 | FHI classification fix | Z | **done** | 2026-12-11, Zaina | `src/fhi.py` `classify_fhi` (round 2 dp, tie → lower class, NaN → 0) + `fhi_label`; `tests/test_fhi.py` (edges, float32 noise, WB shares, paper areas ±25 km²). nb 02 rewritten and re-run: exact Jenks = config breaks; new `results/fhi_breaks.json`, `maps/fhi_classes.png`. District check (Table 4) **done 12 Dec** with Basmala's boundaries: mean difference 0.91 percentage points (Nablus within 0.9; largest 3.35 pp, Jerusalem Low), `results/fhi_class_check_table4.csv`. **Handoff H1 → Basmala:** use `from src.fhi import classify_fhi` in Step 1.5. `pytest`: 22 passed |
+| 1.3 | COD-AB version check | B | **closed (T9 amended)** | 2026-12-12, Zaina | 5 Dec copy no longer available, so no symmetric difference. Received the current HDX version (v1, valid from 2023-10-19): 17 features (16 + Latrun `XJL`), all valid, Nablus `PSE.001.004` = 605.0 km², reproduces Table 4 (0.91 pp). Accepted as the boundary of record (T9 amended). |
+| 1.4 | Primary school layer | B | **received (H2), checked by Zaina** | 2026-12-12, Zaina | `data/processed/schools_primary_moe2015.gpkg` (layer `schools`, EPSG:28191): 323 points, 323 unique `school_id` / `source_id`, = the 323 `schid` inside Nablus, all inside the polygon, `row`/`col` = `cell_of` for all 323. `name_ar` holds English for 229 schools (source issue, U6). nb 13 and checks CSV come in Basmala's PR. |
+| 1.5 | Regenerate school FHI classes | B | **received, checked by Zaina** | 2026-12-12, Zaina | Very high 189, High 100, Medium 33, Low 1; identical to `wb_fhi_class.tif` at all 323 school cells (recomputed independently). Change log in Basmala's PR. |
 | 2.1–2.3 | Runoff module, tests, TEST rasters | Z | **done** | 2026-12-11, Zaina | `src/runoff.py`: `scs_runoff` (NaN → NaN, negative → error), `runoff_raster` (grid check), `uniform_rain`, `write_raster` (GeoTIFF tags + `.json` sidecar: time, git commit, inputs). `tests/test_runoff.py`: 23 tests incl. 6 hand checks, threshold, 0 ≤ Q < R, monotonic, NaN, grid mismatch, uniform 80 mm = **5.34 mm**, 6 dry-scenario rows. nb 03 now imports `scs_runoff`; re-run, `runoff_hand_checks.csv` / `runoff_scenarios.csv` byte-identical. **Handoff H3 → Basmala:** `data/processed/` is not in git, so run `python scripts/make_test_rasters.py` (writes `TEST_wb_R/Q_uniform50/80.tif` + `.json` in `data/processed/runoff/`; 50 mm → mean Q 0.74, 80 mm → 5.34). `pytest`: 45 passed |
-| 3.1–3.4 | Rainfall on the master grid | Z | **done (revised: pinned run; T11 local-day window)** | 2026-12-11, Zaina | `src/rain.py`, nb 04, `tests/test_rain.py` (16 tests, fake API). **Review of 11 Dec:** (a) run time is read from the model `meta.json`, the same file the official Model Updates page loads; the Forecast API response itself carries no run time. (b) Downloads now use the **Single Runs API with `run=<init>`**, so all 10 batches are pinned to one run; offline rebuild rejects any series that does not start at that run time. The first (unpinned) run was checked afterwards: all 10 batches matched the 06 UTC run exactly. (c) Window (start, end] uses stamps start+1h … end (precipitation = preceding hour); tested. (d) Window starts after the download, so all 24 h are future forecast hours; each download takes the newest run (latest run < 10 min old → previous run) into a new folder; old runs only via `OFFLINE_RUN`. **Current run:** model run 2026-12-11 06:00 UTC, window 11 Dec 15:00 → 12 Dec 15:00 UTC, 121 unique model points (98 used), R 0–1.7 mm (mean 0.50). All checks pass incl. 3 spot checks (towns; redo with schools after H2) and identical offline rebuild. **T11 (11 Dec):** window = tomorrow's local day (Asia/Hebron), DST-aware (23/25 h days tested), day must be in the future and ≤ +90 h, archives and outputs never overwritten. Current run: `ecmwf_ifs_2026121106_req20261211T1540Z` → `wb_R_ecmwf_ifs_2026121106_for20261212.*`; spot checks 0.9 / 0.4 / 0.6 mm match. **H4 → Basmala** in the handoff ZIP. `pytest`: 71 passed |
-| 4.1 | Runoff raster | Z | **done, re-run for T11/T12 (Nablus summary deferred)** | 2026-12-11, Zaina | `src/runoff.py` + `run_uniform`, `runoff_summary`; nb 05. Forecast Q = 0 on all 563,470 cells (R ≤ 1.7 mm, Ia ≥ 18 mm): correct, not a bug. Checks pass: 0 ≤ Q ≤ R, Q = 0 exactly where R ≤ 0.2S, NaN exactly where inputs NaN, 5 cells by hand (forecast + 80 mm). Uniform scenarios: 50 mm → mean Q 0.74, 80 mm → 5.34 (regression), 100 mm → 10.76. **Re-run 11 Dec 15:40 UTC (T11/T12):** forecast for local day **12 Dec** (run 06 UTC; 11 Dec 22:00 → 12 Dec 22:00 UTC): R 0–4.0 mm, Q = 0 everywhere, closest cell still 14.0 mm below Ia; new `runoff_summary` fields `min_Ia_mm`, `max_R_minus_Ia_mm`; Ia raster `wb_Ia_0.2S.tif`; Ia map panel; zero-runoff limitations section. Current outputs: `data/processed/runoff/wb_Q_ecmwf_ifs_2026121106_for20261212.tif` + `.json` (the earlier `..._from2026121115_24h` files are kept), `results/runoff_summary_*.csv`, `results/runoff_hand_checks_wb_Q_*.csv`, `maps/runoff_Q_*.png`. **Deferred:** Nablus-only rows (need Nablus boundary from Basmala). **H5 → Basmala:** Q raster via Drive. |
-| 4.V | QGIS spatial and visual validation (before 8.1) | Z | **ready to start** (rasters); schools/boundary part waits for B | | Guide + expected values: `docs/QGIS_VALIDATION.md`. Prepared layers: `scripts/make_fhi_class_raster.py` → `data/processed/fhi/wb_fhi_class.tif` (+ `.qml` style; cells per class 43,425 / 84,800 / 158,312 / 205,640 / 69,849); `scripts/make_test_rasters.py` now also writes 100 mm (mean Q 10.76). Found while preparing: FHI and S NoData masks differ (1,610 cells S-only, 166 FHI-only, borders); expected under T5. Project saved as `tests/acceptance/qgis_reference.qgz` (reused in 10.1). |
-| 5.1–5.2 | School indicators I1 + I2, maps | B | pending | | |
+| 3.1–3.4 | Rainfall on the master grid | Z | **done (revised: pinned run; T11 local-day window)** | 2026-12-11, Zaina | `src/rain.py`, nb 04, `tests/test_rain.py` (16 tests, fake API). **Review of 11 Dec:** (a) run time is read from the model `meta.json`, the same file the official Model Updates page loads; the Forecast API response itself carries no run time. (b) Downloads now use the **Single Runs API with `run=<init>`**, so all 10 batches are pinned to one run; offline rebuild rejects any series that does not start at that run time. The first (unpinned) run was checked afterwards: all 10 batches matched the 06 UTC run exactly. (c) Window (start, end] uses stamps start+1h … end (precipitation = preceding hour); tested. (d) Window starts after the download, so all 24 h are future forecast hours; each download takes the newest run (latest run < 10 min old → previous run) into a new folder; old runs only via `OFFLINE_RUN`. **Current run:** model run 2026-12-11 06:00 UTC, window 11 Dec 15:00 → 12 Dec 15:00 UTC, 121 unique model points (98 used), R 0–1.7 mm (mean 0.50). All checks pass incl. 3 spot checks (towns; redo with schools after H2) and identical offline rebuild. **T11 (11 Dec):** window = tomorrow's local day (Asia/Hebron), DST-aware (23/25 h days tested), day must be in the future and ≤ +90 h, archives and outputs never overwritten. Current run: `ecmwf_ifs_2026121106_req20261211T1540Z` → `wb_R_ecmwf_ifs_2026121106_for20261212.*`; spot checks 0.9 / 0.4 / 0.6 mm match. **H4 → Basmala** in the handoff ZIP. `pytest`: 71 passed. **12 Dec:** spot checks now at 3 MoE schools (NBL-1145 near Nablus centre, NBL-1024 Huwwara, NBL-1257 northernmost): archived 12 Dec run 0.9 / 0.4 / 0.2 mm = direct API, same model points; new run 12 Dec 06 UTC for local day **13 Dec** (R 0–0.1 mm, all checks pass, offline rebuild identical); `forecast_freshness` labels a run current only if its day is tomorrow, otherwise ARCHIVED (maps, summaries). `pytest`: 93 passed |
+| 4.1 | Runoff raster | Z | **done, re-run for T11/T12 (Nablus summary deferred)** | 2026-12-11, Zaina | `src/runoff.py` + `run_uniform`, `runoff_summary`; nb 05. Forecast Q = 0 on all 563,470 cells (R ≤ 1.7 mm, Ia ≥ 18 mm): correct, not a bug. Checks pass: 0 ≤ Q ≤ R, Q = 0 exactly where R ≤ 0.2S, NaN exactly where inputs NaN, 5 cells by hand (forecast + 80 mm). Uniform scenarios: 50 mm → mean Q 0.74, 80 mm → 5.34 (regression), 100 mm → 10.76. **Re-run 11 Dec 15:40 UTC (T11/T12):** forecast for local day **12 Dec** (run 06 UTC; 11 Dec 22:00 → 12 Dec 22:00 UTC): R 0–4.0 mm, Q = 0 everywhere, closest cell still 14.0 mm below Ia; new `runoff_summary` fields `min_Ia_mm`, `max_R_minus_Ia_mm`; Ia raster `wb_Ia_0.2S.tif`; Ia map panel; zero-runoff limitations section. Current outputs: `data/processed/runoff/wb_Q_ecmwf_ifs_2026121106_for20261212.tif` + `.json` (the earlier `..._from2026121115_24h` files are kept), `results/runoff_summary_*.csv`, `results/runoff_hand_checks_wb_Q_*.csv`, `maps/runoff_Q_*.png`. **12 Dec:** Nablus Governorate rows added (60,507 cells, 0 NoData): archived 12 Dec R mean 1.17 mm, Q = 0, R − Ia ≤ −15.3 mm; 13 Dec Q = 0 (R − Ia ≤ −18.0); uniform 50/80/100 mm mean Q 0.85 / 6.57 / 13.10 mm (Nablus) vs 0.74 / 5.34 / 10.76 (West Bank). **H5 → Basmala:** Q raster via Drive. |
+| 4.V | QGIS spatial and visual validation (before 8.1) | Z | **ready, all layers available** (guide updated 12 Dec: essential ★ §0–9 ≈ 1 h 45 min, evidence list in §9) | | Guide + expected values: `docs/QGIS_VALIDATION.md`. Prepared layers: `scripts/make_fhi_class_raster.py` → `data/processed/fhi/wb_fhi_class.tif` (+ `.qml` style; cells per class 43,425 / 84,800 / 158,312 / 205,640 / 69,849); `scripts/make_test_rasters.py` now also writes 100 mm (mean Q 10.76). Found while preparing: FHI and S NoData masks differ (1,610 cells S-only, 166 FHI-only, borders); expected under T5. Project saved as `tests/acceptance/qgis_reference.qgz` (reused in 10.1). |
+| D3 | Final scope decisions (T13 status, T14 sorting, T15 I3 = option A) | Both | **decided 12 Dec** | 2026-12-12, Zaina | `src/screening.py` `runoff_status` + `tests/test_screening.py` (16 cases incl. runoff at school and nearby, NoData, insufficient coverage). Docs: team decisions, methodology, proposal marked decided. |
+| 5.1–5.2 | School indicators I1 + I2, maps | B | pending | | Schema additions (12 Dec): `Ia_mm` (T12), `runoff_status` via `src.screening.runoff_status` (T13), forecast `run_id` + `window_local_date` columns, coverage column named `coverage_250` / `coverage_500` (not `status`), no I3 columns. |
 | 6.1 | PCBS import + crosswalk | B | pending | | |
 | 7.1–7.2 | RAG index, layer catalogue | B | pending | | |
 | 8.1 | MCP server | Z | pending | | |
@@ -32,11 +33,11 @@
 | 10.1–10.2 | Acceptance tests | Both | pending | | |
 | 11.1–11.2 | Setup guide, slides, rehearsal | Both | pending | | |
 
-**Progress (11 Dec), measured by effort:**
-- **≈ 26 % overall.**
-- Scientific foundations: ≈ 80 %.
-- Production pipeline: ≈ 10 %.
-- Course system: 0 %.
+**Progress (12 Dec), measured by planned hours:**
+- **≈ 30 of ≈ 116 planned hours (≈ 26 %)**, plus the decision and validation work not in the original plan.
+- Scientific foundations (Steps 0–4, decisions): ≈ 95 % (QGIS validation left).
+- Production pipeline (I1/I2 table): 0 % (Basmala, 5.1 next).
+- Course system (MCP, agent, UI, RAG, PCBS, tests): 0 %.
 - 0 of 6 official deliverables done.
 
 ## Status of existing work (reviewed 11 Dec)
@@ -56,7 +57,13 @@
 | `docs/sunday_meeting_brief.pdf` | Z | **Outdated** | | Untrack it in Step 0.1 |
 | `README.md` | Both | **Missing** | | Becomes the setup guide (Step 11.1) |
 
-## Handoffs and branch status (11 Dec)
+## Handoffs and branch status (12 Dec)
+
+- **H2 received (11 Dec evening):** `handoff_zaina_2026-12-11.zip` (boundaries + MoE `schools_WB`) and `handoff_zaina_2026-12-11_part2.zip` (primary layer; the `(1)` copy is byte-identical). Installed in `data/raw/boundaries/`, `data/raw/schools_moe2015/`, `data/processed/schools_primary_moe2015.gpkg`; the ZIPs and READMEs moved to `data/external/handoffs_received/` (ignored by git).
+- Zaina's `f31c7d8` (T11/T12) is committed. Today's changes (12 Dec) are not committed yet.
+- `handoff_basmala_2026-12-11.zip` is still sufficient: its 12 Dec forecast is now an **archived example**; Basmala's code must take the run as a parameter and record `run_id` / `window_local_date`. The 13 Dec run (R ≤ 0.1 mm, Q = 0) adds nothing she needs.
+
+**Earlier (11 Dec):**
 
 - Zaina's commit `2b96525` (Steps 1.1–2.3) is on `zaina`, not yet pushed. `origin/basmala` has no commits beyond `main`, so merging is conflict-free.
 - Route: push `zaina` → PR into `main` → Basmala runs `git fetch origin` and `git merge origin/main` on `basmala`.
@@ -75,73 +82,66 @@
 | --- | --- | --- |
 | D1 → **T11** | Rainfall window = tomorrow's local calendar day (Asia/Hebron, 00:00 → 00:00, DST-aware) | **Confirmed, implemented** |
 | D2 → **T12** | Ia = 0.2 S reported with R and Q; I1 gets `Ia_mm` (schema note sent to Basmala) | **Confirmed, implemented** in nb 05 / summaries / QGIS guide |
-| D3 | School hazard-assessment method decided by the team from the literature (no further professor meetings) | **Proposal ready:** `docs/HAZARD_METHODOLOGY_PROPOSAL.md` (T13 status, T14 sorting, T15 I3 option B, A8). T10 stands until decided. |
+| D3 | School hazard-assessment method decided by the team from the literature (no further professor meetings) | **Decided 12 Dec:** T13 two-part assessment + `runoff_status`, T14 sorting with stated criterion, T15 I3 = option A (future work). T10 stands. |
 | D4 | Student numbers | **Rejected:** not needed, not a deliverable |
 
 **Limitations to state with every result:**
 - one deterministic forecast run (no ensemble);
 - R has 9 km detail;
 - 24 h totals carry no rainfall intensity, so short convective bursts can be missed;
-- no routing: water from upslope, wadis or streets is not included;
+- no routing (T15): water generated upslope, in wadis or streets is not included;
 - no urban drainage;
 - S is fixed and given for dry conditions (P3), so wet antecedent soil would give more runoff;
 - not validated against observed floods.
 
-## Deferred validation / analysis (waiting for data)
+## Previously deferred validation (resolved 12 Dec with Basmala's H2)
 
-| Item | Waiting for | Then |
+| Item | Result |
+| --- | --- |
+| Table 4 district check (nb 02) | **Done:** mean difference 0.91 pp; Nablus 0.9 pp |
+| Nablus-only runoff summary (nb 05) | **Done:** Nablus rows in every `runoff_summary_*.csv` |
+| Rainfall spot checks at 3 MoE schools (nb 04) | **Done:** archived 12 Dec run 0.9 / 0.4 / 0.2 mm match; 13 Dec run 0.0 match |
+| QGIS §7–8 (boundary, schools) | **Ready** for Zaina (guide updated) |
+| I3 upslope contribution | **Not implemented** (T15, option A): future work |
+| Archived heavy-rain forecast | **Not added** at this stage |
+
+## Next steps in dependency order (updated 12 Dec)
+
+**Ready for 8.1?** Not yet. One prerequisite is left: the essential QGIS validation (★ sections of `docs/QGIS_VALIDATION.md`, ≈ 1 h 45 min, done by Zaina). The methodology prerequisite is met (T13–T15 decided).
+
+**Zaina, now:**
+1. Commit and push the 12 Dec work; open the PR into `main` (so Basmala gets `src/screening.py`, `polygon_mask`, `forecast_freshness`, config paths).
+2. QGIS ★ sections 0–9; save the evidence (§9).
+3. **8.1 part A** (≈ 7 h), tools that need no H6/H7/H8:
+   - server skeleton and error handling (outside coverage, NoData, forecast unavailable → archived run labelled as archived);
+   - `point_query` (FHI, class, S, Ia, R, Q, run, freshness);
+   - `runoff_scenario` (forecast or uniform mm; West Bank / Nablus / drawn area);
+   - `area_by_class` (FHI class or Q > 0 in a drawn polygon, buffer or governorate; m², dunums, km², %);
+   - `resolve_study_area` (point, buffer, drawn polygon, governorate name; ambiguous → candidates);
+   - `schools_near` (school layer only: straight-line distances).
+
+**Basmala, in parallel (her steps):**
+- her PR (nb 11 `valid_from` fix, nb 13, checks, FHI change log);
+- 5.1 I1 + I2 + screening table with the schema additions above → **H6**; 5.2 maps;
+- 6.1 PCBS + crosswalk → **H7**; 7.1 RAG + 7.2 catalogue → **H8**;
+- 9.2 Streamlit UI against a mock agent; H9 interface contract with Zaina.
+
+**Blocked:**
+- `schools_in_area`, `school_profile`, `aggregate`, T14 sorting → need H6;
+- `pcbs_indicator` → H7; `list_layers`, `describe_layer`, `search_documents` → H8;
+- 9.1 agent → needs 8.1 (part A is enough to start);
+- 10.x acceptance → needs 8.1 + 9.1 + 9.2.
+
+**Remaining order (Zaina):** QGIS → 8.1 A → (H6) 8.1 B school tools → 9.1 agent (LLM choice) → (H7/H8) remaining tools → integration with 9.2 → 10.1 spatial references in QGIS → 10.2 run/score/fix → 11.1 setup guide → 11.2 slides, rehearsal, tag.
+
+**Remaining effort (planned hours, no new scope):**
+
+| Who | Remaining | Items |
 | --- | --- | --- |
-| Table 4 district check (nb 02) | Nablus/district boundaries (B) | re-run nb 02 |
-| Nablus-only runoff summary (nb 05) | Nablus boundary (B) | add a `mask=` row with `runoff_summary` |
-| Rainfall spot checks at 3 MoE schools (nb 04) | MoE school layer, H2 (B) | replace the 3 towns |
-| QGIS validation §8 (schools, Nablus boundary) | H2 + boundary (B) | `docs/QGIS_VALIDATION.md` §8 |
-| I3 upslope contribution | team decision T15 (proposal) | time-boxed 8 h after 8.1 part A |
-| Archived heavy-rain forecast for the demo | optional, not a current priority | Single Runs API keeps runs back to 2024: only a `run=` and window override would be needed |
-- District boundaries are **not** needed for Phase 3. They are needed for Nablus summaries (4.1), the MCP place tools (8.1) and the PCBS crosswalk (6.1); Basmala already has `pse_admin2.shp` (Step 1.3) and should share `data/raw/boundaries/` via Drive. The Table 4 district check in nb 02 is optional validation.
+| Zaina | ≈ 40 h | QGIS 2, 8.1 16 (A 7, B 9), 9.1 7, integration 2, 10.x 7, 11.x 6 |
+| Basmala | ≈ 49 h | PR 1, 5.1–5.2 8, 6.1 7, 7.1–7.2 10, 9.2 12, 10.x 8, 11.x 4.5 |
 
-## Next steps in dependency order (updated 11 Dec, evening)
-
-**Zaina, now (independent):**
-1. Commit/push today's work (T11/T12, QGIS guide, proposal); send the handoff ZIP.
-2. QGIS validation §0–7 (`docs/QGIS_VALIDATION.md`, ≈ 1.5–2 h).
-3. Team decision on `docs/HAZARD_METHODOLOGY_PROPOSAL.md` (T13, T14, T15, A8).
-
-**Then 8.1 part A (after 1–3).** MCP tools that do not need Basmala's data:
-- `point_query` (FHI, class, S, Ia, R, Q at a point);
-- `runoff_scenario` (forecast or uniform mm);
-- `area_by_class` (drawn polygon or buffer);
-- `resolve_study_area` (point, buffer or drawn polygon);
-- the server skeleton, error handling (outside coverage, NoData, service down → archived run).
-
-**Basmala, in parallel:**
-1.3 → 1.4 (H2: share the 5 Dec boundary + MoE layer now) → 1.5 → 5.1 on TEST then the 12 Dec forecast, **adding `Ia_mm` to I1** (T12) → 5.2; 6.1 (H7); 7.1 + 7.2 (H8); 9.2 against a mock agent.
-
-**Blocked by missing data (waiting for H2 / boundary):**
-- QGIS §8;
-- nb 02 Table 4;
-- nb 05 Nablus row;
-- nb 04 school spot checks;
-- `resolve_study_area` by place name;
-- `schools_near`, `schools_in_area`, `school_profile`, `aggregate` (also need H6).
-
-**Need H7 / H8:** `pcbs_indicator` (H7); `list_layers`, `describe_layer`, `search_documents` (H8).
-
-**Depend on the D3 decision (T13/T14):**
-- the school status field and sorting in `schools_in_area`, `school_profile`, `aggregate`;
-- the answer templates in 9.1;
-- the UI legend (9.2);
-- acceptance queries about schools (10.1).
-
-**Depend on the I3 decision (T15):**
-- the I3 columns in the screening table (Basmala 5.1, + ≈ 1 h);
-- the I3 fields in the school tools;
-- an I3 QGIS check (GRASS `r.watershed flow=`).
-
-**Afterwards:**
-- I3 (if adopted, ≤ 8 h);
-- 8.1 part B;
-- 9.1 agent;
-- 10.1 → 10.2 → 11.1 → 11.2.
+Days left: 13–19 Dec (7 days) at 8–10 h/day each ≈ 56–70 h each, so the plan fits with about 1.5–2 days of buffer each. The buffer is for fixing acceptance failures, not for new features.
 
 ## Inconsistencies to fix (with the step that fixes each)
 
@@ -152,7 +152,7 @@
 5. **Outdated text in `DECISIONS.md`.** §3–4 still give the old class counts and the phrase "provisional breaks". → 1.5 (Basmala's sections)
 6. ~~**No production tools.** `requirements.txt` lacks `scipy` and `pytest`, and `src/` and `tests/` don't exist yet.~~ **Fixed in 0.3** (11 Dec).
 7. **Unlabelled exploratory notebook.** `14_openmeteo` uses `best_match` without saying it is exploratory. → 0.4
-8. **COD-AB codes.** Our files use `PS0115`; the current HDX version uses `PSE.001.004` (the old code is kept in `srcid`). → 1.3, `DATA_SOURCES.md`
+8. ~~**COD-AB codes.**~~ Fixed 12 Dec: boundary of record = current HDX version, Nablus `PSE.001.004` (`config.NABLUS_ADM2_PCODE`), old code in `adm2_srcid`; `DATA_SOURCES.md` and QGIS guide updated. Basmala's nb 11 must use `valid_from` (her fix).
 9. ~~**Open-Meteo entry in `DATA_SOURCES.md`.**~~ Fixed in 3.x: `best_match` row labelled exploratory; production `ecmwf_ifs` row added.
 10. ~~**No run metadata.**~~ Fixed: `write_raster` tags (2.1) and rainfall `manifest.json` per run (3.x).
 

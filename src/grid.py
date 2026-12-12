@@ -88,3 +88,15 @@ def cell_center(row, col):
     x = config.GRID_LEFT + (col + 0.5) * config.CELL_SIZE
     y = config.GRID_TOP - (row + 0.5) * config.CELL_SIZE
     return x, y
+
+
+def polygon_mask(geometries):
+    """Boolean master-grid array: True for cells whose CENTRE lies inside the polygon(s).
+
+    `geometries` must already be in EPSG:28191 (e.g. a GeoSeries `.to_crs(config.CRS)`).
+    The centre rule is the same one I2 uses for buffers (A3).
+    """
+    from rasterio import features
+    m = master_profile()
+    return features.rasterize(((g, 1) for g in geometries), out_shape=(m["height"], m["width"]),
+                              transform=m["transform"], fill=0, all_touched=False, dtype="uint8").astype(bool)

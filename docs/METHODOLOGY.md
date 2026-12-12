@@ -40,6 +40,7 @@ School points ───┘
 | `wb_S.tif` | Potential maximum retention S (mm), 16 values, 90–946 | **Master grid.** Never resampled, never averaged, never changed in time. Read as float. NoData 65535 → masked. CRS assigned explicitly as EPSG:28191 (the file only contains a LOCAL_CS). |
 | `wb_fhi.tif` | Flood Hazard Index, Shadeed (2019), 1.83–7.51 | Same grid as S (verified: identical transform). Static. Classes: see section 2a. |
 | Schools | **MoE/UNICEF 2015 (primary, 323 in Nablus)**; OSM 2026 (comparison only), EPSG:28191 | One record per school with `school_id`. Never merged automatically. MoE is from 2015 and under-represents private schools [TEAM T6]. |
+| Boundaries | OCHA COD-AB v1 (valid from 2023-10-19, current HDX version), `pse_admin2`; Nablus Governorate = `adm2_pcode` `PSE.001.004` (605.0 km², 60,507 cell centres) | Areas use cells whose centre lies inside the polygon (`src/grid.py` `polygon_mask`) [TEAM T9, amended 12 Dec] |
 
 **Rule:** bring every other dataset **to** the master grid. Never move S or FHI to another grid: resampling them would change the very values the professors asked us to keep.
 
@@ -149,19 +150,38 @@ def scs_runoff(R, S):
 | Analysis | What is computed per school | Status |
 | --- | --- | --- |
 | **I1. School cell** | R, S, **Ia = 0.2 S** (T12), Q, FHI value and FHI class of the school's own 100 m cell | **Approved** |
-| **I2. Neighbourhood** | For cells whose centre lies within **250 m** (21 cells) and **500 m** (81 cells) of the school's cell centre: `Q_mean`, `Q_max`, `pct_runoff` (% of valid cells with Q > 0), `n_valid`, `pct_valid`, `status` | **Approved** |
-| I3. Upslope contribution (routing, DEM) | Runoff generated upslope that drains through the school's cell | **Under evaluation**: see `docs/HAZARD_METHODOLOGY_PROPOSAL.md` (options A/B/C) |
-| Screening matrix (FHI class × runoff band) | Combined category | **Optional**, only if needed, and proposed separately |
+| **I2. Neighbourhood** | For cells whose centre lies within **250 m** (21 cells) and **500 m** (81 cells) of the school's cell centre: `Q_mean`, `Q_max`, `pct_runoff` (% of valid cells with Q > 0), `n_valid`, `pct_valid`, coverage status (A4; named `coverage_250` / `coverage_500` in the table so it is not confused with `runoff_status`) | **Approved** |
+| I3. Upslope contribution (routing, DEM) | Runoff generated upslope that drains through the school's cell | **Not implemented (T15, option A)**: future work; design in `docs/HAZARD_METHODOLOGY_PROPOSAL.md` §4 |
+| Screening matrix / combined score (FHI class × runoff) | Combined category | **Not adopted** (T10, T13): FHI and runoff stay side by side |
 
 **I2 coverage rule [TEAM A4]:**
 - ≥ 80 % valid cells → `ok`;
 - 50–80 % → `partial` (statistics reported, flagged);
 - < 50 % → `insufficient` (no statistics).
 
+**Two-part assessment per school [TEAM T13, decided 12 Dec]:**
+- *Part 1, static susceptibility:* FHI value and class (Shadeed 2019). Always shown, also on dry days.
+- *Part 2, tomorrow's modelled conditions:* R, S, Ia, Q at the school cell (I1); I2 at 250 and 500 m; and `runoff_status`:
+
+| `runoff_status` | Rule (first match wins) | Meaning |
+| --- | --- | --- |
+| `insufficient_data` | the school's cell is NoData | cannot be assessed |
+| `runoff_at_school` | Q > 0 at the school's cell (also when nearby cells have runoff) | forecast rain exceeds the Ia of the school's cell, so the model generates runoff there |
+| `insufficient_data` | Q = 0 at the cell and 500 m coverage is `insufficient` (A4) | "nothing nearby" cannot be claimed |
+| `runoff_nearby` | Q = 0 at the cell, Q > 0 in at least one valid cell within 500 m | runoff is generated near the school, not at its cell |
+| `no_modelled_runoff` | otherwise | the model generates no runoff at or within 500 m; **not a guarantee of safety** |
+
+Code: `src/screening.py` (`runoff_status`, tests in `tests/test_screening.py`). The status describes the model result. It is not a warning, hazard level or risk class.
+
+**Sorting [TEAM T14]:** optional, by one stated indicator (Q at the cell, or I2 `Q_mean` / `Q_max` / `pct_runoff` at 250 or 500 m); ties by FHI value, then `school_id`; the criterion is named in every answer. If no school has runoff, the answer says so.
+
+**Forecast freshness:** every answer names the model run and the local day. Only a forecast for tomorrow is called current; older runs are "archived examples" (`forecast_freshness`).
+
 **Wording rules:**
 - I2 describes runoff **generated within** 250 / 500 m of a school. It does **not** describe water that reaches the school.
 - FHI and runoff stay **separate indicators**, shown side by side. There is no weighted score, threshold class or warning.
 - The tool is a **School Flood Exposure Screening and Decision Support tool**. It is not a flood prediction, inundation, risk-assessment or early-warning system.
+- Never say that runoff reaches a school, that a school will flood, or that zero modelled runoff means students are safe.
 
 ---
 

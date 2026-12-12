@@ -16,6 +16,13 @@ MAPS = ROOT / "maps"
 FHI_PATH = DATA_RAW / "wb_FHI" / "wb_fhi.tif"
 S_PATH = DATA_RAW / "wb_FHI" / "wb_S.tif"
 
+# --- Vector inputs (Basmala, H2) -------------------------------------------
+# COD-AB v1 (valid from 2023-10-19), the HDX version received on 11 Dec (T9, amended 12 Dec).
+BOUNDARIES_ADM2_PATH = DATA_RAW / "boundaries" / "pse_admin2.shp"
+NABLUS_ADM2_PCODE = "PSE.001.004"   # old code PS0115 is in adm2_srcid
+SCHOOLS_PRIMARY_PATH = DATA_PROCESSED / "schools_primary_moe2015.gpkg"   # layer "schools" (T6, Step 1.4)
+SCHOOLS_PRIMARY_LAYER = "schools"
+
 # --- Coordinate reference system -----------------------------------------
 # The rasters only carry a LOCAL_CS, so EPSG:28191 is always assigned explicitly.
 CRS = "EPSG:28191"   # Palestine 1923 / Palestine Grid, metres

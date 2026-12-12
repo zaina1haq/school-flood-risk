@@ -1,6 +1,6 @@
 # Plan: School Flood Exposure Screening (roadmap v2, approved)
 
-**Approved by Zaina and Basmala on 11 Dec 2026. Discussion booked: Sunday 20 December 2026.** Decisions: `docs/TEAM_DECISIONS_2026-12-11.md`. Progress: `docs/PROGRESS_REVIEW.md` (step status log).
+**Approved by Zaina and Basmala on 11 Dec 2026; final scope decisions T13–T15 on 12 Dec (see the decisions file). Discussion booked: Sunday 20 December 2026.** Decisions: `docs/TEAM_DECISIONS_2026-12-11.md`. Progress: `docs/PROGRESS_REVIEW.md` (step status log).
 Replaces `ROADMAP_2026-12-11.md` (v1). The scientific steps of v1 are kept; what changed: the course system (MCP, RAG, PCBS, UI, acceptance tests) is now defined by the official brief, the schedule uses 8–10 h/day each, and the meeting file keeps its current name.
 
 Sources read in full: `Palestine_GIS_MCP_RAG_PCBS_Project_EN.pdf` (6 pages, "the brief") and `Integrated_GIS_Planning_Questions_EN (1).pdf` (2 pages, "the integrated questions").
@@ -302,7 +302,7 @@ Phase 0 Foundation ─► Phase 1 Base data ─► Phase 2 Runoff module ─► 
 - Completion: [ ] two timed rehearsals [ ] tag pushed (by Zaina).
 
 ### Optional (only after everything above is green)
-ICON-EU comparison (Z 2 h), `pct_S90` (B 0.5 h), screening matrix (only if requested), live-forecast refresh button in UI (Z 1 h), West Bank extension, routing/parcels/neighbourhoods (future).
+ICON-EU comparison (Z 2 h), `pct_S90` (B 0.5 h), live-forecast refresh button in UI (Z 1 h), West Bank extension. Not adopted (12 Dec): screening matrix / combined score (T10, T13). Future work: routing / I3 (T15), parcels, neighbourhoods.
 
 ---
 

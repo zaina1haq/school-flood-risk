@@ -144,6 +144,30 @@ def local_day_window(day: date) -> tuple[datetime, datetime]:
     return start, end
 
 
+def forecast_freshness(meta: dict, now: datetime | None = None) -> dict:
+    """Is a forecast (manifest or raster .json) still 'tomorrow's forecast' at time `now`?
+
+    Compares its `window_local_date` with today in Asia/Hebron. Only `tomorrow` is current;
+    `today` = the day has started (partly observed), `past` = archived example, `later` = a
+    day after tomorrow. Answers must say which one they use; an archived forecast is never
+    presented as current.
+    """
+    now = now or datetime.now(timezone.utc)
+    today = now.astimezone(LOCAL_TZ).date()
+    if not meta.get("window_local_date"):
+        return {"window_local_date": None, "today_local": today.isoformat(), "status": "unknown",
+                "is_current": False, "label": "forecast window has no local date (older run format)"}
+    day = date.fromisoformat(meta["window_local_date"])
+    offset = (day - today).days
+    status = {1: "tomorrow", 0: "today"}.get(offset, "past" if offset < 0 else "later")
+    label = {"tomorrow": f"current forecast for tomorrow ({day})",
+             "today": f"forecast for today ({day}), issued before the day started",
+             "past": f"ARCHIVED forecast for {day} (not current)",
+             "later": f"forecast for {day}, after tomorrow"}[status]
+    return {"window_local_date": day.isoformat(), "today_local": today.isoformat(), "status": status,
+            "is_current": status == "tomorrow", "label": label}
+
+
 def fetch_run(lattice: pd.DataFrame, day: date | None = None, archive=config.RAIN_ARCHIVE,
               session=None, sleep=time.sleep, now=None) -> Path:
     """Download one pinned model run for all lattice points and archive it. Returns the run folder.
