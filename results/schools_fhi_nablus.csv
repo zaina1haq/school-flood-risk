@@ -40,7 +40,7 @@ NBL-0038,OSM,node/3497508495,Askar School for boys,,,,point,building,False,5.75,
 NBL-0039,OSM,node/3497508494,Askar school for girls,,,,point,building,False,6.71,212.0,54.5,5,Very high
 NBL-0040,OSM,node/431949559,Asma' Elemintary School For Girls,مدرسة اسماء الاساسية للبنات,,,point,amenity,False,6.99,90.0,73.8,5,Very high
 NBL-0041,OSM,node/432108022,Awarta Secondary Mix School,مدرسة عورتا الثانوية المختلطة,,,point,amenity,False,6.39,171.0,59.8,5,Very high
-NBL-0042,OSM,node/431907071,Awarta Secondary School For Boys,مدرسة عورتا الثانوية للبنين,,,point,amenity,False,5.65,171.0,59.8,5,Very high
+NBL-0042,OSM,node/431907071,Awarta Secondary School For Boys,مدرسة عورتا الثانوية للبنين,,,point,amenity,False,5.65,171.0,59.8,4,High
 NBL-0043,OSM,node/431908922,Azmut High School For Boys,مدرسه عزموط الثانويه للبنين,,,point,amenity,False,5.79,212.0,54.5,5,Very high
 NBL-0044,OSM,node/432104702,Azmut School for Boys,مدرسة عزموط للبنين,,,point,amenity,False,6.71,212.0,54.5,5,Very high
 NBL-0045,OSM,node/432116286,Bait Dajan Secondary School For Boys,مدرسة بيت دجن الثانوية للبنين,,,point,amenity,False,5.85,171.0,59.8,5,Very high
@@ -49,11 +49,11 @@ NBL-0047,OSM,node/432109825,Bait Fourik School For Boys,مدرسة بيت فور
 NBL-0048,OSM,node/432134240,Bait Fourik School For Boys,مدرسة بيت فوريك للبنين,,,point,amenity,False,5.77,212.0,54.5,5,Very high
 NBL-0049,OSM,node/432123630,Bait Fourik Secondary School For Girls,مدرسة بيت فوريك الثانوية للبنات,,,point,amenity,False,6.27,90.0,73.8,5,Very high
 NBL-0050,OSM,node/431898965,Bait Omreen School,مدرسة بيت امرين,,,point,amenity,False,5.21,387.0,39.6,4,High
-NBL-0051,OSM,node/432178810,Bait Wazan Elemintary School,مدرسة بيت وزن الاساسية,,,point,amenity,False,5.65,171.0,59.8,5,Very high
+NBL-0051,OSM,node/432178810,Bait Wazan Elemintary School,مدرسة بيت وزن الاساسية,,,point,amenity,False,5.65,171.0,59.8,4,High
 NBL-0052,OSM,node/432101044,Balata Elemintary School For Girls,مدرسة بنات بلاطة الاساسية,,,point,amenity,False,6.63,90.0,73.8,5,Very high
 NBL-0053,OSM,node/431989308,Balata Secondary School For girls,مدرسة بنات بلاطة الاعدادية,,,point,amenity,False,6.63,90.0,73.8,5,Very high
 NBL-0054,OSM,node/431972656,Bassam Al Shak'a Secondary School For Boys,مدرسة بسام الشعكه الثانوية للبنين,,,point,amenity,False,6.27,90.0,73.8,5,Very high
-NBL-0055,OSM,node/432159919,Bazaria Elemintaryi School For Girls,مدرسة بنات بزاريا الاساسية,,,point,amenity,False,5.65,90.0,73.8,5,Very high
+NBL-0055,OSM,node/432159919,Bazaria Elemintaryi School For Girls,مدرسة بنات بزاريا الاساسية,,,point,amenity,False,5.65,90.0,73.8,4,High
 NBL-0056,OSM,node/432004287,Beita Mixed Elementary School,مدرسة بيتا الاساسية المختلطة,,,point,amenity,False,6.05,90.0,73.8,5,Very high
 NBL-0057,OSM,node/432158886,Bisan Elemintary School For Girls,مدرسه بيسان الاساسية للبنات,,,point,amenity,False,6.51,90.0,73.8,5,Very high
 NBL-0058,OSM,node/432039126,Burqa Elemintary School,مدرسة برقة الاساسية,,,point,amenity,False,6.87,90.0,73.8,5,Very high
@@ -76,7 +76,7 @@ NBL-0074,OSM,node/432126425,Ibn Sina Elemintary School For Boys,مدرسة اب�
 NBL-0075,OSM,node/431967000,Ijnisinia Mix School,مدرسة اجنسنيا المختلطة,,,point,amenity,False,4.75,387.0,39.6,3,Medium
 NBL-0076,OSM,node/431989277,Islamic School For Boys,المدرسة الاسلامية للبنين,,,point,amenity,False,5.61,90.0,73.8,4,High
 NBL-0077,OSM,node/432060717,Islamic Secondary School For Boys,المدرسة الاسلاميةالثانويةللبنين,,,point,amenity,False,6.49,90.0,73.8,5,Very high
-NBL-0078,OSM,node/432090420,Jalud Elemintary Mix School,مدرسة الجالود الاساسية المختلطة,,,point,amenity,False,5.13,212.0,54.5,4,High
+NBL-0078,OSM,node/432090420,Jalud Elemintary Mix School,مدرسة الجالود الاساسية المختلطة,,,point,amenity,False,5.13,212.0,54.5,3,Medium
 NBL-0079,OSM,node/432120534,Jamain Elemintary School For Boys,مدرسة ذكور جماعين الاساسية,,,point,amenity,False,6.15,90.0,73.8,5,Very high
 NBL-0080,OSM,node/432131872,Jamain Elemintary School For Girls,مدرسة بنات جماعين الاساسية,,,point,amenity,False,6.05,90.0,73.8,5,Very high
 NBL-0081,OSM,node/432127686,Jamain Secondary School For Boys,مدرسة ذكور جماعين الثانوية,,,point,amenity,False,6.15,90.0,73.8,5,Very high
@@ -106,12 +106,12 @@ NBL-0104,OSM,node/431963888,Qabalan Secondary School For Boys,مدرسة قبل�
 NBL-0105,OSM,node/432005024,Qadri Tuqan Elementary School For Boys,مدرسة قدري طوقان الاساسية للبنين,,,point,amenity,False,6.27,90.0,73.8,5,Very high
 NBL-0106,OSM,node/432115303,Qaruot Secondary Mix School,مدرسة قريوت الثانوية المختلطة,,,point,amenity,False,5.99,387.0,39.6,5,Very high
 NBL-0107,OSM,node/431934405,Qaruot Secondary School For Girls,مدرسة قريوت الثانوية للبنات,,,point,amenity,False,4.57,387.0,39.6,2,Low
-NBL-0108,OSM,node/432059557,Qoseen For Girls,مدرسة قوصين للبنات,,,point,amenity,False,5.65,90.0,73.8,5,Very high
+NBL-0108,OSM,node/432059557,Qoseen For Girls,مدرسة قوصين للبنات,,,point,amenity,False,5.65,90.0,73.8,4,High
 NBL-0109,OSM,node/432175391,Qoseen School For Boys,مدرسة قوصين للبنين,,,point,amenity,False,6.33,90.0,73.8,5,Very high
 NBL-0110,OSM,node/432062561,Qusin Mixed Secondary School,مدرسة قوصين الثانوية المختلطة,,,point,amenity,False,5.71,171.0,59.8,5,Very high
 NBL-0111,OSM,node/431936682,Qusrah Basic School For Girls,مدرسة قصرة الاساسية للبنات,,,point,amenity,False,5.29,212.0,54.5,4,High
-NBL-0112,OSM,node/431958388,Qusrah Secondary School For Boys,مدرسة قصرة الثانوية للذكور,,,point,amenity,False,5.13,212.0,54.5,4,High
-NBL-0113,OSM,node/432072350,Qusrah Secondary School For Girls,مدرسة قصرة الثانوية للبنات,,,point,amenity,False,5.13,212.0,54.5,4,High
+NBL-0112,OSM,node/431958388,Qusrah Secondary School For Boys,مدرسة قصرة الثانوية للذكور,,,point,amenity,False,5.13,212.0,54.5,3,Medium
+NBL-0113,OSM,node/432072350,Qusrah Secondary School For Girls,مدرسة قصرة الثانوية للبنات,,,point,amenity,False,5.13,212.0,54.5,3,Medium
 NBL-0114,OSM,node/432110637,Rafidia Girls School,مدرسة بنات رفيديا,,,point,amenity,False,6.43,90.0,73.8,5,Very high
 NBL-0115,OSM,node/432133096,Riad Al Salihen Schools,مدارس رياض الصالحين,,,point,amenity,False,6.81,90.0,73.8,5,Very high
 NBL-0116,OSM,node/431923180,Sabastia School For Girls,مدرسة بنات سبسطية,,,point,amenity,False,5.21,387.0,39.6,4,High
@@ -184,8 +184,8 @@ NBL-0182,OSM,way/1314426775,Al Sawiya Elemintary School For Girls,مدرسة ا�
 NBL-0183,OSM,way/1576203053,Aqraba Elemintary School For Boys,مدرسة عقربا الاساسية للبنين,,,polygon,amenity,False,6.25,90.0,73.8,5,Very high
 NBL-0184,OSM,way/1576210832,Aqraba Secondary School For Boys,مدرسة عقربا الثانوية للبنين,,,polygon,amenity,False,5.19,90.0,73.8,4,High
 NBL-0185,OSM,way/1576259953,Awarta Elemintary School For Girls,مدرسة عورتا الاساسية للبنات,,,polygon,amenity,False,6.39,90.0,73.8,5,Very high
-NBL-0186,OSM,way/1583054469,Bazaria Elemintary Mix School,مدرسة بزاريا الاساسية المختلطة,,,polygon,amenity,False,5.65,90.0,73.8,5,Very high
-NBL-0187,OSM,way/1583042844,Bazaria Secondary School For Boys- Under Construction,مدرسة بزاريا الثانوية للبنين-قيد الانشاء,,,polygon,amenity,False,5.65,171.0,59.8,5,Very high
+NBL-0186,OSM,way/1583054469,Bazaria Elemintary Mix School,مدرسة بزاريا الاساسية المختلطة,,,polygon,amenity,False,5.65,90.0,73.8,4,High
+NBL-0187,OSM,way/1583042844,Bazaria Secondary School For Boys- Under Construction,مدرسة بزاريا الثانوية للبنين-قيد الانشاء,,,polygon,amenity,False,5.65,171.0,59.8,4,High
 NBL-0188,OSM,way/1576259583,Beita Girls Elementary School,مدرسة بيتا الاساسية للبنات,,,polygon,amenity,False,6.25,90.0,73.8,5,Very high
 NBL-0189,OSM,way/1576215018,Beita Secondary School For Boys,مدرسة بيتا الثانوية للبنين,,,polygon,amenity,False,5.37,171.0,59.8,4,High
 NBL-0190,OSM,way/1314638183,Bourin School For Girls,مدرسة بورين للبنات,,,polygon,amenity,False,5.29,90.0,73.8,4,High
@@ -212,7 +212,7 @@ NBL-0210,OSM,way/540676352,ישיבת בני דוד,,Bne David Yeshiva,,polygon,
 NBL-0211,OSM,way/491894542,ישיבת דורשי יחודך,,,,polygon,amenity,True,5.73,115.0,68.8,5,Very high
 NBL-0212,OSM,way/547884323,ישיבת ההסדר ברכת יוסף,,Hesder Yeshiva Birkat Yosef,,polygon,amenity,True,5.95,212.0,54.5,5,Very high
 NBL-0213,OSM,way/491894541,ישיבת עוד יוסף חי,,,,polygon,amenity,True,5.73,115.0,68.8,5,Very high
-NBL-0214,OSM,way/491891146,תלמוד-תורה יצהר,,,,polygon,amenity,True,5.13,212.0,54.5,4,High
+NBL-0214,OSM,way/491891146,תלמוד-תורה יצהר,,,,polygon,amenity,True,5.13,212.0,54.5,3,Medium
 NBL-0215,OSM,way/548011013,مدرسة البنات,مدرسة البنات,,,polygon,amenity,False,6.05,115.0,68.8,5,Very high
 NBL-0216,OSM,way/1314636070,مدرسة حوار الثانوية للبنين,مدرسة حوار الثانوية للبنين,,,polygon,amenity,False,5.61,212.0,54.5,4,High
 NBL-0217,OSM,way/1560502738,مدرسة كامبرج القديمة,,,,polygon,building,False,6.61,90.0,73.8,5,Very high
