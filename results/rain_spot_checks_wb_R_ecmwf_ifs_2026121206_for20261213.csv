@@ -1,0 +1,4 @@
+school_id,name_ar,why,row,col,R_raster_mm,R_direct_mm,model_point,same_model_point,match_0_1mm
+NBL-1145,ibn elhayatham basic for boys,nearest to Nablus city centre,365,356,0.0,0.0,"32.23198, 35.30267",True,True
+NBL-1024,حواره الاساسية للبنات,nearest to Huwwara,444,357,0.0,0.0,"32.16169, 35.25997",True,True
+NBL-1257,bazaria basic for boys,northernmost school,270,269,0.0,0.0,"32.30228, 35.12727",True,True

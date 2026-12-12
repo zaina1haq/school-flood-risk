@@ -1,6 +1,6 @@
 # School flood hazard screening for tomorrow's rainfall: methodology proposal (D3) and I3 evaluation
 
-**Status:** PROPOSAL for a team decision (Zaina and Basmala). Nothing here is implemented yet, and T10 stays in force until the team decides.
+**Status: DECIDED 12 Dec 2026.** T13 (two-part assessment + `runoff_status`) and T14 (sorting) are **adopted**, with the rule order refined below. **I3: option A** (not implemented; section 4 is kept as the future-work design). A8 and the run-to-run option are dropped. T10 stays in force. Decisions: `docs/TEAM_DECISIONS_2026-12-11.md`.
 **Prepared:** 11 Dec 2026.
 **Labels:** **[CONFIRMED]** = an existing decision; **[PROPOSED]** = to decide; **[ASSUMPTION]** = a documented team choice; **[LIMITATION]** = to be stated in results.
 
@@ -73,6 +73,8 @@ For each school and each forecast day:
 | `runoff_nearby` | Q = 0 at the cell, but `pct_runoff` > 0 within 500 m | "No modelled runoff at the school's cell, but runoff is generated in X % of the area within 500 m." |
 | `no_modelled_runoff` | Q = 0 at the cell and in every valid cell within 500 m | "The model generates no runoff at or within 500 m of this school for tomorrow's forecast (R mm, which is D mm below the Ia mm needed here). **This is not a guarantee of safety** (see limitations)." |
 | `insufficient_data` | NoData at the cell, or I2 coverage `insufficient` (A4) | "Not enough valid data to assess this school." |
+
+**Final rule order (decided 12 Dec; first match wins):** (1) school cell NoData → `insufficient_data`; (2) Q > 0 at the cell → `runoff_at_school`, also when nearby cells have runoff; (3) 500 m coverage `insufficient` → `insufficient_data`; (4) Q > 0 in any valid cell within 500 m → `runoff_nearby`; (5) otherwise `no_modelled_runoff`. Implemented in `src/screening.py` with tests.
 
 **Why this is defensible:**
 - The only boundary used is Q > 0 (R > Ia). This is the SCS-CN onset point the professors approved, not a number we chose.
@@ -177,7 +179,9 @@ Size: 4 Cloud-Optimized GeoTIFF tiles of 1° × 1°, roughly 100–200 MB in tot
 | Scientific risk | Lowest, but cannot say anything about water reaching a school | Moderate: DSM artefacts in towns; no losses or timing (stated) | High: uncalibrated hydraulics would give false precision |
 | Fits by 20 Dec? | Yes | Yes, **if started only after the essential path is safe** | No |
 
-### 4.6 Recommendation
+### 4.6 Recommendation (11 Dec) and decision (12 Dec)
+
+**Decision (12 Dec): option A.** The team keeps the project at the professor's workflow; I3 goes to future work, with the design below. The 11 Dec recommendation is kept for the record:
 
 **Option B, time-boxed to 8 hours**, as an *additional* indicator (no change to I1, I2 or FHI), scheduled **after MCP part A and before acceptance testing**.
 - If the time box is exceeded or validation fails, fall back to A. Nothing else depends on I3.
@@ -187,13 +191,13 @@ Size: 4 Cloud-Optimized GeoTIFF tiles of 1° × 1°, roughly 100–200 MB in tot
 
 ## 5. Decisions requested from the team
 
-| ID | Proposal | Recommendation |
-| --- | --- | --- |
-| T13 | Two-part screening + four-state forecast runoff status (section 3.1) | Adopt |
-| T14 | Sorting by forecast indicators (section 3.2) | Adopt as a UI/tool option |
-| T15 | I3 = option B, time-boxed (section 4) | Adopt; start after 8.1 part A |
-| A8 | I3 snapping: school cell only, or max of 3 × 3 | Decide when I3 starts (prefer the school cell plus a reported 3 × 3 sensitivity) |
-| opt | Run-to-run consistency check (section 3.4) | Optional |
+| ID | Proposal | Recommendation (11 Dec) | **Decision (12 Dec)** |
+| --- | --- | --- | --- |
+| T13 | Two-part screening + four-state forecast runoff status (section 3.1) | Adopt | **Adopted** (rule order refined) |
+| T14 | Sorting by forecast indicators (section 3.2) | Adopt as a UI/tool option | **Adopted** (criterion always stated) |
+| T15 | I3 = option B, time-boxed (section 4) | Adopt; start after 8.1 part A | **Option A**: not implemented, future work |
+| A8 | I3 snapping | Decide when I3 starts | Dropped (no I3) |
+| opt | Run-to-run consistency check (section 3.4) | Optional | Not added |
 
 ---
 

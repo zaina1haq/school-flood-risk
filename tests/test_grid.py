@@ -62,3 +62,13 @@ def test_read_FHI():
     assert valid.max() == pytest.approx(7.51, abs=1e-6)
     assert (valid > -1).all()                        # -3.4e38 NoData became NaN
     assert_on_master_grid(prof)
+
+
+def test_polygon_mask_uses_cell_centres():
+    from shapely.geometry import box
+    from src.grid import polygon_mask, cell_center
+    x0, y0 = cell_center(10, 20)                       # centre of cell (10, 20)
+    # a box covering the centres of cells (10..11, 20..22) and only part of their neighbours
+    m = polygon_mask([box(x0 - 10, y0 - 110, x0 + 210, y0 + 10)])
+    assert m.shape == (config.GRID_HEIGHT, config.GRID_WIDTH)
+    assert m.sum() == 6 and m[10:12, 20:23].all()
