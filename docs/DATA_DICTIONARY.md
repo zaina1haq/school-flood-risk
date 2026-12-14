@@ -11,7 +11,7 @@
 | `school_id` | text | `NBL-1001` … `NBL-1323`. Never regenerated once shared. |
 | `source` | text | `MOE2015` |
 | `source_id` | text | MoE school code (`schid`, 8 digits) |
-| `name`, `name_ar` | text | Name from the source's Arabic-name field. For 230 schools that field is written in Latin letters in the source; kept as given |
+| `name`, `name_ar` | text | Name from the source's Arabic-name field, kept as given. For **229** schools (all in the Nablus education directorate, the same block that has no locality) the field is written in Latin letters and equals `name_en`; 1 more (NBL-1298, "روضة Step One") mixes Arabic and Latin. No official public list with the Arabic names was found (14 Dec); `results/school_names_review.csv` (`scripts/school_names_review.py`) lists 43 unofficial OSM Arabic names whose English names agree, to be confirmed against the directorate's list. The source field is never overwritten |
 | `name_en` | text | English name as in the source; missing for 4 schools |
 | `authority_inferred` | text | `government` / `UNRWA` / `private`, **inferred** (A5): code starting with 40 = UNRWA; "خاصة" or "خاصه" in the name = private; otherwise government |
 | `locality_name`, `locality_code` | text | `locname` and `locid` from the source, present for 91 and 93 schools; empty = not in the source |
@@ -25,9 +25,18 @@
 
 Runs: `TEST_uniform50`, `TEST_uniform80`, `TEST_uniform100` (uniform rain on every cell: **scenarios, not forecasts**) and `ecmwf_ifs_<model run>_for<local date>` (forecast for one local day, T11).
 
+**Final schema (H6, agreed 12 Dec, implemented 14 Dec).** 31 columns, in the order below; the list is `src.schools.SCREENING_COLUMNS` and a test fails if the table differs. Changes from the 11 Dec version: `status_250` / `status_500` renamed to `coverage_250` / `coverage_500`; `window_local_date` added after `run`; `runoff_status` added as the last column. No I3 columns (T15). Every value present in the 11 Dec tables is unchanged.
+
+**Any new forecast:** `src.schools.screening_for_run(r_path, q_path)` builds the table from the R and Q rasters of a run (both must be on the master grid; Q's `R_source` must name the R file). The run name comes from the Q file name (`wb_Q_<run>.tif`, `TEST_wb_Q_<x>.tif` → `TEST_<x>`) and `window_local_date` from the Q (or R) `.json` sidecar. `write_screening(table, geometry)` writes the CSV and the GeoPackage. No code change is needed for a new run.
+
 ### Identity
 
-`school_id`, `source_id`, `name_ar`, `name_en`, `authority_inferred`, `directorate`, `row`, `col`: as in the primary layer. `run`: the run name.
+`school_id`, `source_id`, `name_ar`, `name_en`, `authority_inferred`, `directorate`, `row`, `col`: as in the primary layer.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `run` | text | Run name, e.g. `ecmwf_ifs_2026121106_for20261212` or `TEST_uniform80` |
+| `window_local_date` | text | Forecast day in Asia/Hebron, `YYYY-MM-DD` (T11), from the run's metadata. **Empty for TEST scenarios** (they are not forecasts) |
 
 ### I1: the school's own 100 m cell
 
@@ -52,17 +61,85 @@ For each radius (`_250`, `_500`): the cells whose centre lies within the radius 
 | `pct_runoff_<r>` | % | Share of the valid cells with Q > 0 |
 | `n_valid_<r>` | cells | Valid cells in the window (of 21 or 81); cells outside the grid are not valid |
 | `pct_valid_<r>` | % | 100 × `n_valid` / window size |
-| `status_<r>` | text | A4: `ok` (≥ 80 % valid), `partial` (50–80 %), `insufficient` (< 50 %; the three statistics are then empty) |
+| `coverage_<r>` | text | A4 coverage: `ok` (≥ 80 % valid), `partial` (50–80 %), `insufficient` (< 50 %; the three statistics are then empty). Called `status_<r>` before 14 Dec |
+
+### Forecast runoff status (T13)
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `runoff_status` | text | From `src.screening.runoff_status(Q_mm, pct_runoff_500, coverage_500)`, first match wins: school cell NoData → `insufficient_data`; Q > 0 at the school cell → `runoff_at_school`; 500 m coverage `insufficient` → `insufficient_data`; any valid cell within 500 m with Q > 0 → `runoff_nearby`; otherwise `no_modelled_runoff`. It **describes the model result**: it is not a warning, hazard level or risk class (T10). `no_modelled_runoff` is never "safe": answers add the not-a-guarantee sentence and the limitations |
+
+Check (14 Dec): the counts reproduce Zaina's 12 Dec cross-check: 50 mm → 277 `runoff_at_school`, 44 `runoff_nearby`, 2 `no_modelled_runoff`; 80 and 100 mm → 323 `runoff_at_school`; 12 Dec forecast → 323 `no_modelled_runoff`.
 
 ### Not in the table (on purpose)
 
-- No combined score, threshold, risk class or warning (T10).
-- The runoff status and sorting of the hazard proposal (T13, T14) and the upslope indicator I3 (T15) are not decided yet.
+- No combined score, threshold, risk class or warning (T10). `runoff_status` is a description of the model result (T13), not a class of danger.
+- No sort order column: sorting (T14) is done by the tools, by one named indicator.
+- No I3 / upslope columns (T15: not implemented, future work).
 
 ## Other outputs of notebook 15
 
 | File | Content |
 | --- | --- |
-| `results/school_screening_summary.csv` | One row per run: R range at the schools, schools with Q > 0, schools with runoff within 500 m, I2 coverage, closest school to runoff onset |
+| `results/school_screening_summary.csv` | One row per run: forecast local day, R range at the schools, schools with Q > 0, schools with runoff within 500 m, I2 coverage, `runoff_status` counts, closest school to runoff onset |
 | `results/school_i1_vs_i2_TEST_uniform50.csv` | I1 against I2 on the 50 mm scenario (reproduces the decision review) |
 | `results/school_screening_handcheck_TEST_uniform80.csv` | Five schools with their expected values, for the hand check in QGIS |
+
+## PCBS indicators and geography crosswalk (Step 6.1, H7)
+
+Built by `scripts/import_pcbs.py` (after `scripts/download_pcbs_hub.py`) into `data/processed/pcbs/`. Queried with `src/pcbs.py` (`indicator`, `list_indicators`, `resolve_geography`, `school_locality`); tests `tests/test_pcbs.py`. Every value stays at the geography and period PCBS published it for: nothing is divided among schools, summed to another level or moved to a drawn area.
+
+### `pcbs_indicators.csv` (long table, 8,221 rows)
+
+| Column | Meaning |
+| --- | --- |
+| `indicator` | `schools_all_authorities`, `schools_government`, `schools_unrwa`, `schools_private` (country, region, governorate; 2011/2012–2024/2025); `population_census`, `population_census_males`, `population_census_females` (locality, 2017); `population_estimate` (locality, 2017–2026) |
+| `indicator_label_en`, `indicator_label_ar` | Label for answers |
+| `geography_level` | `country` (`PS`), `region` (`WB`, `GS`), `governorate` (PCBS 4-digit code, e.g. `1115` Nablus), `locality` (PCBS 8-digit code, e.g. `11151215` Beita) |
+| `geography_code`, `geography_name_ar`, `geography_name_en` | As PCBS publishes them |
+| `period` | Scholastic year `2024/2025`, or calendar year `2017` |
+| `value`, `unit` | Number and unit (`schools`, `persons`). Empty value = `..` in the PCBS table (not available; the `note` says so). `-` in the table = 0 |
+| `data_type` | `administrative` (school counts, MoEHE survey), `census` (2017), `projection` (estimates) |
+| `source_title`, `source_url`, `accessed`, `note` | Where the value comes from; projections are rounded to whole persons; Jerusalem school counts exclude schools run by the Israeli municipality |
+
+54 localities have no estimate in the PCBS layer: they get no `population_estimate` rows, and the tool answers "not published".
+
+### `crosswalk_geography.csv`
+
+| Column | Meaning |
+| --- | --- |
+| `geography_level` | `governorate` (16) or `locality` (613) |
+| `pcbs_code`, `pcbs_name_ar`, `pcbs_name_en` | PCBS code and names (governorates: names of the PCBS schools table) |
+| `codab_pcode`, `codab_srcid`, `codab_name` | OCHA COD-AB governorate (`PSE.001.004`, `PS0115`); for a locality, its governorate |
+| `parent_code` | Locality → its PCBS governorate code (first 4 digits of the locality code); governorate → `WB` / `GS` |
+| `moe_locid`, `moe_locname` | MoE/UNICEF 2015 locality code and name(s) where the MoE file uses this locality |
+| `match_method`, `note` | How the row was matched; PCBS notes (e.g. "includes ...") |
+
+How the codes link (checked, no name guessing): PCBS governorate code = last 2 digits of COD-AB `adm2_srcid` = last 2 digits of PCBS `GOVCODE`; MoE `locid` = last 6 digits of the PCBS `LOCCODE` (all 422 MoE locality codes in the West Bank file match one PCBS locality; `moe_localities_westbank.csv`).
+
+### Other files
+
+| File | Content |
+| --- | --- |
+| `localities_pcbs.gpkg` (layer `localities`, EPSG:28191) | 613 PCBS locality polygons: `loc_code`, `gov_code`, `name_ar`, `name_en`, `notes_ar`, `area_km2` |
+| `localities_pcbs_gazetteer.csv` | Same, without geometry, plus a point inside each polygon: `x`, `y` (EPSG:28191), `lon`, `lat`. For place-name search |
+| `school_locality_nablus.csv` | The 323 schools → PCBS locality by point in polygon (`pcbs_loc_code`, names), with `moe_locid` / `moe_locname` and `method`: 92 "polygon and MoE code agree", 230 "polygon (no MoE code)", 1 "DISAGREE: review" (NBL-1071: MoE says Aqraba, the point lies in Alttawel and Tall al Khashaba next to it; both kept) |
+| `moe_localities_westbank.csv` | Every MoE 2015 locality code in the West Bank → PCBS locality (`match`, `name_differs`, `n_schools`) |
+| `results/pcbs_value_checks.csv` | Values checked against PCBS publications |
+
+## Document index (RAG, Step 7.1, H8) and layer catalogue (Step 7.2)
+
+**Build:** `python scripts/download_rag_corpus.py` (PDFs listed in `rag/corpus/manifest.json` → `rag/corpus/`), then `python scripts/build_rag_index.py` (first run downloads the embedding model, about 240 MB). The PDFs and the index are not in Git (they contain document text); share `rag/` on the Drive like `data/`.
+
+**Corpus (7 documents, 188 passages):** Shadeed (2019) FHI paper; Shadeed (2023) SCS-CN extreme floods; FEMA P-424 (2010) Chapter 5 "Making Schools Safe From Flooding" (PDF pages 151–239); GADRRRES Comprehensive School Safety Framework 2022–2030; our `METHODOLOGY.md`, `TEAM_DECISIONS_2026-12-11.md`, `DATA_SOURCES.md`. Not yet in: Shadeed & Almasri (2010) and NRCS NEH 630 Ch. 10 (no download possible from the build machine; add the PDFs and a manifest line, then rebuild).
+
+| File in `rag/index/` | Content |
+| --- | --- |
+| `chunks.jsonl` | One passage per line: `chunk_id`, `doc_id`, `title`, `citation`, `url`, `page` (PDF page; empty for project documents), `page_label` (printed page, e.g. `5-34` in FEMA P-424), `section` (heading path for project documents), `text` (300–500 words, never across a page or section) |
+| `embeddings.npy` | Vectors of overlapping 90-word windows of each passage (model `paraphrase-multilingual-MiniLM-L12-v2` reads at most 128 tokens), L2-normalised |
+| `window_owner.npy` | Passage number of each window |
+| `index_meta.json` | Model, build time, git commit, counts, thresholds |
+
+**Search:** `src.rag.search_documents(query, k=5)` → `status` `ok` with passages (`passage`, `doc_id`, `page`, `page_label`, `section`, `cite`, `score`), or `no_matching_passage` (best score < 0.62 or best cosine < 0.25), or `index_missing`. Score = cosine of the best window + 0.35 × normalised BM25 of the English terms; Arabic questions are expanded with a fixed glossary of project terms (`src.rag.GLOSSARY`). Retrieval test (`tests/test_rag.py`, `results/rag_retrieval_test.csv`): 10 / 10 questions (6 in Arabic) find the expected document and page in the top 3; 4 off-topic questions return "no matching passage". The questions were written while building the index, so this checks the mechanics, not unseen questions.
+
+**Layer catalogue:** `catalogue/layers.yaml`, read by `src/catalogue.py` (`list_layers`, `describe_layer`); 14 layers with name (ar/en), source, licence, coverage, CRS, resolution, fields/units, date, query capability (`point`, `distance`, `area`, `aggregate`, `lookup`, `search`) and limits. `tests/test_catalogue.py` checks that it loads and is complete.
