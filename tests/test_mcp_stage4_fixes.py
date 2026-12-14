@@ -227,7 +227,7 @@ def test_f07_schools_and_areas_use_the_display():
     ("نابلس", "ambiguous", 2, 2, 2),
     ("بيتا", "resolved", 1, 6, 1),
     ("حوارة", "ambiguous", 3, 6, 3),
-    ("Beita", "resolved", 1, 14, 1),
+    ("Beita", "ambiguous", 2, 15, 2),        # F08: PCBS-located بيتا "Beita" + GeoNames "Baytā at Taḩtā", not merged
 ])
 def test_f09_counts_separate_exact_from_approximate(query, resolution, n_exact, n_candidates, n_displayed):
     r = search_places(query)

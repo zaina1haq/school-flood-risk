@@ -146,7 +146,7 @@ def test_archived_forecast_only_on_request_and_labelled():
     ({"name": "Naplus"}, "ambiguous_place"),
     ({"name": "Xqzzyville"}, "unknown_place"),
     ({"place_id": "gov:PSE.001.004"}, "invalid_input"),               # an area, not a point
-    ({"place_id": "loc:151215"}, "data_unavailable"),                 # no verified location
+    ({"place_id": "loc:502680"}, "data_unavailable"),                 # بيت عنون: no verified location (F08)
     ({"lat": "north", "lon": 35.2}, "invalid_input"),
     ({}, "invalid_input"),
     ("Nablus", "invalid_input"),

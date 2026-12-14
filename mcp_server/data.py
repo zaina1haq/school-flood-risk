@@ -368,7 +368,10 @@ def rain_context(rain_mode: str = "forecast", scenario_mm=None, forecast_date=No
         hint_en = (f" The latest available forecast is for {latest['forecast_day']} ({latest['label']})."
                    if latest else " No forecast run is available on this machine.")
         hint_ar = (f" آخر توقع متوفر هو ليوم {latest['forecast_day']}." if latest else " لا يوجد أي توقع متوفر.")
-        what = forecast_date or run_id or "tomorrow"
+        if d.get("requested_run_id"):          # the run id was not found (the date was not checked)
+            return None, ("no_forecast", f"No forecast run with run_id {d['requested_run_id']!r} is available." + hint_en,
+                          "لا يوجد تشغيل توقع بهذا المعرّف." + hint_ar, d)
+        what = forecast_date or "tomorrow"
         return None, ("no_forecast", f"No forecast is available for {what}." + hint_en,
                       "لا يتوفر توقع للمطر لليوم المطلوب." + hint_ar, d)
     run, fresh = sel["run"], sel["freshness"]

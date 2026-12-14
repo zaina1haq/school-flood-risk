@@ -56,8 +56,8 @@ def area_sources(area: A.Area) -> list:
     keys = ["codab", "S", "fhi"]
     if area.place:
         src = area.place["technical"]["source"]
-        keys += [src] + (["geonames"] if area.place["technical"].get("linked_to", "") and
-                         str(area.place["technical"]["linked_to"]).startswith("gn:") else [])
+        linked = str(area.place["technical"].get("linked_to") or "")
+        keys += [src] + (["geonames"] if linked.startswith("gn:") else []) + (["pcbs_localities"] if linked.startswith("pcbs:") else [])
     return [source(k) for k in dict.fromkeys(keys)]
 
 

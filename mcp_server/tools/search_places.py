@@ -51,7 +51,13 @@ def place_record(p) -> dict:
         "what_it_is_en": GEOM_LABEL[geom][0], "what_it_is_ar": GEOM_LABEL[geom][1],
         "in_study_area": _val(p.get("in_study_area")),
         "in_school_layer_coverage": _val(p.get("in_nablus_governorate")),
+        "location_method": _val(p.get("location_method")),
     }
+    if simple["location_method"] == "pcbs_polygon_representative_point":          # F08 (16 Dec)
+        simple["what_it_is_en"] = ("a point inside the PCBS locality boundary (a representative point, not the town "
+                                   "centre): give a distance (e.g. 500 m) to analyse around it")
+        simple["what_it_is_ar"] = ("نقطة داخل حدود التجمع حسب الجهاز المركزي للإحصاء (نقطة تمثيلية وليست مركز البلدة): "
+                                   "حدّد مسافة (مثل 500 م) لتحليل ما حولها")
     if simple["in_study_area"] is False:
         simple["what_it_is_en"] = "outside the study area (the flood data cover the West Bank only): cannot be analysed"
         simple["what_it_is_ar"] = "خارج منطقة الدراسة (بيانات الفيضان تغطي الضفة الغربية فقط): لا يمكن تحليله"
@@ -64,6 +70,8 @@ def place_record(p) -> dict:
         "geonames_feature_code": _val(p.get("fcode")), "population_geonames": _val(p.get("population")),
         "linked_to": _val(p.get("linked_to")), "link_status": _val(p.get("link_status")),
         "link_distance_m": _val(p.get("link_distance_m")), "notes": _val(p.get("notes")),
+        "location_method": _val(p.get("location_method")), "location_check": _val(p.get("location_check")),
+        "name_en_source": _val(p.get("name_en_source")),
         "aliases": json.loads(p.get("aliases") or "[]")[:15],
     }
     return {"simple": simple, "technical": technical}
@@ -157,10 +165,12 @@ def search_places(query: str, kinds=None, governorate: str | None = None, mode: 
     if c["truncated"]:                       # F09: only when results of the displayed kind were cut
         warnings.append("more_results_not_shown")
     meta = ix.meta or {}
-    used = {x["technical"]["source"] for x in recs} | {"geonames" for x in recs if x["technical"]["linked_to"]}
+    used = ({x["technical"]["source"] for x in recs}
+            | {"geonames" for x in recs if str(x["technical"]["linked_to"] or "").startswith("gn:")}
+            | {"pcbs_localities" for x in recs if str(x["technical"]["linked_to"] or "").startswith("pcbs:")})
     snap = (meta.get("sources") or {}).get("geonames_snapshot")
     srcs = [source(k, f"snapshot {PureWindowsPath(snap).name}" if (k == "geonames" and snap) else None)
-            for k in ("codab", "moe_schools", "geonames") if k in used]
+            for k in ("codab", "moe_schools", "geonames", "pcbs_localities") if k in used]
     limitations = ["named_points"] if any(x["technical"]["geometry_type"] != "polygon" for x in recs) else []
     return ok(TOOL, q_echo,
               {"resolution": r["resolution"], "message_en": en, "message_ar": ar,

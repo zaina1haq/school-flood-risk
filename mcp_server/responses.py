@@ -109,9 +109,11 @@ LIMITATIONS = {
         "ar": "تمثَّل المدرسة بنقطة واحدة من قائمة الوزارة وليس بمبناها أو ساحتها؛ والمسافات "
               "مستقيمة من تلك النقطة."},
     "named_points": {
-        "en": "Cities, towns and villages are known only as points (GeoNames, Ministry list); "
-              "they have no boundaries in our data.",
-        "ar": "المدن والبلدات والقرى معروفة كنقاط فقط (GeoNames وقائمة الوزارة) وليس لها حدود في بياناتنا."},
+        "en": "Cities, towns and villages are used as points: a GeoNames point, or for some localities a "
+              "representative point inside the PCBS locality boundary (not the town centre). Their boundaries "
+              "are not used as analysis areas, so a distance is needed.",
+        "ar": "تُستخدم المدن والبلدات والقرى كنقاط: نقطة من GeoNames، أو لبعض التجمعات نقطة تمثيلية داخل حدود "
+              "التجمع حسب الجهاز المركزي للإحصاء (وليست مركز البلدة). لا تُستخدم حدودها كمناطق للتحليل، لذا تلزم مسافة."},
     "scenario_hypothetical": {
         "en": "This is a hypothetical scenario: the same rain on every cell. It is not a forecast.",
         "ar": "هذا سيناريو افتراضي: نفس كمية المطر على كل الخلايا. ليس توقعًا جويًا."},
@@ -147,6 +149,11 @@ SOURCES = {
                     "url": "https://data.humdata.org/dataset/0306a338-951c-45ec-a9b1-184a0f099d05"},
     "geonames": {"name": "GeoNames gazetteer, Palestine (PS)", "licence": "CC BY 4.0",
                  "date": None, "url": "https://www.geonames.org"},
+    "pcbs_localities": {"name": "PCBS Spatial Data Download Hub: Localities Palestine (locality polygons, item "
+                                "409614954a094c43ab5074ffa37bee3d, data last edited 2023-09-05)",
+                        "licence": "no licence stated by PCBS: cited for course use, not redistributed",
+                        "date": "downloaded 2026-12-14",
+                        "url": "https://geospatial-file-download-center-pcbs.hub.arcgis.com"},
     "scs_cn": {"name": "SCS-CN runoff equation (NRCS NEH 630 Ch. 10), Ia = 0.2 S",
                "licence": "public method", "date": None, "url": None},
 }

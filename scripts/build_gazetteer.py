@@ -21,6 +21,19 @@ Rules (approved 14 Dec):
   kept in the file but marked hidden=True (shown through the locality, not twice).
 - Governorate Arabic names are not in COD-AB v1 (adm2_name1 is empty), so the standard Arabic
   names below are added and documented.
+
+F08 (16 Dec, after Basmala's PCBS handoff was verified): a locality that the GeoNames rule leaves
+unlocated gets a location from the PCBS locality polygon ONLY when
+  (1) the established code crosswalk links it (MoE locid -> PCBS LOCCODE,
+      data/processed/pcbs/moe_localities_westbank.csv),
+  (2) that PCBS polygon exists, is valid and non-empty in EPSG:28191, and
+  (3) at least one of the locality's own MoE schools lies inside the polygon (consistency check of the
+      code link; a QA rule, not a hazard threshold).
+The location is the polygon's representative point (always inside it): `location_method =
+"pcbs_polygon_representative_point"`. It is NOT a verified settlement centre; it stays a named point
+(a radius is still required). The English name is the official PCBS name (`name_en_source`).
+GeoNames-linked localities keep their GeoNames point (`location_method = "geonames_point"`); PCBS
+and GeoNames records are never merged by name. Without the PCBS files the build runs as before.
 """
 from __future__ import annotations
 
@@ -45,6 +58,8 @@ from mcp_server.gazetteer import normalize                 # noqa: E402
 
 MOE_WB_PATH = config.DATA_RAW / "schools_moe2015" / "schools_WB.shp"
 LINK_MAX_M = 3000.0          # matching QA tolerance (not a hazard threshold); documented in MCP_TOOLS.md
+PCBS_LOCALITIES_PATH = config.DATA_PROCESSED / "pcbs" / "localities_pcbs.gpkg"        # Basmala, H7 (F08)
+PCBS_MOE_LINKS_PATH = config.DATA_PROCESSED / "pcbs" / "moe_localities_westbank.csv"
 
 # Standard Arabic governorate names + common spellings (COD-AB v1 has no Arabic names).
 GOVERNORATE_NAMES = {
@@ -75,7 +90,8 @@ GN_ALT_COLS = ["altid", "geonameid", "lang", "altname", "preferred", "short", "c
 COLUMNS = ["place_id", "kind", "geometry_type", "name_ar", "name_en", "aliases", "source", "source_id",
            "source_date", "pcbs_code", "locality_name", "adm2_pcode", "governorate_en", "governorate_ar",
            "lat", "lon", "x", "y", "in_study_area", "in_nablus_governorate", "fcode", "population",
-           "school_id", "n_schools", "hidden", "linked_to", "link_status", "link_distance_m", "notes"]
+           "school_id", "n_schools", "hidden", "linked_to", "link_status", "link_distance_m", "notes",
+           "location_method", "location_check", "name_en_source"]
 
 
 def _read_zip_txt(path: Path, cols) -> pd.DataFrame:
@@ -109,6 +125,54 @@ def _study_flags(gdf: gpd.GeoDataFrame, S: np.ndarray, gov: gpd.GeoDataFrame):
     j = j[~j.index.duplicated()]
     pcode = j["adm2_pcode"].reindex(gdf.index).fillna("").values
     return valid, pcode, pcode == config.NABLUS_ADM2_PCODE
+
+
+def _pcbs_locations(unlocated: list, S: np.ndarray, gov: gpd.GeoDataFrame) -> tuple[dict, dict]:
+    """F08: PCBS polygon location for each locality the GeoNames rule left unlocated (rules in the docstring).
+
+    Returns ({locid: {...ok, check, code, names, x, y, lat, lon, flags}}, report). Empty without the files.
+    """
+    if not (PCBS_LOCALITIES_PATH.exists() and PCBS_MOE_LINKS_PATH.exists()):
+        return {}, {"used": False, "reason": "PCBS locality files not present"}
+    polys = gpd.read_file(PCBS_LOCALITIES_PATH, layer="localities")
+    if polys.crs is None or polys.crs.to_epsg() != 28191:
+        raise ValueError(f"{PCBS_LOCALITIES_PATH.name}: CRS {polys.crs} is not EPSG:28191")
+    if polys.loc_code.duplicated().any():
+        raise ValueError(f"{PCBS_LOCALITIES_PATH.name}: duplicate locality codes")
+    polys = polys.set_index("loc_code")
+    links = pd.read_csv(PCBS_MOE_LINKS_PATH, dtype=str)
+    code_of = dict(zip(links.moe_locid, links.pcbs_loc_code))
+    out, counts = {}, {}
+    for L in unlocated:
+        grp, locid = L["grp"], L["locid"]
+        code = code_of.get(locid)
+        if not code or code not in polys.index:
+            out[locid] = {"ok": False, "check": "no PCBS polygon for its code"}
+        else:
+            g = polys.at[code, "geometry"]
+            if g is None or g.is_empty or not g.is_valid:
+                out[locid] = {"ok": False, "check": f"PCBS polygon {code} empty or invalid"}
+            else:
+                inside = int(grp.within(g).sum())
+                check = f"{inside} of {len(grp)} schools of this locality inside PCBS polygon {code}"
+                if inside == 0:
+                    check += f" (nearest {float(grp.distance(g).min()):.0f} m outside)"
+                    out[locid] = {"ok": False, "check": check}
+                else:
+                    pt = gpd.GeoDataFrame(geometry=[g.representative_point()], crs=config.CRS)
+                    valid, pcode, nablus = _study_flags(pt, S, gov)
+                    ll = pt.to_crs(4326).geometry.iloc[0]
+                    out[locid] = {"ok": True, "check": check, "code": code, "name_ar": polys.at[code, "name_ar"],
+                                  "name_en": polys.at[code, "name_en"], "x": pt.geometry.iloc[0].x,
+                                  "y": pt.geometry.iloc[0].y, "lat": ll.y, "lon": ll.x, "adm2_pcode": pcode[0],
+                                  "in_study_area": bool(valid[0]), "in_nablus": bool(nablus[0])}
+        key = "located" if out[locid]["ok"] else "not_located"
+        counts[key] = counts.get(key, 0) + 1
+    report = {"used": True, "files": [PCBS_LOCALITIES_PATH.relative_to(config.ROOT).as_posix(),
+                                      PCBS_MOE_LINKS_PATH.relative_to(config.ROOT).as_posix()],
+              "unlocated_by_geonames_rule": len(unlocated), **counts,
+              "not_located": {k: v["check"] for k, v in out.items() if not v["ok"]}}
+    return out, report
 
 
 def build(snapshot: Path, out: Path) -> dict:
@@ -214,6 +278,7 @@ def build(snapshot: Path, out: Path) -> dict:
     for L in loc_rows:
         if L["linked"] and link_count[L["linked"]] > 1:     # one GeoNames place claimed twice -> unsafe
             L["status"], L["linked"], L["dist"] = "ambiguous_link", None, None
+    pcbs_loc, pcbs_info = _pcbs_locations([L for L in loc_rows if not L["linked"]], S, gov)
     for L in loc_rows:
         grp, gid = L["grp"], L["linked"]
         sch_pcodes = pd.Series(_study_flags(grp, S, gov)[1])
@@ -228,19 +293,36 @@ def build(snapshot: Path, out: Path) -> dict:
                         adm2_pcode=r["adm2_pcode"], governorate_en=r["governorate_en"], governorate_ar=r["governorate_ar"],
                         lat=r["lat"], lon=r["lon"], x=r["x"], y=r["y"], in_study_area=r["in_study_area"],
                         in_nablus_governorate=r["in_nablus_governorate"], fcode=r["fcode"], population=r["population"],
-                        linked_to=f"gn:{gid}", link_distance_m=round(L["dist"], 1),
+                        linked_to=f"gn:{gid}", link_distance_m=round(L["dist"], 1), location_method="geonames_point",
                         notes=f"location from GeoNames {gid} (same Arabic name, {L['dist']:.0f} m from a school of this locality)")
+        elif L["locid"] in pcbs_loc and pcbs_loc[L["locid"]]["ok"]:
+            q = pcbs_loc[L["locid"]]
+            base.update(geometry_type="named_point", name_en=q["name_en"],
+                        aliases=_uniq(aliases + [q["name_ar"], q["name_en"]]),
+                        adm2_pcode=q["adm2_pcode"], governorate_en=gov_en.get(q["adm2_pcode"], ""),
+                        governorate_ar=gov_ar.get(q["adm2_pcode"], ""), lat=q["lat"], lon=q["lon"], x=q["x"], y=q["y"],
+                        in_study_area=q["in_study_area"], in_nablus_governorate=q["in_nablus"],
+                        link_status="pcbs_polygon", linked_to=f"pcbs:{q['code']}",
+                        location_method="pcbs_polygon_representative_point", location_check=q["check"],
+                        name_en_source="PCBS locality polygons (hub)",
+                        notes=(f"location = a representative point inside PCBS locality polygon {q['code']} "
+                               f"(not a settlement centre); GeoNames rule: {L['status']}; {q['check']}"))
         else:
             pc = sch_pcodes[sch_pcodes != ""].mode()
             pc = pc.iat[0] if len(pc) else ""
             base.update(geometry_type="unlocated", name_en="", aliases=_uniq(aliases), adm2_pcode=pc,
                         governorate_en=gov_en.get(pc, ""), governorate_ar=gov_ar.get(pc, ""),
                         in_study_area=None, in_nablus_governorate=pc == config.NABLUS_ADM2_PCODE,
-                        notes=f"no verified location ({L['status']}); governorate taken from its schools")
+                        location_check=pcbs_loc.get(L["locid"], {}).get("check", ""),
+                        notes=f"no verified location ({L['status']}"
+                              + (f"; PCBS polygon not used: {pcbs_loc[L['locid']]['check']}" if L["locid"] in pcbs_loc else "")
+                              + "); governorate taken from its schools")
         rows.append(base)
     rows += list(gn_rows.values())
 
     df = pd.DataFrame(rows).reindex(columns=COLUMNS)
+    default_method = {"governorate": "codab_polygon", "school": "moe_school_point", "populated_place": "geonames_point"}
+    df["location_method"] = df.location_method.fillna(df.kind.map(default_method))   # unlocated localities stay empty
     df["aliases"] = df["aliases"].map(lambda v: json.dumps(v if isinstance(v, list) else [], ensure_ascii=False))
     assert df.place_id.is_unique
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -272,7 +354,10 @@ def build(snapshot: Path, out: Path) -> dict:
             "schools_in_primary_layer": int(((df.kind == "school") & (df.school_id.fillna("") != "")).sum()),
             "localities": len(loc), "locality_link_status": loc.link_status.value_counts().to_dict(),
             "nablus_localities": len(nab_loc), "nablus_locality_link_status": nab_loc.link_status.value_counts().to_dict(),
+            "locality_location_method": loc.location_method.fillna("none").value_counts().to_dict(),
+            "nablus_locality_location_method": nab_loc.location_method.fillna("none").value_counts().to_dict(),
         },
+        "pcbs_locations": pcbs_info,
     }
     out.with_suffix(".json").write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     return report

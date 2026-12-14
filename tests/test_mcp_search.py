@@ -217,9 +217,10 @@ def test_outside_coverage_is_flagged():
 
 @needs_gaz
 def test_locality_without_verified_location_is_honest():
-    r = search_places("بيتا", kinds=["locality"])
+    # F08 (16 Dec): بيتا now has a PCBS polygon point; بيت عنون is one of the 6 still unlocated
+    r = search_places("بيت عنون", kinds=["locality"])
     res, tech = r["simple"]["results"][0], r["technical"]["results"][0]
-    assert tech["pcbs_code"] == "151215" and tech["geometry_type"] == "unlocated"
+    assert tech["pcbs_code"] == "502680" and tech["geometry_type"] == "unlocated"
     assert tech["lat"] is None and tech["lon"] is None
     assert "some_results_without_location" in r["warnings"]
     assert r["geometry"]["features"] == []                     # nothing to draw, nothing invented

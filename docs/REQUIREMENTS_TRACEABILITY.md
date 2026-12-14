@@ -103,7 +103,8 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | G6 forecast refresh | ◐ Part A preparation ✅; `refresh()` (8.2) ☐ | `tests/test_mcp_data.py` |
 | G10 response format, glossary, contract | ✅ `docs/MCP_TOOLS.md` | — |
 | G11 briefs filed, 13 tools | ✅ | `docs/course/`, `docs/PLAN.md` |
-| Stage 4 corrections (15 Dec): F01–F07, F09, F10 | ✅ on `integration-2026-12-15` (not yet committed); F08 data part ☐ (PCBS files) | `docs/MCP_PART_A_FIXES.md`, `tests/test_forecast_bundle.py`, `tests/test_mcp_stage4_fixes.py` |
+| Stage 4 corrections (15 Dec): F01–F07, F09, F10 | ✅ committed `d6399e0`; F08 ✅ completed 16 Dec (PCBS polygon locations; 416 / 422, Nablus 26 / 26) | `docs/MCP_PART_A_FIXES.md`, `docs/STAGE5_VALIDATION_2026-12-16.md`, `tests/test_forecast_bundle.py`, `tests/test_mcp_stage4_fixes.py`, `tests/test_gazetteer_f08.py` |
+| B5 data verification + Stage 5 regression (16 Dec) | ✅ archive checksums, PCBS / RAG / GIS checks, 453 / 453 tests, real stdio server via MCP Inspector CLI (graphical Inspector not opened) | `docs/STAGE5_VALIDATION_2026-12-16.md` |
 | G4, G5, G7, G8, G9 | ☐ (Part B / Basmala) | — |
 
 Details: `docs/MCP_PART_A_REVIEW.md` §14. Tests: 303 passed (14 Dec).

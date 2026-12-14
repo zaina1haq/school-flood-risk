@@ -341,3 +341,14 @@ def test_f02_compatible_date_and_run_id_are_accepted():
     sel = data.select_forecast(forecast_date="2026-12-13", run_id=RUN13, now=utc("2026-12-14T08:00:00"),
                                pointer_path="none.json")
     assert sel["ok"] and sel["run"].run_id == RUN13 and "forecast_archived" in sel["warnings"]
+
+
+@needs_runs
+def test_unknown_run_id_message_names_the_run_id_not_the_date():
+    # Stage 5 (16 Dec): a file stem is not a run id; the message must not say "no forecast for <date>"
+    # when the date exists and only the run id is unknown.
+    ctx, err = data.rain_context(forecast_date="2026-12-13", run_id="ecmwf_ifs_2026121106_for20261212",
+                                 now=utc("2026-12-14T08:00:00"), pointer_path="none.json")
+    assert ctx is None and err[0] == "no_forecast"
+    assert "run_id 'ecmwf_ifs_2026121106_for20261212'" in err[1] and "available for 2026-12-13" not in err[1]
+    assert err[3]["requested_run_id"] == "ecmwf_ifs_2026121106_for20261212"

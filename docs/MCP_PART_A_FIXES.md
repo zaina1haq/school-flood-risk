@@ -18,7 +18,7 @@
 | F05 unclear percentage denominators | medium–high | ✅ fixed: every percentage names its base; geometric / cell / outside-grid areas separated |
 | F06 school counts of the displayed subset only | medium | ✅ fixed: `all_results_summary` + `displayed_results_summary` |
 | F07 small positive runoff shown as 0 | medium | ✅ fixed: full precision in `technical`, "< 0.001 mm" in `simple` |
-| F08 geocoding and locality boundaries | — | ◐ code side unchanged; **data part deferred** (PCBS polygons / crosswalk not received) |
+| F08 geocoding and locality boundaries | — | ✅ completed 16 Dec: PCBS data verified; 92 of the 98 unlocated localities get a point inside their PCBS polygon (Nablus 26 / 26); 6 stay unlocated (`docs/STAGE5_VALIDATION_2026-12-16.md` §2) |
 | F09 inconsistent search counts | — | ✅ fixed: exact / variant / approximate / displayed / truncated counts, `match_quality` |
 | F10 (15 items) | various | ✅ 14 fixed or confirmed; F10.9 already fixed in B3 |
 
@@ -113,11 +113,20 @@
 - **Compatibility:** technical numbers now carry the stored float32 values (e.g. R 0.4000000059604645 instead of 0.4); a client that compared exact rounded values must round itself.
 - **Result:** fixed.
 
-### F08 — Geocoding and locality boundaries (deferred: data)
+### F08 — Geocoding and locality boundaries (completed 16 Dec; data part was deferred on 15 Dec)
 
 - **Status:** the review asked to verify Basmala's PCBS locality polygons and crosswalk first (source, date, licence, CRS, unique / duplicate codes, join cardinality, missing / invalid geometry, coverage, names, meaning of the boundaries, compatibility with the MoE codes, whether the 422 matching codes have usable geometry, how many of the 98 unlocated localities can be resolved). **The files have not been received** (`data/raw/pcbs/*`, `data/processed/pcbs/*` are absent on this machine), so none of these checks can run. Nothing was matched by hand; no coordinate, code, polygon or alias was invented.
 - **Done now (code side, F09):** search results say how certain each match is (`match_quality`), so unlocated localities (e.g. بيتا, resolved to a locality "without a verified location") are not confused with located places.
-- **Next:** when the PCBS files arrive — run the checks above, re-run the 10 skipped PCBS tests, replace the Wikipedia value checks with official PCBS sources (decision 3), then decide (Zaina) whether verified locality polygons enter the gazetteer as a separate kind (polygon ≠ centroid ≠ populated-place point).
+- **Completed 16 Dec** (full record: `docs/STAGE5_VALIDATION_2026-12-16.md` §1.3 and §2):
+  - The PCBS polygons and crosswalk were verified (no licence stated; 613 valid polygons in EPSG:28191; unique 8-digit codes; 422 of 422 MoE codes match; `import_pcbs.py` reproducible).
+  - `scripts/build_gazetteer.py` gives a locality the GeoNames rule could not place a `pcbs_polygon_representative_point`, by code and only when one of its own schools lies inside the polygon. The point is inside the boundary; it is not the town centre.
+  - West Bank: 416 of 422 located (324 GeoNames + 92 PCBS); 6 unlocated. Nablus: 26 of 26 (23 + 3).
+  - New columns `location_method`, `location_check`, `name_en_source`; new source `pcbs_localities`.
+  - English "Beita" is now ambiguous (PCBS locality vs a GeoNames place).
+  - Tests: `tests/test_gazetteer_f08.py` (8); the unlocated-locality examples now use بيت عنون.
+  - The Wikipedia value checks are now cited from the official PCBS layer (decision 3).
+  - Using the polygons as **analysis areas** is still Zaina's decision and was not done.
+- **Plan of 15 Dec (done):** when the PCBS files arrive — run the checks above, re-run the 10 skipped PCBS tests, replace the Wikipedia value checks with official PCBS sources (decision 3), then decide (Zaina) whether verified locality polygons enter the gazetteer as a separate kind (polygon ≠ centroid ≠ populated-place point).
 
 ### F09 — Inconsistent search-result counts
 
@@ -191,8 +200,8 @@ The pre-T11 rolling-window run `…_from2026121115_24h` has no local forecast da
 
 ## 6. Remaining blockers and limitations
 
-1. **PCBS data (Basmala):** 10 skipped tests; F08 checks; official PCBS sources for the value checks.
-2. **RAG corpus + index (Basmala, via Drive):** 6 skipped tests; first model download.
-3. **Baseline:** provisionally validated only (16 skipped ≠ passed).
-4. The changes are uncommitted; Zaina reviews `git diff` and commits.
+1. ~~PCBS data (Basmala)~~: received and verified 16 Dec; F08 completed; official PCBS citation added.
+2. ~~RAG corpus + index~~: received and verified 16 Dec; model cached under `%LOCALAPPDATA%\fastembed_cache`.
+3. **Baseline (16 Dec):** 453 collected, 453 passed, 0 skipped (`docs/STAGE5_VALIDATION_2026-12-16.md` §3).
+4. Stage 4 committed as `d6399e0` (15–16 Dec, authorised). The F08 / B5 / Stage 5 work has its own commit.
 5. UI (`a524aaf`, not integrated) will need the renamed fields: `pct_of_valid_area_with_runoff`, `group.all_results_summary` / `displayed_results_summary`, `n_candidates` / `n_displayed` (instead of `n_found`), `*_display`.
