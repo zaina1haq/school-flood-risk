@@ -126,3 +126,20 @@ How the codes link (checked, no name guessing): PCBS governorate code = last 2 d
 | `school_locality_nablus.csv` | The 323 schools → PCBS locality by point in polygon (`pcbs_loc_code`, names), with `moe_locid` / `moe_locname` and `method`: 92 "polygon and MoE code agree", 230 "polygon (no MoE code)", 1 "DISAGREE: review" (NBL-1071: MoE says Aqraba, the point lies in Alttawel and Tall al Khashaba next to it; both kept) |
 | `moe_localities_westbank.csv` | Every MoE 2015 locality code in the West Bank → PCBS locality (`match`, `name_differs`, `n_schools`) |
 | `results/pcbs_value_checks.csv` | Values checked against PCBS publications |
+
+## Document index (RAG, Step 7.1, H8) and layer catalogue (Step 7.2)
+
+**Build:** `python scripts/download_rag_corpus.py` (PDFs listed in `rag/corpus/manifest.json` → `rag/corpus/`), then `python scripts/build_rag_index.py` (first run downloads the embedding model, about 240 MB). The PDFs and the index are not in Git (they contain document text); share `rag/` on the Drive like `data/`.
+
+**Corpus (7 documents, 188 passages):** Shadeed (2019) FHI paper; Shadeed (2023) SCS-CN extreme floods; FEMA P-424 (2010) Chapter 5 "Making Schools Safe From Flooding" (PDF pages 151–239); GADRRRES Comprehensive School Safety Framework 2022–2030; our `METHODOLOGY.md`, `TEAM_DECISIONS_2026-12-11.md`, `DATA_SOURCES.md`. Not yet in: Shadeed & Almasri (2010) and NRCS NEH 630 Ch. 10 (no download possible from the build machine; add the PDFs and a manifest line, then rebuild).
+
+| File in `rag/index/` | Content |
+| --- | --- |
+| `chunks.jsonl` | One passage per line: `chunk_id`, `doc_id`, `title`, `citation`, `url`, `page` (PDF page; empty for project documents), `page_label` (printed page, e.g. `5-34` in FEMA P-424), `section` (heading path for project documents), `text` (300–500 words, never across a page or section) |
+| `embeddings.npy` | Vectors of overlapping 90-word windows of each passage (model `paraphrase-multilingual-MiniLM-L12-v2` reads at most 128 tokens), L2-normalised |
+| `window_owner.npy` | Passage number of each window |
+| `index_meta.json` | Model, build time, git commit, counts, thresholds |
+
+**Search:** `src.rag.search_documents(query, k=5)` → `status` `ok` with passages (`passage`, `doc_id`, `page`, `page_label`, `section`, `cite`, `score`), or `no_matching_passage` (best score < 0.62 or best cosine < 0.25), or `index_missing`. Score = cosine of the best window + 0.35 × normalised BM25 of the English terms; Arabic questions are expanded with a fixed glossary of project terms (`src.rag.GLOSSARY`). Retrieval test (`tests/test_rag.py`, `results/rag_retrieval_test.csv`): 10 / 10 questions (6 in Arabic) find the expected document and page in the top 3; 4 off-topic questions return "no matching passage". The questions were written while building the index, so this checks the mechanics, not unseen questions.
+
+**Layer catalogue:** `catalogue/layers.yaml`, read by `src/catalogue.py` (`list_layers`, `describe_layer`); 14 layers with name (ar/en), source, licence, coverage, CRS, resolution, fields/units, date, query capability (`point`, `distance`, `area`, `aggregate`, `lookup`, `search`) and limits. `tests/test_catalogue.py` checks that it loads and is complete.

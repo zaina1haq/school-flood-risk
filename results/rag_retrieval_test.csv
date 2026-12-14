@@ -1,0 +1,11 @@
+﻿question,expected,hit_in_top3,top1_doc,top1_page_or_section,top1_score
+ما هي العوامل المستخدمة في خريطة مؤشر خطر الفيضان في الضفة الغربية؟,"shadeed_2019 [7, 8, 9, 11]",True,shadeed_2019,7,1.089
+How were the flood hazard index classes defined?,"shadeed_2019 [7, 12]; project_methodology any section",True,shadeed_2019,12,1.026
+متى يبدأ الجريان السطحي حسب طريقة SCS-CN؟,shadeed_2023 [3]; project_methodology any section,True,shadeed_2023,2,0.729
+What return periods were used to estimate extreme floods in West Bank catchments?,"shadeed_2023 [4, 10, 11]",True,shadeed_2023,11,1.143
+كيف نحدد مخاطر الفيضانات في موقع المدرسة؟,"fema_p424_ch5 [183, 195]",True,fema_p424_ch5,195,1.128
+ما الأضرار التي يسببها الفيضان لمباني المدارس؟,"fema_p424_ch5 [184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194]",True,fema_p424_ch5,151,1.092
+ما دور الإنذار المبكر والإخلاء في سلامة المدارس؟,"gadrrres_cssf_2022 [9, 10, 13]",True,gadrrres_cssf_2022,13,0.999
+What are the pillars of comprehensive school safety?,"gadrrres_cssf_2022 [5, 10, 12, 14, 16]",True,gadrrres_cssf_2022,16,1.146
+هل عدم وجود جريان سطحي في النموذج يعني أن المدرسة آمنة؟,project_methodology guarantee; project_team_decisions guarantee,True,gadrrres_cssf_2022,11,0.917
+Where do the school locations come from and what is their licence?,project_data_sources any section,True,gadrrres_cssf_2022,13,0.721
