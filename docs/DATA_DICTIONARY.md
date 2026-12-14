@@ -25,9 +25,18 @@
 
 Runs: `TEST_uniform50`, `TEST_uniform80`, `TEST_uniform100` (uniform rain on every cell: **scenarios, not forecasts**) and `ecmwf_ifs_<model run>_for<local date>` (forecast for one local day, T11).
 
+**Final schema (H6, agreed 12 Dec, implemented 14 Dec).** 31 columns, in the order below; the list is `src.schools.SCREENING_COLUMNS` and a test fails if the table differs. Changes from the 11 Dec version: `status_250` / `status_500` renamed to `coverage_250` / `coverage_500`; `window_local_date` added after `run`; `runoff_status` added as the last column. No I3 columns (T15). Every value present in the 11 Dec tables is unchanged.
+
+**Any new forecast:** `src.schools.screening_for_run(r_path, q_path)` builds the table from the R and Q rasters of a run (both must be on the master grid; Q's `R_source` must name the R file). The run name comes from the Q file name (`wb_Q_<run>.tif`, `TEST_wb_Q_<x>.tif` → `TEST_<x>`) and `window_local_date` from the Q (or R) `.json` sidecar. `write_screening(table, geometry)` writes the CSV and the GeoPackage. No code change is needed for a new run.
+
 ### Identity
 
-`school_id`, `source_id`, `name_ar`, `name_en`, `authority_inferred`, `directorate`, `row`, `col`: as in the primary layer. `run`: the run name.
+`school_id`, `source_id`, `name_ar`, `name_en`, `authority_inferred`, `directorate`, `row`, `col`: as in the primary layer.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `run` | text | Run name, e.g. `ecmwf_ifs_2026121106_for20261212` or `TEST_uniform80` |
+| `window_local_date` | text | Forecast day in Asia/Hebron, `YYYY-MM-DD` (T11), from the run's metadata. **Empty for TEST scenarios** (they are not forecasts) |
 
 ### I1: the school's own 100 m cell
 
@@ -52,17 +61,26 @@ For each radius (`_250`, `_500`): the cells whose centre lies within the radius 
 | `pct_runoff_<r>` | % | Share of the valid cells with Q > 0 |
 | `n_valid_<r>` | cells | Valid cells in the window (of 21 or 81); cells outside the grid are not valid |
 | `pct_valid_<r>` | % | 100 × `n_valid` / window size |
-| `status_<r>` | text | A4: `ok` (≥ 80 % valid), `partial` (50–80 %), `insufficient` (< 50 %; the three statistics are then empty) |
+| `coverage_<r>` | text | A4 coverage: `ok` (≥ 80 % valid), `partial` (50–80 %), `insufficient` (< 50 %; the three statistics are then empty). Called `status_<r>` before 14 Dec |
+
+### Forecast runoff status (T13)
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `runoff_status` | text | From `src.screening.runoff_status(Q_mm, pct_runoff_500, coverage_500)`, first match wins: school cell NoData → `insufficient_data`; Q > 0 at the school cell → `runoff_at_school`; 500 m coverage `insufficient` → `insufficient_data`; any valid cell within 500 m with Q > 0 → `runoff_nearby`; otherwise `no_modelled_runoff`. It **describes the model result**: it is not a warning, hazard level or risk class (T10). `no_modelled_runoff` is never "safe": answers add the not-a-guarantee sentence and the limitations |
+
+Check (14 Dec): the counts reproduce Zaina's 12 Dec cross-check: 50 mm → 277 `runoff_at_school`, 44 `runoff_nearby`, 2 `no_modelled_runoff`; 80 and 100 mm → 323 `runoff_at_school`; 12 Dec forecast → 323 `no_modelled_runoff`.
 
 ### Not in the table (on purpose)
 
-- No combined score, threshold, risk class or warning (T10).
-- The runoff status and sorting of the hazard proposal (T13, T14) and the upslope indicator I3 (T15) are not decided yet.
+- No combined score, threshold, risk class or warning (T10). `runoff_status` is a description of the model result (T13), not a class of danger.
+- No sort order column: sorting (T14) is done by the tools, by one named indicator.
+- No I3 / upslope columns (T15: not implemented, future work).
 
 ## Other outputs of notebook 15
 
 | File | Content |
 | --- | --- |
-| `results/school_screening_summary.csv` | One row per run: R range at the schools, schools with Q > 0, schools with runoff within 500 m, I2 coverage, closest school to runoff onset |
+| `results/school_screening_summary.csv` | One row per run: forecast local day, R range at the schools, schools with Q > 0, schools with runoff within 500 m, I2 coverage, `runoff_status` counts, closest school to runoff onset |
 | `results/school_i1_vs_i2_TEST_uniform50.csv` | I1 against I2 on the 50 mm scenario (reproduces the decision review) |
 | `results/school_screening_handcheck_TEST_uniform80.csv` | Five schools with their expected values, for the hand check in QGIS |
