@@ -1,0 +1,230 @@
+﻿school_id,source_id,name_ar_in_source,name_en_in_source,osm_candidate_name_ar,osm_name_en,osm_id,dist_m,english_name_similarity,osm_schools_within_150m,status
+NBL-1091,12000000,nablus directorate,nablus directorate,,,,,0.5,4,no matching OSM name (nearby OSM schools have other names)
+NBL-1092,12111022,ibn seena basic for girls,ibn seena basic for girls,,,,,0.82,4,no matching OSM name (nearby OSM schools have other names)
+NBL-1093,12111023,fahmi safi basic for boys,fahmi safi basic for boys,مدرسة الحاج فهمي الصغير للاولاد,Al Haj Fahmi Al Saifi For Boys,node/432137569,88.9,0.8,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1094,12111026,el-shaheed saed sael basic for boys,el-shaheed saed sael basic for boys,,,,,0.54,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1095,12111028,omar abd alhadi,omar abd alhadi,,,,,0.3,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1096,12111029,el salahia secondary for girls,el salahia secondary for girls,,,,,0.93,3,no matching OSM name (nearby OSM schools have other names)
+NBL-1097,12111033,almaari basic for boys,almaari basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1098,12111048,ibnhazm basic for boys,ibnhazm basic for boys,مدرسة ابن حزم للبنين,Ibn Hazm School For Boys,node/432118036,128.9,0.93,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1099,12111055,omar bn alkhatab sec for boys,omar bn alkhatab sec for boys,مدرسة عمر بن الخطاب الاساسية للبنين,Omar Bin Al Khatab Elemintary School For Boys,node/432155778,104.4,0.9,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1100,12111057,adel zeter basic for girls,adel zeter basic for girls,مدرسة عادل زعيتر الاساسية للبنات,Adel Zoaiter Elementary School For Girls,node/432074052,86.9,0.82,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1101,12111058,elmalek  talal secondary for boys,elmalek  talal secondary for boys,,,,,0.56,3,no matching OSM name (nearby OSM schools have other names)
+NBL-1102,12111059,ibn qotiaba basic for boys,ibn qotiaba basic for boys,مدرسة ابن قتيبة الاساية للبنين,Ibn Kotaybah Elemintary School For Boys,node/431955544,97.8,0.78,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1103,12111060,bassam ashaka basic for boys,bassam ashaka basic for boys,مدرسة بسام الشعكه الثانوية للبنين,Bassam Al Shak'a Secondary School For Boys,node/431972656,91.8,0.92,3,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1104,12111061,alameria basic for girls,alameria basic for girls,مدرسه العامريه للبنات,Al Ameriah School For Girls,node/432070114,101.5,0.8,3,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1105,12111062,thafer masri secondary for girls,thafer masri secondary for girls,مدرسة ظافر المصري للبنات,Zafir Al Masri School For Girls,node/432005457,104.4,0.78,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1106,12111068,nablus basic for girls,nablus basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1107,12111069,omar al mokhtar basic for girls,omar al mokhtar basic for girls,مدرسه عمر المختار الاساسية للبنات,Omar Al Mokhtar Elemintary School For Girls,node/431918163,119.8,1.0,4,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1108,12111070,beesan basic for girls,beesan basic for girls,,,,,0.73,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1109,12111080,asma basic for girls,asma basic for girls,مدرسة اسماء الاساسية للبنات,Asma' Elemintary School For Girls,node/431949559,108.0,1.0,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1110,12111083,asheia secondary for girls,asheia secondary for girls,,,,,0.67,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1111,12111084,abd el lateef hawash basic for girls,abd el lateef hawash basic for girls,,,,,0.36,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1112,12111087,qadri toqan secondrary for boys,qadri toqan secondrary for boys,مدرسة قدري طوقان الاساسية للبنين,Qadri Tuqan Elementary School For Boys,node/432005024,120.0,0.91,3,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1113,12111090,tareg bn ziad basic for boys,tareg bn ziad basic for boys,,,,,0.2,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1114,12111091,hasan arafat basic boys,hasan arafat basic boys,مدرسة حسن عرفات للبنين,Hasan Arafat School For Boys,node/431936071,88.0,1.0,4,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1115,12111099,alfatimia secondary for girls,alfatimia secondary for girls,,,,,0.32,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1116,12111101,othman bn afan basic for girls,othman bn afan basic for girls,,,,,0.97,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1117,12111105,alkhansa basic for girls,alkhansa basic for girls,مدرسة الخنساء الثانوية للبنات,Al Khansa' Secondary School For Girls,node/431990731,79.4,0.86,3,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1118,12111106,jameelh bohered basic for girls,jameelh bohered basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1119,12111109,jamal abd el naser secondary for girls,jamal abd el naser secondary for girls,مدرسة جمال عبد الناصر,Jamal abdl Naser school,node/5605308621,93.0,0.97,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1120,12111111,el emam ali basic for girls,el emam ali basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1121,12111112,abu baker basic olia for boys,abu baker basic olia for boys,,,,,0.69,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1122,12111115,nablus secondary asenaia for boys,nablus secondary asenaia for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1123,12111121,alrazi basic for boys,alrazi basic for boys,مدرسة الرازي للذكور,Al Razi School For Boys,node/431921694,95.4,0.8,3,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1124,12111122,khadejia basic for girls,khadejia basic for girls,مدرسة خديجة للبنات,Khadija School For Girls,node/431937833,100.8,0.8,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1125,12111125,elkarmel basic for girls,elkarmel basic for girls,,,,,0.4,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1126,12111130,sameer sad eldeen secondary for girls,sameer sad eldeen secondary for girls,,,,,0.35,3,no matching OSM name (nearby OSM schools have other names)
+NBL-1127,12111131,zanabia basic for girls,zanabia basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1128,12111141,zainabia basic for boys,zainabia basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1129,12111142,nezamia A for girls,nezamia A for girls,,,,,0.35,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1130,12111143,rafeedia basic for girls,rafeedia basic for girls,مدرسة بنات رفيديا,Rafidia Girls School,node/432110637,79.9,0.8,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1131,12111144,rashda almasri secondary for girls,rashda almasri secondary for girls,,,,,0.44,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1132,12111147,kamal jonblat secondary for girls,kamal jonblat secondary for girls,مدرسة كمال جنبلاط الثانوية للبنات,Kamal Junblat Secondary Girls School,node/431925487,98.5,0.92,3,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1133,12111148,jarzeem basic  mukhtalata,jarzeem basic  mukhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1134,12111150,alkendy secondary for boys,alkendy secondary for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1135,12111155,saeed bn amer basic for girls,saeed bn amer basic for girls,مدرسة سعيد بن عامر الاساسية للبنات,Saed Bin Ameer Elemintary School For Girls,node/432135866,119.1,0.89,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1136,12111159,mohammad ezat darwazi basic mokhtalata,mohammad ezat darwazi basic mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1137,12111201,abdalraheem mahmood basic for girls,abdalraheem mahmood basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1138,12111204,nezamia B for girls,nezamia B for girls,,,,,0.67,5,no matching OSM name (nearby OSM schools have other names)
+NBL-1139,12111206,haj maazooz almasri secondary for girls,haj maazooz almasri secondary for girls,مدرسة الحاج معزوز المصري الثانوية للبنات,Al Haj Mazoz Al Masri Secondary School For Girls,node/432109962,87.7,0.88,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1140,12111207,mogeeth ansari basic for boys,mogeeth ansari basic for boys,,,,,0.81,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1141,12111208,amro bn elas secondary for boys,amro bn elas secondary for boys,مدرسة عمرو بن العاص للبنين,Amr Bin Al 'as For Boys,node/432154232,119.0,0.82,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1142,12111209,alkhaldia basic for girls,alkhaldia basic for girls,,,,,0.4,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1143,12111214,haseeb sabakh basic for boys,haseeb sabakh basic for boys,,,,,0.69,3,no matching OSM name (nearby OSM schools have other names)
+NBL-1144,12111215,alqudsl basic mokhtalata,alqudsl basic mokhtalata,,,,,0.46,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1145,12111217,ibn elhayatham basic for boys,ibn elhayatham basic for boys,,,,,0.31,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1146,12111220,abd el rahim jardanah basic for boys,abd el rahim jardanah basic for boys,,,,,0.22,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1147,12111221,fadwa tokan basic for girls,fadwa tokan basic for girls,مدرسة فدوى طوقان للبنات,Fadwa Tukan School For Girls,node/431930806,108.0,0.91,3,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1148,12111229,abd elhameed elsayeh secondary for boys,abd elhameed elsayeh secondary for boys,,,,,0.16,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1149,12111230,el salahia secondary for boys,el salahia secondary for boys,مدرسه الصلاحية للبنين,Al Salahiah School For Boys,node/431919446,56.6,0.93,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1150,12111231,belal bn rbah basik mokhtalata,belal bn rbah basik mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1151,12111232,saed bn abi waqas basic for girls,saed bn abi waqas basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1152,12111233,alghazalia basic for boys,alghazalia basic for boys,,,,,0.84,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1153,12111241,borhan kamal basic for boys,borhan kamal basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1154,12111242,naeem abdalhadi basic for boys,naeem abdalhadi basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1155,12111243,alemam shafee basic for girls,alemam shafee basic for girls,,,,,0.67,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1156,12111244,alhaja fatma ehbashi basic mokhtalata,alhaja fatma ehbashi basic mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1157,12111247,yaser arfat basic for girls,yaser arfat basic for girls,,,,,0.87,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1158,12111250,sarem alnajami secondary for boys,sarem alnajami secondary for boys,,,,,0.38,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1159,12111251,hasan bn ali basic for boys,hasan bn ali basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1160,12111252,mohammad tufaha secondary for girls,mohammad tufaha secondary for girls,مدرسة محمد تفاحه الاساسية للبنات,Mohamed Tufaha Elemintary School For Girls,node/432174936,120.6,0.9,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1161,12111253,ali teebi basic for girls,ali teebi basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1162,12111254,khadeejeh om al momneen basic mokhtalata,khadeejeh om al momneen basic mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1163,12111300,rawhi malhas secondary for boys,rawhi malhas secondary for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1164,12111301,jamal omar masri secondary for girls,jamal omar masri secondary for girls,مدرسة جمال المصري الثانوية للبنات,Jamal Al Masri Secondary School For Girls,node/432071858,128.3,0.81,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1165,12111302,abu baker  basic donia for boys,abu baker  basic donia for boys,,,,,0.73,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1166,12111305,sameer abdalhadi basic for girls,sameer abdalhadi basic for girls,,,,,0.74,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1167,12111306,eraq taeh secondary for girls,eraq taeh secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1168,12111307,reid burhan kamal basic for boys,reid burhan kamal basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1169,12111308,almasaken secondary for boys,almasaken secondary for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1170,12111311,almakhfia basic for boys,almakhfia basic for boys,,,,,0.42,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1171,12111312,lutfia alsafy secondary for  boys,lutfia alsafy secondary for  boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1172,12111317,rasheed muneeb basic for boys,rasheed muneeb basic for boys,,,,,0.22,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1173,12111318,naser alledawi basic mukhtalata,naser alledawi basic mukhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1174,12111319,Ibn Hazem  A for boyes,Ibn Hazem  A for boyes,,,,,0.64,3,no matching OSM name (nearby OSM schools have other names)
+NBL-1175,12111320,Ibrahim Snober basic for gorls,Ibrahim Snober basic for gorls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1176,12111322,Al-yarmook secondary for girls,Al-yarmook secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1177,12111323,Qurtaba Secondary for girls,Qurtaba Secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1178,12111325,Mahmoud abokhazala basic for girls,Mahmoud abokhazala basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1179,12111327,Nablus Al Turkaya basic for girls,Nablus Al Turkaya basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1180,12111329,qarman Bassic for girls,qarman Bassic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1181,12111330,Yousef Al barqawee for boys,Yousef Al barqawee for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1182,12111331,Shareef Sboh Basic _school,Shareef Sboh Basic _school,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1183,12111335,kawther Yaeesh basic coad,kawther Yaeesh basic coad,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1184,12111336,ali khlil hamad basic coad,ali khlil hamad basic coad,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1185,12111337,Al-Sheik Asad Sharaf Basic School For Girls,Al-Sheik Asad Sharaf Basic School For Girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1186,12111338,Omar Al-Aloul Basic School for Girls,Omar Al-Aloul Basic School for Girls,,,,,0.29,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1187,12111339,Abedelrahman Al-Shinnar Basic School for Boys,Abedelrahman Al-Shinnar Basic School for Boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1188,12111342,Mohammed Amin Al-Sadi Secondary school for Boys,Mohammed Amin Al-Sadi Secondary school for Boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1189,12111343,Hamdi Al-Akker Basic School,Hamdi Al-Akker Basic School,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1190,12111344,Muhannad Al_Masri Basic School for boys,Muhannad Al_Masri Basic School for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1191,12112002,sabastia secondary for girls,sabastia secondary for girls,مدرسة بنات سبسطية,Sabastia School For Girls,node/431923180,93.5,1.0,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1192,12112003,beit eba secondary for girls,beit eba secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1193,12112007,beit wazan basic mokhtalata,beit wazan basic mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1194,12112010,beet dajan secondary for mokhtalata,beet dajan secondary for mokhtalata,,,,,0.52,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1195,12112011,ajnsenia basic mokhtaata,ajnsenia basic mokhtaata,,,,,0.52,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1196,12112012,deir sharaf secondary for girls,deir sharaf secondary for girls,مدرسة دير شرف الاساسية للبنات,Dair Sharaf Elemintary School For Girls,node/431930045,42.2,0.91,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1197,12112014,talooza secondary for  mokhtalata,talooza secondary for  mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1198,12112016,sabastia basic for boys,sabastia basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1199,12112017,naqoora secondary moktalata,naqoora secondary moktalata,,,,,0.52,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1200,12112019,yaseed secondary for  boys,yaseed secondary for  boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1201,12112021,zawata basic mokhtalata,zawata basic mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1202,12112027,azmoot basic f0r girls,azmoot basic f0r girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1203,12112031,rojeeb secondary for  boys,rojeeb secondary for  boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1204,12112034,beit emreen secondary for girls,beit emreen secondary for girls,مدرسة بيت امرين,Bait Omreen School,node/431898965,62.6,0.82,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1205,12112035,naqoora basic girls,naqoora basic girls,مدرسة الناقورة الاساسية للبنات,Al Naqura Elementary School For Girls,node/431911736,114.2,0.77,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1206,12112037,beet dajan secondary for girls,beet dajan secondary for girls,مدرسة بيت دجن الثانوية للبنات,Bait Dajan Secondary School For Girls,node/432041697,67.0,0.8,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1207,12112039,Frosh Beit dajan seconadry Coed,Frosh Beit dajan seconadry Coed,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1208,12112045,beit imreen secondary  for mokhtalata,beit imreen secondary  for mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1209,12112047,bazaria secondary for boys,bazaria secondary for boys,,,,,0.42,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1210,12112049,yaseed secondary for girls,yaseed secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1211,12112050,dier elhatab secondary for girls,dier elhatab secondary for girls,مدرسة دير الحطب للبنات,Deer Ahatab For Girls,node/432178342,67.8,0.78,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1212,12112051,sabastia secondary for boys,sabastia secondary for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1213,12112052,elitehad basic for boys,elitehad basic for boys,,,,,0.56,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1214,12112056,kofor kaleel basic for boys,kofor kaleel basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1215,12112065,aseer ashamalia  basic for boys,aseer ashamalia  basic for boys,مدرسة عصيرة الشمالية الاساسية للبنين,Asirah Al Shamaliah Elementary School For Boys,node/432154248,42.6,0.77,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1216,12112073,nesf ejbail basic moktalata,nesf ejbail basic moktalata,,,,,0.53,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1217,12112079,burqa basic for boys,burqa basic for boys,مدرسة برقة الاساسية,Burqa Elemintary School,node/432039126,67.3,1.0,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1218,12112082,azmoot secondary for girls,azmoot secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1219,12112085,salim secondary for girls,salim secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1220,12112093,mohammad al maktoom  secondary for girls,mohammad al maktoom  secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1221,12112094,borqa secondary for boys,borqa secondary for boys,مدرسة برقة الثانوية للبنين,burqa secondary school for boys,node/431950451,81.3,0.8,3,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1222,12112096,wadi albadan secondary al- mokhtalata,wadi albadan secondary al- mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1223,12112098,tel secondary for boys,tel secondary for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1224,12112100,burqa sec for girls,burqa sec for girls,مدرسة برقة الثانوية للبنات,Burqa Secondary School For Girls,node/432000171,64.3,1.0,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1225,12112114,deir sharaf secondory moktalata,deir sharaf secondory moktalata,,,,,0.52,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1226,12112116,salim deir alhatab  secondary  for boys,salim deir alhatab  secondary  for boys,,,,,0.74,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1227,12112117,tel basic for boys,tel basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1228,12112118,beit foreek basic for boys,beit foreek basic for boys,,,,,0.73,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1229,12112119,salim der alhatab basic for boys,salim der alhatab basic for boys,مدرسة سالم ودير الحطب الثانويه للبني,Salem And Deer Al Hatab School For Boys,node/432007406,94.5,0.76,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1230,12112120,al Aqrabnya secondary Coed,al Aqrabnya secondary Coed,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1231,12112127,tel secondary for girls,tel secondary for girls,,,,,0.38,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1232,12112128,beit foreek secondory for girls,beit foreek secondory for girls,,,,,0.5,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1233,12112129,jawhaer lal nehro secondary for girls,jawhaer lal nehro secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1234,12112132,quseen basic mokhtalata,quseen basic mokhtalata,,,,,0.43,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1235,12112133,eraq boreen secondary mukhtalata,eraq boreen secondary mukhtalata,,,,,0.48,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1236,12112134,beit foreek secondary for boys,beit foreek secondary for boys,,,,,0.73,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1237,12112135,sara secondary for girls,sara secondary for girls,مدرسة صرة الثاتوية للبنات,Sarrah Secondary School For Girls,node/432128238,48.4,0.8,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1238,12112136,sara secondary for  boys,sara secondary for  boys,مدرسة صرة,Sarrah Secondary School,node/431934079,79.5,0.8,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1239,12112137,talooza secondary for girls,talooza secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1240,12112139,aseera secondary for boys,aseera secondary for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1241,12112141,kofor kaleel  secondary for girls,kofor kaleel  secondary for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1242,12112145,qoseen secondary for girls,qoseen secondary for girls,مدرسة قوصين للبنات,Qoseen For Girls,node/432059557,79.3,1.0,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1243,12112151,bazaria secondary for girls,bazaria secondary for girls,مدرسة بزاريا الاساسية المختلطة,Bazaria Elemintary Mix School,node/432072942,115.5,0.78,2,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1244,12112205,beit forik basic for girls,beit forik basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1245,12112227,el badan basic al-mokhalata,el badan basic al-mokhalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1246,12112234,tel basic for girls,tel basic for girls,,,,,0.57,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1247,12112235,zawata secondary mokhtalata,zawata secondary mokhtalata,,,,,0.52,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1248,12112237,azmoot secondary for boys,azmoot secondary for boys,,,,,0.73,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1249,12112239,aseer ashamalia basic high for girls,aseer ashamalia basic high for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1250,12112245,quseen secondary for boys,quseen secondary for boys,,,,,0.73,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1251,12112246,Ein Sheblee basic Coed,Ein Sheblee basic Coed,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1252,12112248,deirsharf basic for boys,deirsharf basic for boys,,,,,0.8,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1253,12112255,beit foreek olia basic for boys,beit foreek olia basic for boys,,,,,0.59,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1254,12112259,dear alhatab basic mokhtalata,dear alhatab basic mokhtalata,,,,,0.67,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1255,12112303,maskat basic for boys,maskat basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1256,12112309,salim basic mookhtalata,salim basic mookhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1257,12112310,bazaria basic for boys,bazaria basic for boys,,,,,0.54,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1258,12112313,beit emreen basic for boys,beit emreen basic for boys,مدرسة بيت امرين,Bait Omreen School,node/431898965,140.3,0.82,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1259,12112314,maskat secondary el-mokhtalata,maskat secondary el-mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1260,12112315,rojeeb basic al-mokhtala,rojeeb basic al-mokhtala,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1261,12112316,mohammad almaktoom basic for boys,mohammad almaktoom basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1262,12112321,aseera shamalia basic low for girls,aseera shamalia basic low for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1263,12112324,hamza bn abd al mutaleb secandary coed,hamza bn abd al mutaleb secandary coed,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1264,12112326,Amar bn Yaser coed,Amar bn Yaser coed,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1265,12112328,bortigal basic for girls,bortigal basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1266,12112332,beet dajan basic for boys,beet dajan basic for boys,مدرسة بيت دجن الثانوية للبنين,Bait Dajan Secondary School For Boys,node/432116286,137.2,0.8,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1267,12112333,talooza basic for boyes,talooza basic for boyes,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1268,12112334,rojeeb basic for boys,rojeeb basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1269,12112340,Beit Furik Minimum Boys School (B),Beit Furik Minimum Boys School (B),,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1270,12112341,Burqa Basic School For Girls,Burqa Basic School For Girls,,,,,1.0,3,no matching OSM name (nearby OSM schools have other names)
+NBL-1271,12112345,Sabha Al-Harazeen  School,Sabha Al-Harazeen  School,,,,,0.25,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1272,12311703,dawhet el-iman alislamia basic al-moktalata,dawhet el-iman alislamia basic al-moktalata,,,,,0.26,3,no matching OSM name (nearby OSM schools have other names)
+NBL-1273,12311704,reyad assalheen basic al-moktalata,reyad assalheen basic al-moktalata,,,,,0.54,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1274,12311706,el eslamia secondary  for boys,el eslamia secondary  for boys,,,,,0.71,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1275,12311730,el som we el bokem  basic al-moktalata,el som we el bokem  basic al-moktalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1276,12321705,rahbat maryosef secondary al-mokhtala,rahbat maryosef secondary al-mokhtala,,,,,0.13,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1277,12331709,talaeh el amal secondary al-mokhtalata,talaeh el amal secondary al-mokhtalata,,,,,0.55,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1278,12331711,alrAwdah secondary al-mokhtala,alrAwdah secondary al-mokhtala,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1279,12331712,albostami basic al-moktalata,albostami basic al-moktalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1280,12331714,almanahel basic mukhtalata,almanahel basic mukhtalata,,,,,0.22,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1281,12331716,taaleem hadeeth basic al-moktalata,taaleem hadeeth basic al-moktalata,,,,,0.42,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1282,12331721,el tofolah el saeadeh,el tofolah el saeadeh,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1283,12331723,eslamia basic for boys,eslamia basic for boys,,,,,0.71,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1284,12331724,ithar basic al-moktalata,ithar basic al-moktalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1285,12331726,eslamia basic for girls,eslamia basic for girls,,,,,0.36,3,no matching OSM name (nearby OSM schools have other names)
+NBL-1286,12331728,akademit alkuran basic for boys,akademit alkuran basic for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1287,12331729,almanar basic mokhtalata,almanar basic mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1288,12331731,backoloria elrewad basic al-moktalata,backoloria elrewad basic al-moktalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1289,12331732,dahwat eladab el ahlia basic al-moktalata,dahwat eladab el ahlia basic al-moktalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1290,12331733,el ataa mokkhtalata,el ataa mokkhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1291,12331735,alomaria basic mokhtalata,alomaria basic mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1292,12331736,assnabel basic al-moktalata,assnabel basic al-moktalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1293,12331737,Jeel Al Mostabal Basic Coed,Jeel Al Mostabal Basic Coed,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1294,12331738,leader coed basic,leader coed basic,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1295,12331740,Modern English coed Basic,Modern English coed Basic,,,,,0.19,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1296,12331741,Acadamy American coed basic,Acadamy American coed basic,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1297,12331742,cambrige basic coed,cambrige basic coed,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1299,12331745,akadmemaet-el ahad basic coad,akadmemaet-el ahad basic coad,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1300,12331746,Al-Omarya basic schools,Al-Omarya basic schools,,,,,0.32,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1301,12331747,Palestine Basic school,Palestine Basic school,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1302,12331748,Al-diyar Modern School,Al-diyar Modern School,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1303,12332701,al shorooq basic mokhtalata,al shorooq basic mokhtalata,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1304,12332744,almajed basic coad,almajed basic coad,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1305,12332745,Jeel Al-Ma'aref Basic School,Jeel Al-Ma'aref Basic School,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1309,40211403,nablus basic for boys,nablus basic for boys,,,,,0.33,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1310,40211412,nablus basic al-mokhtala,nablus basic al-mokhtala,,,,,0.57,4,no matching OSM name (nearby OSM schools have other names)
+NBL-1311,40212413,al akrabanys basic coed,al akrabanys basic coed,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1312,40213401,asker ola for boys,asker ola for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1313,40213402,asker thania for boys,asker thania for boys,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1314,40213404,balata basic for boys second,balata basic for boys second,,,,,0.63,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1315,40213406,asker ola for girls,asker ola for girls,,,,,0.57,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1316,40213407,asker athania for girls,asker athania for girls,,,,,0.44,2,no matching OSM name (nearby OSM schools have other names)
+NBL-1317,40213408,balata ola for girls,balata ola for girls,مدرسة بنات بلاطة الاعدادية,Balata Secondary School For girls,node/431989308,139.6,0.75,1,"candidate: English names agree (unofficial OSM name, confirm before use)"
+NBL-1318,40213409,balata thania for girls,balata thania for girls,,,,,0.63,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1319,40213410,balat ola for boys,balat ola for boys,,,,,0.0,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1320,40213415,camp racam 1 for gils,camp racam 1 for gils,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1321,40213416,camp racam 1 for boys,camp racam 1 for boys,,,,,0.18,1,no matching OSM name (nearby OSM schools have other names)
+NBL-1322,40213417,asker athania basic for girls,asker athania basic for girls,,,,,,0,no OSM school with an Arabic name within 150 m
+NBL-1323,40213418,asker mojtamaia new for boys,asker mojtamaia new for boys,,,,,,0,no OSM school with an Arabic name within 150 m

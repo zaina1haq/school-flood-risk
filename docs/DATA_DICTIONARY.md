@@ -11,7 +11,7 @@
 | `school_id` | text | `NBL-1001` … `NBL-1323`. Never regenerated once shared. |
 | `source` | text | `MOE2015` |
 | `source_id` | text | MoE school code (`schid`, 8 digits) |
-| `name`, `name_ar` | text | Name from the source's Arabic-name field. For 230 schools that field is written in Latin letters in the source; kept as given |
+| `name`, `name_ar` | text | Name from the source's Arabic-name field, kept as given. For **229** schools (all in the Nablus education directorate, the same block that has no locality) the field is written in Latin letters and equals `name_en`; 1 more (NBL-1298, "روضة Step One") mixes Arabic and Latin. No official public list with the Arabic names was found (14 Dec); `results/school_names_review.csv` (`scripts/school_names_review.py`) lists 43 unofficial OSM Arabic names whose English names agree, to be confirmed against the directorate's list. The source field is never overwritten |
 | `name_en` | text | English name as in the source; missing for 4 schools |
 | `authority_inferred` | text | `government` / `UNRWA` / `private`, **inferred** (A5): code starting with 40 = UNRWA; "خاصة" or "خاصه" in the name = private; otherwise government |
 | `locality_name`, `locality_code` | text | `locname` and `locid` from the source, present for 91 and 93 schools; empty = not in the source |
