@@ -39,7 +39,7 @@ def test_values_equal_the_step_5_1_screening_table():
     for t in r["technical"]["schools"]:
         row = ref.loc[t["school_id"]]
         assert t["fhi_class"] == row.fhi_class and t["Q_mm"] == pytest.approx(row.Q_mm, abs=1e-3)
-        assert t["i2_500"]["coverage_status"] == row.status_500
+        assert t["i2_500"]["coverage_status"] == row.coverage_500
 
 
 def test_group_counts_add_up_and_are_counts_only():

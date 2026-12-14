@@ -1,0 +1,241 @@
+# Layer catalogue (Step 7.2, H8; brief M1). Read with src/catalogue.py (list_layers, describe_layer).
+# Every layer a tool uses is listed with its source, licence, coverage, CRS, resolution, fields/units,
+# version/date and what can be asked of it. Paths are relative to the repository root.
+# Query capabilities: point (value at a point), distance (features within a distance), area (area of
+# classes inside a polygon), aggregate (counts or statistics by a group), lookup (by code/name/period),
+# search (text passages).
+
+catalogue_version: "2026-12-14"
+crs_note: "All analysis in EPSG:28191 (Palestine 1923 / Palestine Grid, metres). The rasters carry only a LOCAL_CS, so the CRS is assigned in code (src/grid.py)."
+
+layers:
+  - id: fhi
+    name_en: Flood Hazard Index (FHI)
+    name_ar: مؤشر خطر الفيضان
+    kind: raster
+    path: data/raw/wb_FHI/wb_fhi.tif
+    source: "Dr. Sameer Shadeed, An-Najah National University (Shadeed 2019): 9 AHP-weighted factors"
+    licence: "given to the course project by the author; not for redistribution"
+    coverage: West Bank, 562,026 valid cells (5,620 km2)
+    crs: EPSG:28191
+    resolution_m: 100
+    grid: "653 x 1338 cells, top-left E 138,561 / N 217,338.375 (master grid)"
+    fields: {value: "index, unitless, 1.83-7.51; NoData -3.4e38 read as NaN"}
+    date: "2019 (paper); file received December 2026"
+    static: true
+    query: [point, area]
+    limits: "Static susceptibility; not validated against observed floods (Shadeed 2019)."
+
+  - id: fhi_class
+    name_en: FHI class (5 classes)
+    name_ar: فئة مؤشر خطر الفيضان
+    kind: raster
+    path: data/processed/fhi/wb_fhi_class.tif
+    source: "Derived from fhi with Jenks breaks 3.77 / 4.63 / 5.13 / 5.65 (team decision T2; value = break -> lower class)"
+    licence: derived from fhi
+    coverage: West Bank
+    crs: EPSG:28191
+    resolution_m: 100
+    fields: {value: "1 Very low, 2 Low, 3 Medium, 4 High, 5 Very high; 0 = No data"}
+    date: "2026-12-11 (scripts/make_fhi_class_raster.py)"
+    static: true
+    query: [point, area, aggregate]
+    limits: "The numeric breaks were not published in Shadeed (2019); ours reproduce its Table 4 within 0.9 percentage points."
+
+  - id: s_retention
+    name_en: Potential maximum retention S
+    name_ar: سعة الاحتفاظ القصوى S
+    kind: raster
+    path: data/raw/wb_FHI/wb_S.tif
+    source: "Dr. Sameer Shadeed (SCS-CN study, Shadeed & Almasri 2010)"
+    licence: "given to the course project by the author; not for redistribution"
+    coverage: West Bank, 563,470 valid cells
+    crs: EPSG:28191
+    resolution_m: 100
+    fields: {value: "mm, 16 values 90-946; NoData 65535 read as NaN"}
+    date: "2010 (study); file received December 2026"
+    static: true
+    query: [point, area]
+    limits: "Fixed soil condition (P3); S is never averaged before computing runoff."
+
+  - id: ia
+    name_en: Initial abstraction Ia = 0.2 S
+    name_ar: الفاقد الأولي Ia
+    kind: raster
+    path: data/processed/runoff/wb_Ia_0.2S.tif
+    source: derived from s_retention (T12)
+    licence: derived
+    coverage: West Bank
+    crs: EPSG:28191
+    resolution_m: 100
+    fields: {value: "mm: rain the cell absorbs before runoff starts"}
+    date: "2026-12-11"
+    static: true
+    query: [point]
+
+  - id: rain_forecast
+    name_en: Forecast rainfall R (one local day)
+    name_ar: الأمطار المتوقعة R
+    kind: raster (one file per run)
+    path: "data/processed/rain/wb_R_ecmwf_ifs_<model run>_for<local date>.tif (+ .json)"
+    source: "Open-Meteo Single Runs API, model ECMWF IFS HRES 9 km (models=ecmwf_ifs), nearest model point (T7, T8)"
+    licence: "CC BY 4.0; credit 'Weather data by Open-Meteo.com'; free tier non-commercial"
+    coverage: West Bank (121 model points on a 3 km request lattice)
+    crs: EPSG:28191 (values from EPSG:4326 model points)
+    resolution_m: "100 (model detail 9 km)"
+    fields: {value: "mm per local day (Asia/Hebron)", sidecar: "run_id, init_utc, window_local_date, window start/end"}
+    date: "one file per model run; example ecmwf_ifs_2026121106_for20261212"
+    static: false
+    query: [point, area]
+    limits: "Single deterministic run; daily total (no intensity); 9 km detail."
+
+  - id: runoff_q
+    name_en: Direct runoff Q (SCS-CN)
+    name_ar: الجريان السطحي المباشر Q
+    kind: raster (one file per run)
+    path: "data/processed/runoff/wb_Q_<run>.tif (+ .json); scenarios TEST_wb_Q_uniform50/80/100.tif"
+    source: "Q = (R - 0.2S)^2 / (R + 0.8S) if R > 0.2S, else 0 (src/runoff.py, NRCS NEH 630 Ch. 10)"
+    licence: derived
+    coverage: West Bank
+    crs: EPSG:28191
+    resolution_m: 100
+    fields: {value: "mm of runoff generated in the cell", sidecar: "R_source, S_source, window_local_date"}
+    date: "one file per run"
+    static: false
+    query: [point, area]
+    limits: "Runoff generated in each cell; nothing is routed downslope."
+
+  - id: schools_moe2015
+    name_en: Schools (MoE/UNICEF 2015), primary layer
+    name_ar: المدارس (وزارة التربية/يونيسف 2015)
+    kind: vector points
+    path: data/processed/schools_primary_moe2015.gpkg
+    layer: schools
+    source: "Palestinian Ministry of Education and UNICEF via OCHA oPt on HDX (dataset 0306a338-951c-45ec-a9b1-184a0f099d05)"
+    licence: CC BY 4.0 (HDX)
+    coverage: Nablus governorate, 323 schools (West Bank file 2,359)
+    crs: EPSG:28191
+    resolution_m: point
+    fields:
+      school_id: "NBL-1001 ... NBL-1323 (stable)"
+      source_id: "MoE 8-digit school code (schid)"
+      name_ar: "as in the source; 229 are in Latin letters (see results/school_names_review.csv)"
+      name_en: "as in the source"
+      authority_inferred: "government / UNRWA / private (inferred, A5)"
+      locality_name: "MoE locname (91 schools)"
+      locality_code: "MoE locid = last 6 digits of the PCBS locality code (93 schools)"
+      directorate: "education directorate (Nablus, South Nablus, Salfit)"
+    date: "2015 (list); downloaded 2026-12-11"
+    static: true
+    query: [distance, area, aggregate, lookup]
+    limits: "2015 list: PCBS counts 347 schools in 2024/25; NBL-1091 'nablus directorate' (schid 12000000) is the directorate, and NBL-1298 is a kindergarten."
+
+  - id: schools_osm
+    name_en: Schools (OpenStreetMap, comparison only)
+    name_ar: المدارس (خريطة الشارع المفتوحة)
+    kind: vector points
+    path: data/processed/schools_nablus_clean.gpkg
+    source: "HOT OSM Education Facilities, State of Palestine (HDX), snapshot 2026-12-02"
+    licence: "ODbL, (c) OpenStreetMap contributors"
+    coverage: Nablus governorate, 231 schools (217 without the 14 Hebrew-named settlement schools)
+    crs: EPSG:28191
+    resolution_m: point
+    fields: {school_id: "NBL-0001 ...", name_ar: "OSM name:ar", name_en: "OSM name:en", hebrew_name: "true for settlement schools"}
+    date: "2026-12-02"
+    static: true
+    query: [distance, area]
+    limits: "Comparison only (T6); community data."
+
+  - id: school_screening
+    name_en: School screening table (I1 + I2 + runoff status)
+    name_ar: جدول فحص المدارس
+    kind: vector points + table (one per run)
+    path: "data/processed/school_screening_nablus_<run>.gpkg (layer screening); results/school_screening_nablus_<run>.csv"
+    source: "src/schools.py screening_for_run (Step 5.1, H6)"
+    licence: derived
+    coverage: the 323 MoE schools
+    crs: EPSG:28191
+    resolution_m: point (I1 = the school's 100 m cell; I2 = 250 / 500 m windows)
+    fields: "31 columns, frozen in src.schools.SCREENING_COLUMNS; meanings in docs/DATA_DICTIONARY.md"
+    date: "one table per run"
+    static: false
+    query: [point, distance, area, aggregate, lookup]
+    limits: "runoff_status describes the model result (T13); it is not a warning or a risk class. Q = 0 is not a guarantee of safety."
+
+  - id: nablus_boundary
+    name_en: Nablus governorate boundary
+    name_ar: حدود محافظة نابلس
+    kind: vector polygon
+    path: data/processed/nablus_governorate.gpkg
+    source: "OCHA COD-AB, State of Palestine administrative boundaries (Ministry of Planning), version 1 (valid from 2023-10-19)"
+    licence: HDX, public
+    coverage: Nablus governorate, 605.0 km2
+    crs: EPSG:28191
+    resolution_m: polygon
+    fields: {adm2_pcode: "PSE.001.004", adm2_srcid: "PS0115", adm2_name: "Nablus", area_km2: "605.0"}
+    date: "files dated 2026-12-08; downloaded 2026-12-11"
+    static: true
+    query: [area]
+
+  - id: governorates
+    name_en: Governorates (COD-AB ADM2)
+    name_ar: المحافظات
+    kind: vector polygons
+    path: data/raw/boundaries/pse_admin2.shp
+    source: "OCHA COD-AB (Ministry of Planning), version 1"
+    licence: HDX, public
+    coverage: 16 governorates + Latrun no man's land
+    crs: EPSG:4326 (reprojected to EPSG:28191 in code)
+    resolution_m: polygon
+    fields: {adm2_pcode: "PSE.00x.00y", adm2_srcid: "PS01xx / PS02xx (last 2 digits = PCBS governorate code)", adm2_name: "English name"}
+    date: "valid from 2023-10-19"
+    static: true
+    query: [area, lookup]
+
+  - id: localities_pcbs
+    name_en: Localities (PCBS)
+    name_ar: التجمعات السكانية (الجهاز المركزي للإحصاء)
+    kind: vector polygons
+    path: data/processed/pcbs/localities_pcbs.gpkg
+    layer: localities
+    source: "PCBS Spatial Data Download Hub, 'تجمعات فلسطين _ Localities Palestine' (item 409614954a094c43ab5074ffa37bee3d)"
+    licence: "none stated on the item; PCBS asks to be cited; used for course work, not redistributed"
+    coverage: Palestine, 613 coded localities (67 in Nablus governorate)
+    crs: EPSG:28191 (downloaded in EPSG:4326)
+    resolution_m: polygon
+    fields: {loc_code: "PCBS 8-digit locality code", gov_code: "PCBS 4-digit governorate code", name_ar: "Arabic name", name_en: "English name", area_km2: "km2"}
+    date: "created and last edited 2023-09-05; downloaded 2026-12-14"
+    static: true
+    query: [point, area, aggregate, lookup]
+    limits: "Locality boundaries, not municipal master plans; gazetteer with points: data/processed/pcbs/localities_pcbs_gazetteer.csv"
+
+  - id: pcbs_indicators
+    name_en: PCBS indicators (schools, population)
+    name_ar: مؤشرات الجهاز المركزي للإحصاء
+    kind: table
+    path: data/processed/pcbs/pcbs_indicators.csv
+    source: "PCBS schools by supervising authority 2011/12-2024/25 (MoEHE data); PCBS 2017 census by locality; PCBS locality population estimates 2017-2026"
+    licence: "PCBS; cite the source of each value (columns source_title, source_url)"
+    coverage: "schools: Palestine, regions, 16 governorates; population: localities"
+    crs: none (joined by code via data/processed/pcbs/crosswalk_geography.csv)
+    resolution_m: "governorate or locality"
+    fields: "indicator, geography_level, geography_code, names, period, value, unit, data_type, source_title, source_url, accessed, note"
+    date: "downloaded 2026-12-11 (schools) and 2026-12-14 (hub layers)"
+    static: true
+    query: [lookup]
+    limits: "Values only at their published geography and period; a drawn area is answered as incompatible (src/pcbs.py)."
+
+  - id: documents
+    name_en: Document index (RAG)
+    name_ar: فهرس الوثائق
+    kind: text index
+    path: rag/index/ (built from rag/corpus/manifest.json)
+    source: "Shadeed 2019, Shadeed 2023, FEMA P-424 Ch. 5, GADRRRES CSSF 2022-2030, project methodology, decisions, data sources"
+    licence: see rag/corpus/manifest.json
+    coverage: 7 documents, 188 passages
+    crs: none
+    resolution_m: "PDF page or document section"
+    fields: "passage, document, page, page_label, section, citation"
+    date: "built 2026-12-14"
+    static: true
+    query: [search]

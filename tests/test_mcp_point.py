@@ -82,7 +82,7 @@ def test_reproduces_step_5_1_screening_tables(csv, ctx_kwargs):
     got = pd.DataFrame([{"fhi": x["fhi"], "fhi_class": x["fhi_class"], "S_mm": x["S_mm"], "R_mm": x["R_mm"],
                          "Q_mm": x["Q_mm"], "Q_mean_500": x["i2_500"]["Q_mean_mm"],
                          "pct_runoff_250": x["i2_250"]["pct_cells_with_runoff"],
-                         "status_500": x["i2_500"]["coverage_status"]} for x in reps])
+                         "coverage_500": x["i2_500"]["coverage_status"]} for x in reps])
     assert len(got) == 323
     np.testing.assert_allclose(got.fhi, ref.fhi, atol=1e-9)
     assert (got.fhi_class.values == ref.fhi_class.values).all()
@@ -91,7 +91,7 @@ def test_reproduces_step_5_1_screening_tables(csv, ctx_kwargs):
     np.testing.assert_allclose(got.Q_mm, ref.Q_mm, atol=1e-3)
     np.testing.assert_allclose(got.Q_mean_500.astype(float), ref.Q_mean_500, atol=1e-3, equal_nan=True)
     np.testing.assert_allclose(got.pct_runoff_250.astype(float), ref.pct_runoff_250, atol=0.06, equal_nan=True)
-    assert (got.status_500.values == ref.status_500.values).all()
+    assert (got.coverage_500.values == ref.coverage_500.values).all()
 
 
 def test_lat_lon_of_school_gives_same_cell():

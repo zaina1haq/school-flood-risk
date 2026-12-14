@@ -128,7 +128,7 @@ def cell_report(rows, cols, ctx: data.RainContext) -> list[dict]:
         a, b, c = i1.iloc[k], n250.iloc[k], n500.iloc[k]
         R, S, Ia, Q = (_r(a["R_mm"], 3), _r(a["S_mm"], 3), _r(a["Ia_mm"], 3), _r(a["Q_mm"], 3))
         status = runoff_status(None if Q is None else float(a["Q_mm"]),
-                               float(c["pct_runoff_500"]), c["status_500"])
+                               float(c["pct_runoff_500"]), c["coverage_500"])
         cls = int(a["fhi_class"])
         out.append({
             "row": int(rows[k]), "col": int(cols[k]), "data_status": a["data_status"],
@@ -138,10 +138,10 @@ def cell_report(rows, cols, ctx: data.RainContext) -> list[dict]:
             "Q_mm": Q, "runoff_status": status,
             "i2_250": {"Q_mean_mm": _r(b["Q_mean_250"], 3), "Q_max_mm": _r(b["Q_max_250"], 3),
                        "pct_cells_with_runoff": _r(b["pct_runoff_250"], 1), "valid_cells": int(b["n_valid_250"]),
-                       "window_cells": 21, "coverage_pct": _r(b["pct_valid_250"], 1), "coverage_status": b["status_250"]},
+                       "window_cells": 21, "coverage_pct": _r(b["pct_valid_250"], 1), "coverage_status": b["coverage_250"]},
             "i2_500": {"Q_mean_mm": _r(c["Q_mean_500"], 3), "Q_max_mm": _r(c["Q_max_500"], 3),
                        "pct_cells_with_runoff": _r(c["pct_runoff_500"], 1), "valid_cells": int(c["n_valid_500"]),
-                       "window_cells": 81, "coverage_pct": _r(c["pct_valid_500"], 1), "coverage_status": c["status_500"]},
+                       "window_cells": 81, "coverage_pct": _r(c["pct_valid_500"], 1), "coverage_status": c["coverage_500"]},
         })
     return out
 

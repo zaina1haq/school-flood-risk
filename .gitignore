@@ -232,3 +232,9 @@ papers/*.pdf
 
 # Personal notes
 START_HERE.md
+
+# RAG (Step 7.1): source PDFs and the built index contain document text; rebuild with
+# scripts/download_rag_corpus.py + scripts/build_rag_index.py (or copy from the shared Drive)
+rag/corpus/*.pdf
+rag/index/*
+!rag/index/.gitkeep

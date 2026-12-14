@@ -92,8 +92,8 @@ pytest==9.2.0
 python-dateutil==4.0.0
 python-json-logger==4.2.0
 python-multipart==0.0.34
-pywin32==312
-pywinpty==3.1.2
+pywin32==312; sys_platform == "win32"
+pywinpty==3.1.2; sys_platform == "win32"
 PyYAML==6.0.4
 pyzmq==27.3.0
 rasterio==1.5.2
@@ -126,3 +126,5 @@ wcwidth==0.9.6
 webcolors==25.10.0
 webencodings==0.6.1
 websocket-client==1.9.2
+fastembed==0.9.1
+pypdf==6.17.0
