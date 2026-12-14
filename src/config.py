@@ -23,6 +23,13 @@ NABLUS_ADM2_PCODE = "PSE.001.004"   # old code PS0115 is in adm2_srcid
 SCHOOLS_PRIMARY_PATH = DATA_PROCESSED / "schools_primary_moe2015.gpkg"   # layer "schools" (T6, Step 1.4)
 SCHOOLS_PRIMARY_LAYER = "schools"
 
+# --- PCBS statistics and geography crosswalk (Basmala, Step 6.1, H7) -------
+PCBS_DIR = DATA_PROCESSED / "pcbs"
+PCBS_INDICATORS_PATH = PCBS_DIR / "pcbs_indicators.csv"
+PCBS_CROSSWALK_PATH = PCBS_DIR / "crosswalk_geography.csv"
+PCBS_LOCALITIES_PATH = PCBS_DIR / "localities_pcbs.gpkg"            # layer "localities", EPSG:28191
+PCBS_SCHOOL_LOCALITY_PATH = PCBS_DIR / "school_locality_nablus.csv"
+
 # --- Coordinate reference system -----------------------------------------
 # The rasters only carry a LOCAL_CS, so EPSG:28191 is always assigned explicitly.
 CRS = "EPSG:28191"   # Palestine 1923 / Palestine Grid, metres

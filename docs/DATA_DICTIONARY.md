@@ -84,3 +84,45 @@ Check (14 Dec): the counts reproduce Zaina's 12 Dec cross-check: 50 mm → 277 `
 | `results/school_screening_summary.csv` | One row per run: forecast local day, R range at the schools, schools with Q > 0, schools with runoff within 500 m, I2 coverage, `runoff_status` counts, closest school to runoff onset |
 | `results/school_i1_vs_i2_TEST_uniform50.csv` | I1 against I2 on the 50 mm scenario (reproduces the decision review) |
 | `results/school_screening_handcheck_TEST_uniform80.csv` | Five schools with their expected values, for the hand check in QGIS |
+
+## PCBS indicators and geography crosswalk (Step 6.1, H7)
+
+Built by `scripts/import_pcbs.py` (after `scripts/download_pcbs_hub.py`) into `data/processed/pcbs/`. Queried with `src/pcbs.py` (`indicator`, `list_indicators`, `resolve_geography`, `school_locality`); tests `tests/test_pcbs.py`. Every value stays at the geography and period PCBS published it for: nothing is divided among schools, summed to another level or moved to a drawn area.
+
+### `pcbs_indicators.csv` (long table, 8,221 rows)
+
+| Column | Meaning |
+| --- | --- |
+| `indicator` | `schools_all_authorities`, `schools_government`, `schools_unrwa`, `schools_private` (country, region, governorate; 2011/2012–2024/2025); `population_census`, `population_census_males`, `population_census_females` (locality, 2017); `population_estimate` (locality, 2017–2026) |
+| `indicator_label_en`, `indicator_label_ar` | Label for answers |
+| `geography_level` | `country` (`PS`), `region` (`WB`, `GS`), `governorate` (PCBS 4-digit code, e.g. `1115` Nablus), `locality` (PCBS 8-digit code, e.g. `11151215` Beita) |
+| `geography_code`, `geography_name_ar`, `geography_name_en` | As PCBS publishes them |
+| `period` | Scholastic year `2024/2025`, or calendar year `2017` |
+| `value`, `unit` | Number and unit (`schools`, `persons`). Empty value = `..` in the PCBS table (not available; the `note` says so). `-` in the table = 0 |
+| `data_type` | `administrative` (school counts, MoEHE survey), `census` (2017), `projection` (estimates) |
+| `source_title`, `source_url`, `accessed`, `note` | Where the value comes from; projections are rounded to whole persons; Jerusalem school counts exclude schools run by the Israeli municipality |
+
+54 localities have no estimate in the PCBS layer: they get no `population_estimate` rows, and the tool answers "not published".
+
+### `crosswalk_geography.csv`
+
+| Column | Meaning |
+| --- | --- |
+| `geography_level` | `governorate` (16) or `locality` (613) |
+| `pcbs_code`, `pcbs_name_ar`, `pcbs_name_en` | PCBS code and names (governorates: names of the PCBS schools table) |
+| `codab_pcode`, `codab_srcid`, `codab_name` | OCHA COD-AB governorate (`PSE.001.004`, `PS0115`); for a locality, its governorate |
+| `parent_code` | Locality → its PCBS governorate code (first 4 digits of the locality code); governorate → `WB` / `GS` |
+| `moe_locid`, `moe_locname` | MoE/UNICEF 2015 locality code and name(s) where the MoE file uses this locality |
+| `match_method`, `note` | How the row was matched; PCBS notes (e.g. "includes ...") |
+
+How the codes link (checked, no name guessing): PCBS governorate code = last 2 digits of COD-AB `adm2_srcid` = last 2 digits of PCBS `GOVCODE`; MoE `locid` = last 6 digits of the PCBS `LOCCODE` (all 422 MoE locality codes in the West Bank file match one PCBS locality; `moe_localities_westbank.csv`).
+
+### Other files
+
+| File | Content |
+| --- | --- |
+| `localities_pcbs.gpkg` (layer `localities`, EPSG:28191) | 613 PCBS locality polygons: `loc_code`, `gov_code`, `name_ar`, `name_en`, `notes_ar`, `area_km2` |
+| `localities_pcbs_gazetteer.csv` | Same, without geometry, plus a point inside each polygon: `x`, `y` (EPSG:28191), `lon`, `lat`. For place-name search |
+| `school_locality_nablus.csv` | The 323 schools → PCBS locality by point in polygon (`pcbs_loc_code`, names), with `moe_locid` / `moe_locname` and `method`: 92 "polygon and MoE code agree", 230 "polygon (no MoE code)", 1 "DISAGREE: review" (NBL-1071: MoE says Aqraba, the point lies in Alttawel and Tall al Khashaba next to it; both kept) |
+| `moe_localities_westbank.csv` | Every MoE 2015 locality code in the West Bank → PCBS locality (`match`, `name_differs`, `n_schools`) |
+| `results/pcbs_value_checks.csv` | Values checked against PCBS publications |
