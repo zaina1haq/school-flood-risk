@@ -61,6 +61,7 @@ A failed call returns `{ok: false, tool, schema_version, query, error: {code, me
 | `too_large` | map geometry above the size limit | offer a smaller area or the numbers without the map |
 | `data_unavailable` | a local dataset is missing (named relative to the project folder; no local home path is shown), or a locality has no verified location | say what is missing |
 | `internal_error` | an unexpected software failure (F10.12); a generic message, no exception text or path | say the tool failed; never read it as "no data" or "no flood" |
+| `incompatible_geography` | (Part B, `pcbs_indicator`) PCBS does not publish the indicator for that kind of geography (a drawn area, or e.g. schools for a locality); `details.published_levels`, and `parent` when known | say at which level the value exists; never estimate, divide or move a value |
 
 ### 2.3 Area descriptor (input of `resolve_study_area`, `runoff_scenario`, `area_by_class`)
 
@@ -264,6 +265,125 @@ Asked on 14 Dec, when no run for 15 Dec exists: `no_forecast` with "The latest a
 
 ---
 
+## 3B. Part B tools (16 Dec)
+
+Code: `mcp_server/tools/school_tools.py` (`school_profile`, `schools_in_area`, `aggregate`) and `mcp_server/tools/library_tools.py` (`list_layers`, `describe_layer`, `pcbs_indicator`, `search_documents`). They reuse the validated functions:
+- school values: `point_query.cell_report` = `src.schools.i1_values` + `neighbourhood_stats` + `src.screening.runoff_status`;
+- catalogue: `src.catalogue`;
+- PCBS: `src.pcbs`;
+- documents: `src.rag`.
+
+The same result envelope, disclaimer and Stage 4 rules apply (named denominators, all vs displayed counts, "< 0.001 mm" display, `internal_error`, no home paths). All 13 tools are read-only. Implementation and verification record: `docs/MCP_PART_B.md`.
+
+### 3.7 `school_profile`
+
+**Purpose:** the two-part assessment card of ONE school (T13). **Requirement:** M2d, G7.
+**Inputs:**
+- `school`: `NBL-1145`, `sch:12111217` (from `search_places`), the Ministry code `12111217`, or a name in Arabic / English that must resolve to one school;
+- `rain_mode`: `forecast` / `scenario` / `none`, with the rain arguments.
+
+**Output:** `simple`:
+- identity: names (Arabic null if the source has Latin text), authority, directorate, Ministry locality, `pcbs_locality` (code, names, method);
+- `part1_static_susceptibility`: FHI value, class, meaning;
+- `part2_modelled_runoff`: status, explanation, rain, Ia, runoff with display, and within 250 m / 500 m: % of cells with runoff, mean / max display, coverage;
+- `shown_separately_*`.
+
+`technical`: the full `cell_report`, x / y, row / col, rule text. Geometry: the school point.
+**Errors:** `unknown_place`, `ambiguous_place` (candidates), `outside_coverage` (a Ministry school outside Nablus Governorate), `invalid_input`, `no_forecast`.
+**Example:** NBL-1145 at 80 mm → part 1 FHI 6.99, class 5 Very high; part 2 Q 25.289 mm, `runoff_at_school`.
+
+### 3.8 `schools_in_area`
+
+**Purpose:** the schools inside a study area, each with both parts. **Requirement:** M2f (2), T14.
+**Inputs:**
+- `area` (area descriptor §2.3) and rain;
+- `sort_by` (optional, T14): `Q`, `Q_mean_250`, `Q_max_250`, `pct_runoff_250`, `Q_mean_500`, `Q_max_500`, `pct_runoff_500` (largest first; ties by FHI value, higher first, then `school_id`; unknown values last), or `fhi` (a static ordering);
+- `limit` (1–323, default 50).
+
+**Inclusion rule** (`technical.inclusion_rule`):
+- circle: distance from the centre to the school's point ≤ radius (the same set as `schools_near`);
+- governorate / polygon: the school point lies inside or on the polygon;
+- whole study area: the school's cell is in the study area.
+
+**Output:**
+- `simple.schools[]`: identity, `static_susceptibility`, `modelled_runoff`, and `sort_value` when sorted;
+- `simple.sorting` (`applied`, `criterion`, message "relative order of the modelled values, not a risk ranking");
+- `simple.group` with `all_results_summary` / `displayed_results_summary` (F06);
+- geometry: area outline and school points.
+
+**No runoff:** when no school has modelled runoff, the list is **not** sorted by the runoff indicator. Then `sorting.applied = false`, `offer = "fhi"` and the warning `sort_not_applied_no_runoff` is set.
+**Errors:** area errors (§2.3), `no_results` (no school; outside Nablus it says the school layer covers Nablus only), `invalid_input` (unknown `sort_by`; a runoff `sort_by` with `rain_mode = none`), `no_forecast`.
+
+### 3.9 `aggregate`
+
+**Purpose:** counts per group. **Requirement:** M2h, G4.
+**Inputs:**
+- `group_by`: `fhi_class`, `runoff_status`, `directorate`, `authority` or `locality` (the PCBS polygon that contains the school point; `school_locality_nablus.csv`);
+- optional `area` (default: all 323 schools);
+- rain.
+
+**Output per group:**
+- `n_schools`;
+- `by_fhi_class`, plus `by_runoff_status` with rain;
+- `schools_with_q_data`, `schools_with_runoff_at_cell`;
+- mean / max runoff at the school cells (with display);
+- `technical.groups[].school_ids`.
+
+Counts and plain statistics only: no score, no ranking.
+**Example:** FHI class (all 323 schools) → 1 / 33 / 100 / 189 schools in classes 2 / 3 / 4 / 5; this equals the screening table.
+
+### 3.10 `list_layers`, `describe_layer`
+
+**Purpose:** layer discovery. **Requirement:** M2b.
+**Output:**
+- `list_layers`: 15 catalogue entries (`catalogue/layers.yaml`), including **`gazetteer`** (added 16 Dec).
+- `describe_layer(layer_id)`:
+  - the full entry;
+  - `on_this_machine` (fixed path: exists; path template: matching files);
+  - for `rain_forecast`, `runoff_q` and `school_screening`: `forecast_runs` with their `freshness_status`. Only `tomorrow` is tomorrow's forecast.
+- Unknown id → `invalid_input` with `details.available`.
+
+### 3.11 `pcbs_indicator`
+
+**Purpose:** a PCBS value. **Requirement:** M5.
+**Inputs:**
+- `indicator`: empty = the list of the 8 indicators and their published levels;
+- `geography`: PCBS code, `PS` / `WB` / `GS`, COD-AB pcode, Ministry locality code, a `search_places` id (`gov:…`, `loc:…`) or an Arabic / English name;
+- `period`: optional; default = the latest published.
+
+**Output:**
+- value, unit, period, data type, level, code, names, source title and link, note;
+- `status = not_available_in_source` (value null, warning) when PCBS marks the cell "..".
+
+**Rule:** values only at the published geography and period (`src.pcbs`). Nothing is divided among schools, summed into other areas or moved to another geography.
+**Errors:**
+- `incompatible_geography`: a drawn area, or a level PCBS does not publish (e.g. schools for a locality);
+- `ambiguous_place`: candidates;
+- `unknown_place`;
+- `no_results`: period not available; `details.available_periods`;
+- `invalid_input`: unknown indicator (`details.available`); missing geography;
+- `data_unavailable`.
+
+**Examples:**
+- schools, نابلس → 347 (2024/2025); period 2014/2015 → 303;
+- census, `loc:151215` / بيتا → 11,682 (2017);
+- schools, `loc:151215` → `incompatible_geography`.
+
+### 3.12 `search_documents`
+
+**Purpose:** document passages with citations. **Requirement:** M2i, M6.
+**Inputs:** `query` (Arabic or English, ≤ 500 characters), `k` (1–10).
+**Output:**
+- `simple.passages[]`: `cite` (document + PDF page, or section), title, page, printed page label, section, passage, url;
+- `technical`: doc id, chunk id, score, cosine, and the scoring rule;
+- `sources`: one per document, with its licence from the corpus manifest.
+
+**No match:** below the calibrated score (0.62) or cosine 0.25 → `no_results` with `details.best_score` and `threshold`. A weak passage is never cited.
+**Errors:** `invalid_input`; `data_unavailable` (index missing, or the embedding model cannot be loaded, e.g. offline without the cache `FASTEMBED_CACHE_PATH`).
+**Examples:** "ما هي طريقة رقم المنحنى لحساب الجريان؟" → Shadeed 2019 and Shadeed 2023 passages with PDF pages; "best pizza recipe in Rome" → `no_results`.
+
+---
+
 ## 4. Tests
 
 | File | Tests | What |
@@ -277,5 +397,7 @@ Asked on 14 Dec, when no run for 15 Dec exists: `no_forecast` with "The latest a
 | `tests/test_mcp_schools.py` | 10 | `schools_near` |
 | `tests/test_mcp_server.py` | 5 | all six tools through a real MCP client, in-process and over stdio |
 | `tests/test_mcp_stage4_fixes.py` | 47 | regression tests of F04–F07, F09, F10.8, F10.11–F10.15 (15 Dec) |
+| `tests/test_mcp_part_b.py` | 43 | the 7 Part B tools: screening-table equality (all 323 schools, archived 12 Dec run), T14 sorting and no-runoff rule, PCBS levels and errors, RAG citations and no-match, missing data, 13 tools in-process and over stdio (16 Dec) |
+| `tests/test_gazetteer_f08.py` | 8 | F08 PCBS polygon locations (16 Dec) |
 
 Tests that need data are marked `data` and skip on a machine without the rasters or the gazetteer.

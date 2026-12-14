@@ -54,6 +54,8 @@ ERROR_CODES = {
     "data_unavailable": "A required local dataset is missing on this machine.",
     "internal_error": "An unexpected failure inside the tool; no result was produced (the details "
                       "are kept out of the answer). Not a data gap and not 'no flood'.",
+    "incompatible_geography": "The statistic is not published for this kind of geography (e.g. a drawn area, or a "
+                              "level PCBS does not publish); values are never divided or moved between geographies.",
 }
 
 # ---------------------------------------------------------------------------------------
@@ -117,6 +119,16 @@ LIMITATIONS = {
     "scenario_hypothetical": {
         "en": "This is a hypothetical scenario: the same rain on every cell. It is not a forecast.",
         "ar": "هذا سيناريو افتراضي: نفس كمية المطر على كل الخلايا. ليس توقعًا جويًا."},
+    "pcbs_published_level": {
+        "en": "PCBS values are given only for the geography and period PCBS published them for. They are never "
+              "divided among schools or places, summed into other areas, or moved to another geography.",
+        "ar": "تُعطى قيم الجهاز المركزي للإحصاء فقط للوحدة والفترة التي نُشرت لها، ولا تُقسّم على المدارس أو الأماكن "
+              "ولا تُجمع لمناطق أخرى ولا تُنقل إلى وحدة أخرى."},
+    "documents_limited": {
+        "en": "Passages come from a small set of indexed documents (7). An answer must quote them with their "
+              "citation; a question they do not cover gets no citation rather than a weak one.",
+        "ar": "المقاطع مأخوذة من مجموعة صغيرة من الوثائق المفهرسة (7). يجب الاستشهاد بها مع مصدرها؛ والسؤال الذي لا "
+              "تغطيه لا يحصل على استشهاد بدلًا من استشهاد ضعيف."},
     "archived_forecast": {
         "en": "This forecast is for a past day (archived). It is shown only because it was "
               "requested explicitly; it is not tomorrow's forecast.",

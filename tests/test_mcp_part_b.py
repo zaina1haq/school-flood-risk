@@ -1,0 +1,327 @@
+"""MCP Part B (16 Dec): school_profile, schools_in_area, aggregate, list_layers, describe_layer, pcbs_indicator,
+search_documents — direct calls and through a real MCP client (in-process and stdio)."""
+import asyncio
+import sys
+from datetime import datetime, timezone
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src import config
+from mcp import Client, StdioServerParameters
+from mcp_server import server as srv
+from mcp_server.responses import ERROR_CODES
+from mcp_server.tools import library_tools as L
+from mcp_server.tools import school_tools as S
+
+pytestmark = [pytest.mark.data,
+              pytest.mark.skipif(not (config.GAZETTEER_PATH.exists() and config.SCHOOLS_PRIMARY_PATH.exists()),
+                                 reason="gazetteer or school layer not on this machine")]
+needs_pcbs = pytest.mark.skipif(not config.PCBS_INDICATORS_PATH.exists(), reason="PCBS files not built")
+needs_rag = pytest.mark.skipif(not (config.ROOT / "rag" / "index" / "chunks.jsonl").exists(), reason="RAG index missing")
+SCREEN = str(config.RESULTS / "school_screening_nablus_{}.csv")
+ON_14_DEC = datetime(2026, 12, 14, 8, tzinfo=timezone.utc)          # no run for 15 Dec
+NABLUS = {"type": "governorate", "pcode": "PSE.001.004"}
+
+
+def screening(run):
+    return pd.read_csv(SCREEN.format(run), encoding="utf-8-sig").set_index("school_id")
+
+
+def walk_keys(obj):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield k
+            yield from walk_keys(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from walk_keys(v)
+
+
+def no_combined_score(r):
+    keys = {k.lower() for k in walk_keys(r["simple"])}
+    assert not any(w in k for k in keys for w in ("score", "risk", "probability", "safe")), keys
+
+
+# ------------------------------------------------------------------------------------------- school_profile
+def test_profile_two_parts_reproduce_the_qgis_reference_and_the_screening_table():
+    r = S.school_profile("NBL-1145", rain_mode="scenario", scenario_mm=80)
+    assert r["ok"]
+    p1, p2 = r["simple"]["part1_static_susceptibility"], r["simple"]["part2_modelled_runoff"]
+    assert (p1["fhi"], p1["fhi_class"]) == (6.99, 5)
+    assert p2["runoff_display"] == "25.289 mm" and p2["status"] == "runoff_at_school"
+    t = screening("TEST_uniform80").loc["NBL-1145"]
+    rep = r["technical"]["cell_report"]
+    assert rep["Q_mm"] == pytest.approx(t["Q_mm"], abs=1e-6) and rep["runoff_status"] == t["runoff_status"]
+    assert rep["i2_500"]["pct_cells_with_runoff"] == pytest.approx(t["pct_runoff_500"], abs=0.05)
+    assert "shown_separately_en" in r["simple"]
+    no_combined_score(r)
+
+
+def test_profile_accepts_id_place_id_code_and_name():
+    ids = {S.school_profile(x, rain_mode="none")["simple"]["school_id"]
+           for x in ("NBL-1145", "nbl-1145", "sch:12111217", "12111217", "ibn elhayatham basic for boys")}
+    assert ids == {"NBL-1145"}
+
+
+@needs_pcbs
+def test_profile_identity_and_pcbs_locality():
+    r = S.school_profile("NBL-1145", rain_mode="none")
+    loc = r["simple"]["pcbs_locality"]
+    assert loc["pcbs_code"] == "11150920" and loc["name_ar"] == "نابلس"
+    assert "pcbs_localities" in [s["key"] for s in r["sources"]]
+    assert r["simple"]["part2_modelled_runoff"] is None and r["simple"]["part2_note_en"]
+
+
+@pytest.mark.parametrize("school, code", [
+    ("NBL-9999", "unknown_place"), ("sch:10111007", "outside_coverage"),    # a Jenin school of the Ministry list
+    ("masqat secondary boys school", "ambiguous_place"), ("", "invalid_input"), ("x" * 101, "invalid_input"),
+])
+def test_profile_errors(school, code):
+    r = S.school_profile(school, rain_mode="none")
+    assert r["ok"] is False and r["error"]["code"] == code
+    if code == "ambiguous_place":
+        assert len(r["error"]["candidates"]) == 2
+
+
+def test_profile_never_presents_an_archive_as_tomorrow():
+    r = S.school_profile("NBL-1145", now=ON_14_DEC)
+    assert r["ok"] is False and r["error"]["code"] == "no_forecast"
+    r = S.school_profile("NBL-1145", forecast_date="2026-12-12", now=ON_14_DEC)
+    assert r["ok"] and r["simple"]["rain_source"]["is_tomorrow"] is False and "forecast_archived" in r["warnings"]
+
+
+# ------------------------------------------------------------------------------------------- schools_in_area
+def test_in_area_archived_forecast_equals_the_screening_table_for_all_schools():
+    run = "ecmwf_ifs_2026121106_for20261212"
+    r = S.schools_in_area(NABLUS, forecast_date="2026-12-12", limit=323, now=ON_14_DEC)
+    assert r["ok"] and r["simple"]["group"]["schools_found"] == 323 and not r["simple"]["group"]["truncated"]
+    t = screening(run)
+    got = {x["school_id"]: x["modelled_runoff"]["status"] for x in r["simple"]["schools"]}
+    assert got == t["runoff_status"].to_dict()
+    fhi = {x["school_id"]: x["static_susceptibility"]["fhi_class"] for x in r["simple"]["schools"]}
+    assert fhi == t["fhi_class"].astype(int).to_dict()
+
+
+def test_in_area_circle_equals_schools_near():
+    from mcp_server.tools.schools_near import schools_near
+    a = S.schools_in_area({"type": "place", "place_id": "loc:151215", "radius_m": 3000}, rain_mode="none", limit=100)
+    n = schools_near({"place_id": "loc:151215"}, radius_m=3000, rain_mode="none", limit=100)
+    assert {x["school_id"] for x in a["simple"]["schools"]} == {x["school_id"] for x in n["simple"]["schools"]}
+
+
+def test_in_area_sorting_t14():
+    r = S.schools_in_area(NABLUS, rain_mode="scenario", scenario_mm=80, sort_by="pct_runoff_500", limit=323)
+    assert r["simple"]["sorting"]["applied"] and "not a risk ranking" in r["simple"]["sorting"]["message_en"]
+    rows = r["simple"]["schools"]
+    keys = [(-x["sort_value"], -(x["static_susceptibility"]["fhi"] or -1), x["school_id"]) for x in rows]
+    assert keys == sorted(keys)
+    f = S.schools_in_area(NABLUS, rain_mode="none", sort_by="fhi", limit=323)["simple"]["schools"]
+    vals = [x["static_susceptibility"]["fhi"] for x in f if x["static_susceptibility"]["fhi"] is not None]
+    assert vals == sorted(vals, reverse=True)
+
+
+def test_in_area_no_runoff_is_not_sorted_and_fhi_is_offered():
+    r = S.schools_in_area(NABLUS, forecast_date="2026-12-13", sort_by="Q", limit=10, now=ON_14_DEC)
+    s = r["simple"]["sorting"]
+    assert s["applied"] is False and s["offer"] == "fhi" and "sort_not_applied_no_runoff" in r["warnings"]
+    ids = [x["school_id"] for x in r["simple"]["schools"]]
+    assert ids == sorted(ids) and all("sort_value" not in x for x in r["simple"]["schools"])
+
+
+def test_in_area_counts_scope_and_truncation():
+    r = S.schools_in_area(NABLUS, rain_mode="scenario", scenario_mm=50, limit=5)
+    g = r["simple"]["group"]
+    assert g["truncated"] and "more_results_not_shown" in r["warnings"] and g["schools_shown"] == 5
+    assert sum(g["all_results_summary"]["by_runoff_status"].values()) == 323
+    assert sum(g["displayed_results_summary"]["by_runoff_status"].values()) == 5
+    no_combined_score(r)
+
+
+@pytest.mark.parametrize("kwargs, code", [
+    (dict(area={"type": "governorate", "name": "Hebron"}, rain_mode="none"), "no_results"),
+    (dict(area=NABLUS, sort_by="danger"), "invalid_input"),
+    (dict(area=NABLUS, rain_mode="none", sort_by="Q"), "invalid_input"),
+    (dict(area=NABLUS, rain_mode="none", limit=0), "invalid_input"),
+    (dict(area={"type": "name", "name": "Beita", "radius_m": 1000}, rain_mode="none"), "ambiguous_place"),
+    (dict(area={"type": "place", "place_id": "loc:151215"}, rain_mode="none"), "needs_radius"),
+])
+def test_in_area_errors(kwargs, code):
+    r = S.schools_in_area(**kwargs)
+    assert r["ok"] is False and r["error"]["code"] == code
+
+
+# ------------------------------------------------------------------------------------------- aggregate
+def test_aggregate_by_fhi_class_and_status_match_the_screening_table():
+    t = screening("TEST_uniform80")
+    r = S.aggregate("fhi_class", rain_mode="scenario", scenario_mm=80)
+    assert {g["group"]: g["n_schools"] for g in r["simple"]["groups"]} == t["fhi_class"].astype(int).value_counts().to_dict()
+    r = S.aggregate("runoff_status", rain_mode="scenario", scenario_mm=80)
+    assert {g["group"]: g["n_schools"] for g in r["simple"]["groups"]} == t["runoff_status"].value_counts().to_dict()
+    no_combined_score(r)
+
+
+@needs_pcbs
+def test_aggregate_by_pcbs_locality():
+    r = S.aggregate("locality", rain_mode="none")
+    groups = r["simple"]["groups"]
+    assert sum(g["n_schools"] for g in groups) == 323 and all(len(g["group"]) == 8 for g in groups)
+    assert "pcbs_localities" in [s["key"] for s in r["sources"]]
+    assert "PCBS polygon" in r["technical"]["locality_rule"]
+
+
+def test_aggregate_in_an_area_and_errors():
+    r = S.aggregate("directorate", area={"type": "place", "place_id": "loc:151215", "radius_m": 3000}, rain_mode="none")
+    n = S.schools_in_area({"type": "place", "place_id": "loc:151215", "radius_m": 3000}, rain_mode="none")
+    assert r["simple"]["n_schools"] == n["simple"]["group"]["schools_found"]
+    assert S.aggregate("danger")["error"]["code"] == "invalid_input"
+    assert S.aggregate("runoff_status", rain_mode="none")["error"]["code"] == "invalid_input"
+
+
+# ------------------------------------------------------------------------------------------- catalogue
+def test_list_and_describe_layers_include_the_gazetteer():
+    r = L.list_layers()
+    ids = [x["id"] for x in r["simple"]["layers"]]
+    assert "gazetteer" in ids and len(ids) == len(set(ids))
+    d = L.describe_layer("gazetteer")
+    assert d["ok"] and d["simple"]["on_this_machine"]["available"] is True
+    assert "pcbs_polygon_representative_point" in d["simple"]["layer"]["fields"]["location_method"]
+    u = L.describe_layer("rivers")
+    assert u["error"]["code"] == "invalid_input" and "fhi" in u["error"]["details"]["available"]
+
+
+def test_describe_forecast_layer_lists_runs_with_freshness():
+    d = L.describe_layer("rain_forecast", now=ON_14_DEC)
+    runs = d["simple"]["forecast_runs"]
+    assert runs and all(x["freshness_status"] != "tomorrow" for x in runs)      # nothing for 15 Dec
+    assert {"2026-12-12", "2026-12-13"} <= {x["forecast_day"] for x in runs}
+
+
+# ------------------------------------------------------------------------------------------- pcbs_indicator
+@needs_pcbs
+def test_pcbs_values_at_their_published_level():
+    lst = L.pcbs_indicator()
+    assert len(lst["simple"]["indicators"]) == 8
+    r = L.pcbs_indicator("schools_all_authorities", "نابلس")
+    assert r["simple"]["value"] == 347 and r["simple"]["period"] == "2024/2025" and r["sources"][0]["url"]
+    assert L.pcbs_indicator("schools_all_authorities", "1115", "2014/2015")["simple"]["value"] == 303
+    for g in ("loc:151215", "بيتا", "11151215"):
+        assert L.pcbs_indicator("population_census", g)["simple"]["value"] == 11682
+    assert "pcbs_published_level" in [x["key"] for x in r["limitations"]]
+
+
+@needs_pcbs
+@pytest.mark.parametrize("kwargs, code", [
+    (dict(indicator="schools_all_authorities", geography="loc:151215"), "incompatible_geography"),
+    (dict(indicator="schools_all_authorities", geography={"type": "Polygon", "coordinates": []}), "incompatible_geography"),
+    (dict(indicator="schools_all_authorities", geography="1115", period="1990"), "no_results"),
+    (dict(indicator="rainfall", geography="1115"), "invalid_input"),
+    (dict(indicator="schools_all_authorities", geography="Atlantis"), "unknown_place"),
+    (dict(indicator="schools_all_authorities"), "invalid_input"),
+])
+def test_pcbs_errors(kwargs, code):
+    r = L.pcbs_indicator(**kwargs)
+    assert r["ok"] is False and r["error"]["code"] == code and code in ERROR_CODES
+
+
+@needs_pcbs
+def test_pcbs_ambiguous_name_returns_candidates():
+    from src import pcbs
+    cw = pcbs.load_crosswalk()
+    loc = cw[cw.geography_level == "locality"]
+    dup = loc[loc.pcbs_name_ar.duplicated(keep=False)].pcbs_name_ar
+    if dup.empty:
+        pytest.skip("no duplicated locality name")
+    r = L.pcbs_indicator("population_census", dup.iloc[0])
+    assert r["error"]["code"] == "ambiguous_place" and len(r["error"]["candidates"]) >= 2
+
+
+# ------------------------------------------------------------------------------------------- search_documents
+@needs_rag
+def test_documents_answer_with_page_citations_in_arabic_and_english():
+    r = L.search_documents("ما هي طريقة رقم المنحنى لحساب الجريان؟", 3)
+    assert r["ok"] and r["simple"]["passages"]
+    assert all(("PDF p." in p["cite"]) or ("section" in p["cite"]) for p in r["simple"]["passages"])
+    assert {p["doc_id"] for p in r["technical"]["passages"]} & {"shadeed_2019", "shadeed_2023"}
+    assert all(s["licence"] for s in r["sources"])
+    e = L.search_documents("How should schools prepare for floods and evacuate students?", 3)
+    assert e["ok"] and e["simple"]["n_passages"] >= 1
+
+
+@needs_rag
+def test_documents_no_match_is_not_a_weak_citation():
+    r = L.search_documents("best pizza recipe in Rome", 3)
+    assert r["ok"] is False and r["error"]["code"] == "no_results"
+    assert r["error"]["details"]["best_score"] < r["error"]["details"]["threshold"]
+
+
+@pytest.mark.parametrize("kwargs", [dict(query=""), dict(query="x" * 501), dict(query="flood", k=0),
+                                    dict(query="flood", k=11), dict(query="flood", k=True)])
+def test_documents_invalid_input(kwargs):
+    assert L.search_documents(**kwargs)["error"]["code"] == "invalid_input"
+
+
+def test_missing_data_and_model_become_data_unavailable(monkeypatch):
+    from src import pcbs, rag
+
+    def missing(*a, **k):
+        raise FileNotFoundError(2, "No such file", str(config.PCBS_INDICATORS_PATH))
+
+    monkeypatch.setattr(pcbs, "indicator", missing)
+    r = srv.pcbs_indicator("schools_all_authorities", "1115")
+    assert r["error"]["code"] == "data_unavailable" and "data/processed/pcbs" in r["error"]["message_en"]
+    assert str(config.ROOT) not in r["error"]["message_en"]
+
+    def no_model(*a, **k):
+        raise ImportError("fastembed")
+
+    monkeypatch.setattr(rag, "search_documents", no_model)
+    monkeypatch.setattr(rag, "INDEX_DIR", config.ROOT / "rag" / "index")
+    if (rag.INDEX_DIR / "chunks.jsonl").exists():
+        r = srv.search_documents("flood")
+        assert r["error"]["code"] == "data_unavailable" and "embedding model" in r["error"]["message_en"]
+
+
+# ------------------------------------------------------------------------------------------- protocol
+PART_B_CALLS = {
+    "school_profile": {"school": "NBL-1145", "rain_mode": "scenario", "scenario_mm": 80},
+    "schools_in_area": {"area": NABLUS, "rain_mode": "scenario", "scenario_mm": 80, "sort_by": "Q", "limit": 3},
+    "aggregate": {"group_by": "fhi_class", "rain_mode": "none"},
+    "list_layers": {},
+    "describe_layer": {"layer_id": "fhi"},
+}
+if config.PCBS_INDICATORS_PATH.exists():
+    PART_B_CALLS["pcbs_indicator"] = {"indicator": "schools_all_authorities", "geography": "1115"}
+if (config.ROOT / "rag" / "index" / "chunks.jsonl").exists():
+    PART_B_CALLS["search_documents"] = {"query": "SCS curve number runoff equation", "k": 2}
+
+
+async def _session(target, calls):
+    async with Client(target) as c:
+        tools = {t.name: t for t in (await c.list_tools()).tools}
+        return tools, {n: await c.call_tool(n, a) for n, a in calls.items()}
+
+
+def _check(out):
+    for name, r in out.items():
+        assert r.is_error is False, (name, r.content)
+        s = r.structured_content
+        assert s["ok"] is True and s["tool"] == name and s["disclaimer"]["ar"], name
+    p = out["school_profile"].structured_content["simple"]
+    assert p["part2_modelled_runoff"]["runoff_display"] == "25.289 mm"
+
+
+def test_thirteen_tools_in_process():
+    tools, out = asyncio.run(_session(srv.server, PART_B_CALLS))
+    assert len(tools) == 13 == len(srv.TOOL_NAMES) and set(tools) == set(srv.TOOL_NAMES)
+    for t in tools.values():
+        assert t.annotations.read_only_hint is True and t.output_schema
+    _check(out)
+
+
+def test_part_b_over_stdio_subprocess():
+    params = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server.server"], cwd=str(config.ROOT))
+    tools, out = asyncio.run(asyncio.wait_for(_session(params, PART_B_CALLS), timeout=180))
+    assert set(tools) == set(srv.TOOL_NAMES)
+    _check(out)

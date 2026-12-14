@@ -1,11 +1,12 @@
-"""MCP server: School Flood Exposure Screening — Part A tools (read-only, local data).
+"""MCP server: School Flood Exposure Screening — Part A and Part B tools (read-only, local data).
 
 Run (stdio transport, for an MCP client such as the agent of Step 9 or MCP Inspector):
 
     .venv\\Scripts\\python -m mcp_server.server
 
-Six tools (docs/MCP_TOOLS.md): search_places, resolve_study_area, point_query, runoff_scenario,
-area_by_class, schools_near. Every tool is deterministic: the numbers come from the validated
+Thirteen tools (docs/MCP_TOOLS.md). Part A: search_places, resolve_study_area, point_query, runoff_scenario,
+area_by_class, schools_near. Part B (16 Dec): school_profile, schools_in_area, aggregate, list_layers,
+describe_layer, pcbs_indicator, search_documents. Every tool is deterministic: the numbers come from the validated
 project code, never from the language model. Every answer uses one format (mcp_server/responses.py).
 """
 from __future__ import annotations
@@ -25,6 +26,8 @@ from mcp_server.gazetteer import GazetteerMissing
 from mcp_server.responses import error as _error
 from mcp_server.tools.area_tools import area_by_class as _area_by_class
 from mcp_server.tools.area_tools import runoff_scenario as _runoff_scenario
+from mcp_server.tools import library_tools as _lib
+from mcp_server.tools import school_tools as _sch
 from mcp_server.tools.point_query import point_query as _point_query
 from mcp_server.tools.schools_near import schools_near as _schools_near
 from mcp_server.tools.search_places import search_places as _search_places
@@ -52,9 +55,18 @@ How to use them:
 7. Errors: no_data = the needed layer has no values there (unknown, not zero); outside_coverage = outside
    the West Bank data; data_unavailable = a local file is missing; internal_error = a software failure.
    None of them means "no flood risk".
+8. Schools: school_profile gives the two-part card of ONE school (part 1 susceptibility, part 2 modelled runoff);
+   schools_in_area lists the schools inside an area; aggregate counts schools per group. A sorted list names its
+   criterion and is a relative order of model values, not a risk ranking; if sorting is not applied (no runoff),
+   say so.
+9. PCBS statistics (pcbs_indicator): give a value only for the geography and period returned, with its source.
+   incompatible_geography = PCBS does not publish it there (never estimate, divide or move values); for an
+   ambiguous name ask the user to choose a candidate.
+10. Documents (search_documents): quote passages with their `cite`; no_results = no passage is good enough to
+    cite, so say that the documents do not cover it. Layers: list_layers / describe_layer.
 """
 
-server = MCPServer(name="school-flood-screening", title="School Flood Exposure Screening (Part A)",
+server = MCPServer(name="school-flood-screening", title="School Flood Exposure Screening",
                    instructions=INSTRUCTIONS, version="0.1.0")
 log = logging.getLogger("mcp_server")
 
@@ -203,7 +215,109 @@ def schools_near(location: LocationArg,
                          forecast_date=forecast_date, run_id=run_id, limit=limit)
 
 
-TOOL_NAMES = ("search_places", "resolve_study_area", "point_query", "runoff_scenario", "area_by_class", "schools_near")
+SchoolArg = Annotated[str, Field(description=(
+    "ONE school: its id (NBL-1145), its place_id from search_places (sch:12111217), its Ministry code (12111217) or its "
+    "name in Arabic or English (must resolve to exactly one school; otherwise ambiguous_place with candidates)."))]
+SchoolRainMode = Annotated[Literal["forecast", "scenario", "none"], Field(description=(
+    "forecast = tomorrow's forecast; scenario = scenario_mm on every cell (hypothetical); none = susceptibility only."))]
+
+
+@server.tool(name="school_profile", title="Two-part card of one school", annotations=READ_ONLY, structured_output=True,
+             description=("The assessment card of ONE school of the Ministry list (2015, Nablus Governorate): identity "
+                          "(names, authority, directorate, PCBS locality), part 1 static flood susceptibility (FHI value and "
+                          "class of its 100 m cell) and, separately, part 2 modelled runoff for tomorrow's forecast or a "
+                          "scenario (rain, Ia, Q at the school cell, runoff within 250 m / 500 m, runoff_status). The two "
+                          "parts are never combined. A school of the Ministry list outside Nablus -> outside_coverage."))
+@guarded("school_profile")
+def school_profile(school: SchoolArg, rain_mode: SchoolRainMode = "forecast", scenario_mm: ScenarioMM = None,
+                   forecast_date: ForecastDate = None, run_id: RunId = None) -> dict[str, Any]:
+    return _sch.school_profile(school, rain_mode=rain_mode, scenario_mm=scenario_mm, forecast_date=forecast_date,
+                               run_id=run_id)
+
+
+@server.tool(name="schools_in_area", title="Schools inside an area", annotations=READ_ONLY, structured_output=True,
+             description=("The schools (Ministry list 2015, Nablus Governorate) inside a study area (same area descriptors "
+                          "as resolve_study_area), each with its susceptibility class and, unless rain_mode='none', its "
+                          "modelled runoff and runoff status; counts for ALL schools found and for the listed ones. "
+                          "Optional sort_by one forecast indicator (Q, Q_mean_250, Q_max_250, pct_runoff_250, Q_mean_500, "
+                          "Q_max_500, pct_runoff_500; largest first) or 'fhi' (static). Without any modelled runoff the list "
+                          "is not sorted by a runoff indicator (sorting.applied = false)."))
+@guarded("schools_in_area")
+def schools_in_area(area: AreaArg, rain_mode: SchoolRainMode = "forecast", scenario_mm: ScenarioMM = None,
+                    forecast_date: ForecastDate = None, run_id: RunId = None,
+                    sort_by: Annotated[Literal["Q", "Q_mean_250", "Q_max_250", "pct_runoff_250", "Q_mean_500",
+                                               "Q_max_500", "pct_runoff_500", "fhi"] | None,
+                                       Field(description="Optional sorting criterion (T14); only when the user asks.")] = None,
+                    limit: Annotated[int, Field(description="Maximum schools listed (1-323).")] = 50) -> dict[str, Any]:
+    return _sch.schools_in_area(area, rain_mode=rain_mode, scenario_mm=scenario_mm, forecast_date=forecast_date,
+                                run_id=run_id, sort_by=sort_by, limit=limit)
+
+
+@server.tool(name="aggregate", title="Count schools per group", annotations=READ_ONLY, structured_output=True,
+             description=("Counts of the schools (Ministry list 2015, Nablus Governorate), optionally inside an area, per "
+                          "group: fhi_class, runoff_status, directorate, authority or locality (PCBS locality polygon). "
+                          "Per group: number of schools, schools per susceptibility class, schools per runoff status, "
+                          "schools with runoff at their cell, mean and max runoff at the school cells. Counts only: no "
+                          "score, no ranking by risk."))
+@guarded("aggregate")
+def aggregate(group_by: Annotated[Literal["fhi_class", "runoff_status", "directorate", "authority", "locality"],
+                                  Field(description="How to group the schools.")],
+              area: Annotated[dict[str, Any] | None, Field(description=(
+                  "Optional area descriptor (as resolve_study_area); default: all 323 schools."))] = None,
+              rain_mode: SchoolRainMode = "forecast", scenario_mm: ScenarioMM = None,
+              forecast_date: ForecastDate = None, run_id: RunId = None) -> dict[str, Any]:
+    return _sch.aggregate(group_by, area=area, rain_mode=rain_mode, scenario_mm=scenario_mm,
+                          forecast_date=forecast_date, run_id=run_id)
+
+
+@server.tool(name="list_layers", title="List the data layers", annotations=READ_ONLY, structured_output=True,
+             description="The catalogue of the project's layers: id, Arabic / English name, kind, what can be asked, date.")
+@guarded("list_layers")
+def list_layers() -> dict[str, Any]:
+    return _lib.list_layers()
+
+
+@server.tool(name="describe_layer", title="Describe one data layer", annotations=READ_ONLY, structured_output=True,
+             description=("One layer of the catalogue: source, licence, coverage, CRS, resolution, fields and units, date, "
+                          "what can be asked, limits; whether its files are on this machine; for forecast layers the "
+                          "available runs with their freshness (only 'tomorrow' is tomorrow's forecast)."))
+@guarded("describe_layer")
+def describe_layer(layer_id: Annotated[str, Field(description="Layer id from list_layers, e.g. 'fhi'.")]) -> dict[str, Any]:
+    return _lib.describe_layer(layer_id)
+
+
+@server.tool(name="pcbs_indicator", title="PCBS statistic", annotations=READ_ONLY, structured_output=True,
+             description=("A Palestinian Central Bureau of Statistics value (schools by authority, population census 2017, "
+                          "population estimates) for one geography and period, with unit, data type and source link. "
+                          "Without `indicator`: the list of indicators and their published levels. Values exist only at "
+                          "their published level (country / region / governorate / locality): a drawn area or another "
+                          "level -> incompatible_geography (never estimated or divided). Ambiguous names -> ambiguous_place."))
+@guarded("pcbs_indicator")
+def pcbs_indicator(indicator: Annotated[str | None, Field(description=(
+                       "Indicator id, e.g. schools_all_authorities, population_census; empty = list them."))] = None,
+                   geography: Annotated[str | None, Field(description=(
+                       "PCBS code (1115, 11151215), PS / WB / GS, COD-AB pcode (PSE.001.004), MoE locality code, a "
+                       "search_places id (gov:..., loc:...) or a name in Arabic / English."))] = None,
+                   period: Annotated[str | None, Field(description=(
+                       "Optional period (e.g. 2017, 2024/2025, 2024); default = the latest published."))] = None,
+                   ) -> dict[str, Any]:
+    return _lib.pcbs_indicator(indicator, geography, period)
+
+
+@server.tool(name="search_documents", title="Search the project documents", annotations=READ_ONLY, structured_output=True,
+             description=("Passages from the indexed documents (Shadeed 2019 / 2023, FEMA P-424 Ch. 5, GADRRRES CSSF, the "
+                          "project's methodology, decisions and data sources) that answer a question in Arabic or English, "
+                          "each with a citation (document + PDF page or section). no_results = no passage is good enough "
+                          "to cite."))
+@guarded("search_documents")
+def search_documents(query: Annotated[str, Field(description="The question (Arabic or English), max 500 characters.")],
+                     k: Annotated[int, Field(description="Maximum passages (1-10).")] = 5) -> dict[str, Any]:
+    return _lib.search_documents(query, k)
+
+
+TOOL_NAMES = ("search_places", "resolve_study_area", "point_query", "runoff_scenario", "area_by_class", "schools_near",
+              "school_profile", "schools_in_area", "aggregate", "list_layers", "describe_layer", "pcbs_indicator",
+              "search_documents")
 
 
 def main() -> None:
