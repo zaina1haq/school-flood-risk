@@ -6,7 +6,7 @@
 
 **Updated 12 Dec 2026** with Basmala's layers (H2) and the final decisions (T9 amended, T13–T15).
 
-**Status: COMPLETE (13 Dec 2026, Zaina, QGIS 4.2.3).** All ★ sections 0–9 pass. Project: `tests/acceptance/qgis_reference.qgz` (27 layers, relative paths, no temporary layers). Evidence: 7 screenshots in `docs/figures/qgis_validation/`. Review of 14 Dec: the sampled school values were compared with a direct Python read of the same rasters (323 schools × 5 rasters, zero difference) and with Basmala's screening table (same classes and Q80).
+**Status: COMPLETE (13 Dec 2026, Zaina, QGIS 4.2.3).** All ★ sections 0–9 pass. Project: `tests/acceptance/qgis_reference.qgz` (27 layers, relative paths, no temporary layers). Evidence: 7 screenshots in `docs/figures/qgis_validation/`. Review of 13 Dec: the sampled school values were compared with a direct Python read of the same rasters (323 schools × 5 rasters, zero difference) and with Basmala's screening table (same classes and Q80).
 
 **Which forecast to load**
 
@@ -126,7 +126,7 @@ Open `data/processed/rain/wb_R_ecmwf_ifs_2026121206_for20261213.json`: `window_l
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Q (archived 12 Dec): min / max                                                 | 0 / 0                                                        | Min = 0; Max = 0; Count = 563470 — PASS                                                                                                                      |
 | Raster calculator `"wb_R_ecmwf_ifs_2026121106_for20261212@1" - "wb_Ia_0.2S@1"` | maximum **−14.0** (negative everywhere = no runoff anywhere) | Min = −189.199997; Max = −14.0; Mean = −58.797634 — PASS                                                                                                     |
-| Q NoData                                                                       | exactly where S is NoData                                    | Both have 563470 valid cells; boundaries and NoData patterns are visually consistent. Exact cell-by-cell mask equality was not independently tested in QGIS; it was confirmed in Python on 14 Dec (Q NoData mask identical to S NoData mask) — PASS |
+| Q NoData                                                                       | exactly where S is NoData                                    | Both have 563470 valid cells; boundaries and NoData patterns are visually consistent. Exact cell-by-cell mask equality was not independently tested in QGIS; it was confirmed in Python on 13 Dec (Q NoData mask identical to S NoData mask) — PASS |
 
 _Why Q = 0:_ runoff starts only when R > Ia = 0.2 S. The smallest Ia is 18 mm and the largest R is 4.0 mm. Q = 0 is the correct model answer, **not a guarantee of safety** (limitations in `docs/METHODOLOGY.md`).
 
@@ -193,7 +193,7 @@ _I2 note (73 vs 81):_ the first attempt counted the cell centres with **Select b
 | NBL-1257  | 5.55 | High      | 171 | 34.2 | 0.2                 | 0.0      | 9.675   |
 | NBL-1001  | 5.37 | High      | 171 | 34.2 | 0.4                 | 0.0      | 9.675   |
 
-Sampled layer kept: `data/processed/QGIS_schools_sampled.gpkg`. **Comparison with Basmala's I1/I2 table (Step 5.1), done 14 Dec:** classes equal at all 323 schools, Q80 equal at all 323 (`results/school_screening_nablus_TEST_uniform80.csv`). The 4 schools above also match her table (FHI, class, S, Ia, Q80, and `n_valid_250` / `n_valid_500` = 21 / 81). Basmala's own 5-school QGIS hand check (60 of 60 checks) is in `results/qgis_handcheck_TEST_uniform80.csv`.
+Sampled layer kept: `data/processed/QGIS_schools_sampled.gpkg`. **Comparison with Basmala's I1/I2 table (Step 5.1), done 13 Dec:** classes equal at all 323 schools, Q80 equal at all 323 (`results/school_screening_nablus_TEST_uniform80.csv`). The 4 schools above also match her table (FHI, class, S, Ia, Q80, and `n_valid_250` / `n_valid_500` = 21 / 81). Basmala's own 5-school QGIS hand check (60 of 60 checks) is in `results/qgis_handcheck_TEST_uniform80.csv`.
 
 _Data note (U6):_ the `name_ar` field holds English text for 229 of the 323 schools. This comes from the MoE source; it is not an error in our processing.
 
