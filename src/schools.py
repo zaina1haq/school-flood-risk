@@ -178,13 +178,18 @@ def screening_for_run(r_path, q_path, schools: pd.DataFrame | None = None, S=Non
     return screening_table(schools, grids["R"], S, grids["Q"], F, run_name(q_path), bundle["window_local_date"])
 
 
-def write_screening(table: pd.DataFrame, geometry, run: str | None = None) -> tuple[Path, Path]:
-    """Write results/school_screening_nablus_<run>.csv and data/processed/..._<run>.gpkg (layer screening)."""
+def write_screening(table: pd.DataFrame, geometry, run: str | None = None,
+                    csv_dir=None, gpkg_dir=None) -> tuple[Path, Path]:
+    """Write results/school_screening_nablus_<run>.csv and data/processed/..._<run>.gpkg (layer screening).
+
+    `csv_dir` / `gpkg_dir` (optional, added 16 Dec for the Step 8.2 refresh) write the same files
+    into another folder (a staging folder that is published afterwards). Default: the folders above.
+    """
     import geopandas as gpd
 
     run = run or table["run"].iloc[0]
-    csv = config.RESULTS / f"school_screening_nablus_{run}.csv"
-    gpkg = config.DATA_PROCESSED / f"school_screening_nablus_{run}.gpkg"
+    csv = Path(csv_dir or config.RESULTS) / f"school_screening_nablus_{run}.csv"
+    gpkg = Path(gpkg_dir or config.DATA_PROCESSED) / f"school_screening_nablus_{run}.gpkg"
     table.to_csv(csv, index=False, encoding="utf-8-sig")
     gpd.GeoDataFrame(table, geometry=geometry, crs=config.CRS).to_file(gpkg, driver="GPKG", layer="screening")
     return csv, gpkg

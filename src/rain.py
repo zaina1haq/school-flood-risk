@@ -107,13 +107,13 @@ def _get_json(session, url, params=None, tries=4, sleep=time.sleep):
     raise RuntimeError(f"Open-Meteo unavailable after {tries} tries: {url}")
 
 
-def model_run_info(session=None) -> dict:
+def model_run_info(session=None, sleep=time.sleep) -> dict:
     """Latest ECMWF IFS run on Open-Meteo.
 
     Read from the model's meta.json: the same file the official "Model Updates" page
     (https://open-meteo.com/en/docs/model-updates) loads to show each model's update times.
     """
-    meta = _get_json(session or requests.Session(), config.RAIN_META_URL)
+    meta = _get_json(session or requests.Session(), config.RAIN_META_URL, sleep=sleep)
     return {"init_utc": _fmt(_utc(meta["last_run_initialisation_time"])),
             "available_utc": _fmt(_utc(meta["last_run_availability_time"])),
             "update_interval_h": int(meta.get("update_interval_seconds", 21600)) // 3600,

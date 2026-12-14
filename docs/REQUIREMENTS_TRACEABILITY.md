@@ -37,7 +37,7 @@
 | R-D | One pilot area; confirm access, coverage, fields, version and reuse before use | Nablus Governorate; every layer in `DATA_SOURCES.md` | ✅ | Both | done | docs | ✅ |
 | R-G | Report published geography, period, units, data type; explain when a smaller area needs finer data; show totals beside buffer results | PCBS tool and agent rules | ☐ | B / Z | 6.1, 9.1 | PCBS tool, prompts | PCBS acceptance queries |
 | R-C | Suitable CRS for distances and areas; state the units | EPSG:28191 everywhere; units in every result | ✅ (core and Part A tools) | Z | A | everywhere | QGIS-matched values |
-| R-T | Forecast must be tomorrow's, updated automatically (team requirement, 14 Dec) | Part A: forecast pointer, run discovery, freshness, cache reload, archived/missing handling; shared R / Q bundle validator (15 Dec, F01); Step 8.2: automatic `refresh()` | ◐ Part A ✅ (pointer, discovery, freshness, cache reload, archived / missing; R and Q of different days or runs refused, 15 Dec); 8.2 ☐ | Z | A (prepared), 8.2 | `mcp_server/data.py`, `pipeline/` | an archived forecast is never returned as tomorrow's |
+| R-T | Forecast must be tomorrow's, updated automatically (team requirement, 14 Dec) | Part A: forecast pointer, run discovery, freshness, cache reload, archived/missing handling; shared R / Q bundle validator (15 Dec, F01); Step 8.2: automatic `refresh()` | ✅ Part A (pointer, discovery, freshness, cache reload, archived / missing; R and Q of different days or runs refused, 15 Dec); 8.2 `refresh()` ✅ 16 Dec (staging, checks, atomic publication, cache, lock; real refresh published 16 Dec); scheduling on a machine ☐ (manual) | Z | A (prepared), 8.2 | `mcp_server/data.py`, `src/refresh.py`, `scripts/refresh_forecast.py` | an archived forecast is never returned as tomorrow's |
 | R-U | Usable by non-technical users (team requirement, 13–14 Dec) | `simple` / `technical` blocks, bilingual glossary, plain field descriptions, consistent errors | ◐ tools ✅ (simple / technical, glossary, bilingual errors); UI ☐ | Z (tools), B (UI) | A, 9.x | `responses.py`, `glossary.py` | acceptance rubric "limitation clarity" |
 
 ## 2. Acceptance testing and deliverables
@@ -100,7 +100,7 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | G1 within / beyond X m of schools | ✅ in `area_by_class` **and** `runoff_scenario` | union = independent exact-circle method; within + beyond = whole (`tests/test_mcp_area_tools.py`) |
 | G2 class polygons with a size limit | ✅ (50,000 vertices; whole West Bank → `too_large`) | polygons cover exactly the counted cells |
 | G3 local geographic search | ✅ `search_places` (4,070 places) | `tests/test_mcp_search.py` |
-| G6 forecast refresh | ◐ Part A preparation ✅; `refresh()` (8.2) ☐ | `tests/test_mcp_data.py` |
+| G6 forecast refresh | ✅ Part A preparation; `refresh()` (8.2) 16 Dec; scheduling manual ☐ | `tests/test_mcp_data.py`, `tests/test_refresh.py`, `docs/FORECAST_REFRESH.md` |
 | G10 response format, glossary, contract | ✅ `docs/MCP_TOOLS.md` | — |
 | G11 briefs filed, 13 tools | ✅ | `docs/course/`, `docs/PLAN.md` |
 | Stage 4 corrections (15 Dec): F01–F07, F09, F10 | ✅ committed `d6399e0`; F08 ✅ completed 16 Dec (PCBS polygon locations; 416 / 422, Nablus 26 / 26) | `docs/MCP_PART_A_FIXES.md`, `docs/STAGE5_VALIDATION_2026-12-16.md`, `tests/test_forecast_bundle.py`, `tests/test_mcp_stage4_fixes.py`, `tests/test_gazetteer_f08.py` |

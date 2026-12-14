@@ -116,8 +116,11 @@ def test_tomorrow_request_gets_tomorrows_run(now, expected):
 
 
 @needs_runs
-def test_no_archived_run_is_returned_for_tomorrow():
-    sel = data.select_forecast(now=utc("2026-12-14T08:00:00"), pointer_path="none.json")
+def test_no_archived_run_is_returned_for_tomorrow(tmp_path):
+    # Step 8.2 (16 Dec): isolated on copies of the 12 / 13 Dec runs, because a real refresh may add newer runs
+    rain_dir, q_dir = _copy_runs(tmp_path)
+    sel = data.select_forecast(now=utc("2026-12-14T08:00:00"), pointer_path="none.json",
+                               rain_dir=rain_dir, runoff_dir=q_dir)
     assert sel["ok"] is False and sel["code"] == "no_forecast"
     assert sel["details"]["latest_available"]["forecast_day"] == "2026-12-13"
     assert "ARCHIVED" in sel["details"]["latest_available"]["label"]
@@ -204,10 +207,13 @@ def test_invalid_rain_inputs(kwargs):
 
 
 @needs_runs
-def test_forecast_context_and_missing_forecast():
-    ctx, err = data.rain_context(now=utc("2026-12-12T13:00:00"), pointer_path="none.json")
+def test_forecast_context_and_missing_forecast(tmp_path):
+    rain_dir, q_dir = _copy_runs(tmp_path)              # isolated (Step 8.2 may publish newer runs)
+    ctx, err = data.rain_context(now=utc("2026-12-12T13:00:00"), pointer_path="none.json",
+                                 rain_dir=rain_dir, runoff_dir=q_dir)
     assert err is None and ctx.simple["forecast_day"] == "2026-12-13" and ctx.simple["is_tomorrow"]
-    ctx, err = data.rain_context(now=utc("2026-12-14T08:00:00"), pointer_path="none.json")
+    ctx, err = data.rain_context(now=utc("2026-12-14T08:00:00"), pointer_path="none.json",
+                                 rain_dir=rain_dir, runoff_dir=q_dir)
     assert ctx is None and err[0] == "no_forecast" and "2026-12-13" in err[1]
 
 

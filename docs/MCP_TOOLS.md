@@ -16,7 +16,7 @@ This file is the contract between the tools, the agent (Step 9.1) and the websit
 ```
 
 - Requirements: the data folders of `data/README.md`, the GeoNames snapshot in `data/external/geonames/<date>/` (see `docs/DATA_SOURCES.md`) and `mcp` 2.3.0 (`requirements.txt`). Note: mcp 2.x calls the server class `MCPServer` (it was `FastMCP` in 1.x).
-- The server reads data only. It writes nothing. It never calls the internet: forecasts are read from the runs on disk; Step 8.2 will refresh them.
+- The server reads data only. It writes nothing. It never calls the internet: forecasts are read from the runs on disk; they are refreshed separately by Step 8.2 (`scripts/refresh_forecast.py`, `docs/FORECAST_REFRESH.md`), never by the server.
 - **MCP Inspector, interactive:** `npx @modelcontextprotocol/inspector .venv\Scripts\python.exe -m mcp_server.server` opens a web page; choose a tool, fill in the arguments, click "Run Tool".
 - **MCP Inspector, command line** (used on 14 Dec, version 2.19.0):
   `npx -y @modelcontextprotocol/inspector@2 --cli <path>\.venv\Scripts\python.exe -m mcp_server.server --method tools/call --tool-name area_by_class --tool-arg "area={\"type\":\"governorate\",\"pcode\":\"PSE.001.004\"}"`.

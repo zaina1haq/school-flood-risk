@@ -127,7 +127,10 @@ def test_no_forecast_for_tomorrow_is_explicit():
     r = point_query({"place_id": "sch:12111217"}, now=ON_14_DEC)
     if HAVE_RUN12:
         assert r["ok"] is False and r["error"]["code"] == "no_forecast"
-        assert r["error"]["details"]["latest_available"]["forecast_day"] in ("2026-12-12", "2026-12-13")
+        # the latest run on disk is described, never substituted: it is not a forecast for 15 Dec
+        # (16 Dec: a real Step 8.2 refresh can add newer runs, so the exact day is not fixed here)
+        latest = r["error"]["details"]["latest_available"]
+        assert latest["forecast_day"] != "2026-12-15" and latest["freshness_status"] in ("past", "today", "later")
 
 
 @needs_run12
