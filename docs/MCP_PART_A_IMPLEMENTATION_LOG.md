@@ -380,3 +380,7 @@ Reused: `src.grid.polygon_mask`, `cell_of`, `cell_center`; `src.schools.window_o
 ### Final addition (≈ 01:37)
 
 While checking the required test list for the review, "missing PCBS codes" was only covered by a count. Added `test_school_without_pcbs_code_is_reported_not_invented` to `tests/test_mcp_search.py` (247 schools without a code; NBL-1145 shows `pcbs_code: null` and the note). `tests/test_mcp_search.py`: **58 passed**; full suite **303 passed**.
+
+## Stage 4 — corrections of the independent review (15 Dec, on `integration-2026-12-15`)
+
+Findings F01–F10 of the independent review were corrected under Zaina's Stage 4 authorisation (F08 data part deferred until the PCBS files are received). Everything — finding, root cause, change, files, tests, results, compatibility — is in `docs/MCP_PART_A_FIXES.md`; the tool contract in `docs/MCP_TOOLS.md` was updated to match. Full suite after Stage 4: 444 collected, **428 passed, 0 failed, 16 skipped** (10 PCBS + 6 RAG data tests, skipped because the data were not received; not counted as passed).

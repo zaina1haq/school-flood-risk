@@ -19,7 +19,7 @@
 | M2d | Point / feature queries | `point_query` (any cell); `school_profile` (one school, Part B) | ◐ `point_query` ✅; `school_profile` ☐ (B) | Z | A / B | tools | NBL-1145 values = QGIS §3/§4/§8 |
 | M2e | Distance searches | `schools_near`: straight-line distances in EPSG:28191 | ✅ (14 Dec) | Z | A | tool | distances ± 1 m against an independent calculation |
 | M2f | Polygon intersections | (1) FHI / runoff cells inside a study area (`area_by_class`); (2) schools inside an area (`schools_in_area`, Part B); (3) governorates touched by an area (`resolve_study_area`); (4) area within / beyond X m of schools (G1, `area_by_class`) | ◐ (1) ✅ (3) ✅ (4) ✅; (2) ☐ (B) | Z | A (1, 3, 4) / B (2) | tools | Nablus 60,507 cells = QGIS §7; school counts = QGIS select by location |
-| M2g | Area calculation | m², dunums, km², % of the area with data, area without data / outside the grid | ✅ (14 Dec) | Z | A | `area_by_class` | Nablus class cells 0 / 1,505 / 14,380 / 34,777 / 9,845 |
+| M2g | Area calculation | m², dunums, km², % of the area with data, area without data / outside the grid | ✅ (14 Dec; denominators named and area outside the grid added 15 Dec, F05) | Z | A | `area_by_class`, `runoff_scenario`, `resolve_study_area` | Nablus class cells 0 / 1,505 / 14,380 / 34,777 / 9,845; edge square 9 km² drawn, 4.98 km² outside the grid |
 | M2h | Aggregation | group schools by directorate, FHI class, `runoff_status`; by locality only where a locality code exists (⚠ G4) | ☐ | Z | B | `aggregate` | counts = screening table; classes 189 / 100 / 33 / 1 |
 | M2i | Document retrieval | `search_documents` (RAG) | ☐ | B (index), Z (tool) | 7.1 → B | `src/rag.py` | right document and page in the top 3 for 8 of 10 test questions |
 | M2j | Structured results with units, sources, geometries | one response format: `simple` + `technical` blocks, units, field descriptions (English + Arabic), sources, CRS, forecast freshness, limitations, disclaimer, GeoJSON (WGS84) | ✅ for the 6 Part A tools | Z | A (defined), all tools | `mcp_server/responses.py`, `glossary.py` | a test checks the format of every tool result |
@@ -37,7 +37,7 @@
 | R-D | One pilot area; confirm access, coverage, fields, version and reuse before use | Nablus Governorate; every layer in `DATA_SOURCES.md` | ✅ | Both | done | docs | ✅ |
 | R-G | Report published geography, period, units, data type; explain when a smaller area needs finer data; show totals beside buffer results | PCBS tool and agent rules | ☐ | B / Z | 6.1, 9.1 | PCBS tool, prompts | PCBS acceptance queries |
 | R-C | Suitable CRS for distances and areas; state the units | EPSG:28191 everywhere; units in every result | ✅ (core and Part A tools) | Z | A | everywhere | QGIS-matched values |
-| R-T | Forecast must be tomorrow's, updated automatically (team requirement, 14 Dec) | Part A: forecast pointer, run discovery, freshness, cache reload, archived/missing handling; Step 8.2: automatic `refresh()` | ◐ Part A ✅ (pointer, discovery, freshness, cache reload, archived / missing); 8.2 ☐ | Z | A (prepared), 8.2 | `mcp_server/data.py`, `pipeline/` | an archived forecast is never returned as tomorrow's |
+| R-T | Forecast must be tomorrow's, updated automatically (team requirement, 14 Dec) | Part A: forecast pointer, run discovery, freshness, cache reload, archived/missing handling; shared R / Q bundle validator (15 Dec, F01); Step 8.2: automatic `refresh()` | ◐ Part A ✅ (pointer, discovery, freshness, cache reload, archived / missing; R and Q of different days or runs refused, 15 Dec); 8.2 ☐ | Z | A (prepared), 8.2 | `mcp_server/data.py`, `pipeline/` | an archived forecast is never returned as tomorrow's |
 | R-U | Usable by non-technical users (team requirement, 13–14 Dec) | `simple` / `technical` blocks, bilingual glossary, plain field descriptions, consistent errors | ◐ tools ✅ (simple / technical, glossary, bilingual errors); UI ☐ | Z (tools), B (UI) | A, 9.x | `responses.py`, `glossary.py` | acceptance rubric "limitation clarity" |
 
 ## 2. Acceptance testing and deliverables
@@ -91,7 +91,7 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | G8 | Comparison of schools / areas | agent calls the tools per item and builds a side-by-side table; never a combined score (T10) |
 | G9 ⚠ | No school flood-safety document in the RAG corpus | Basmala adds one if an authoritative document is found; otherwise "no matching passage" |
 | G10 | Simple / technical format, glossary, agent ↔ UI contract not written down | `docs/MCP_TOOLS.md` (Part A) |
-| G11 | Course briefs not filed; plan counted 11 tools | briefs in `docs/course/`; 12 tools (with `search_places`) |
+| G11 | Course briefs not filed; plan counted 11 tools | briefs in `docs/course/`; 13 tools (with `search_places`; `list_layers` and `describe_layer` are two tools — "12" corrected 15 Dec, finding F10.10) |
 
 ## Status of Part A components (updated 2026-12-14, end of Part A)
 
@@ -102,7 +102,8 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | G3 local geographic search | ✅ `search_places` (4,070 places) | `tests/test_mcp_search.py` |
 | G6 forecast refresh | ◐ Part A preparation ✅; `refresh()` (8.2) ☐ | `tests/test_mcp_data.py` |
 | G10 response format, glossary, contract | ✅ `docs/MCP_TOOLS.md` | — |
-| G11 briefs filed, 12 tools | ✅ | `docs/course/`, `docs/PLAN.md` |
+| G11 briefs filed, 13 tools | ✅ | `docs/course/`, `docs/PLAN.md` |
+| Stage 4 corrections (15 Dec): F01–F07, F09, F10 | ✅ on `integration-2026-12-15` (not yet committed); F08 data part ☐ (PCBS files) | `docs/MCP_PART_A_FIXES.md`, `tests/test_forecast_bundle.py`, `tests/test_mcp_stage4_fixes.py` |
 | G4, G5, G7, G8, G9 | ☐ (Part B / Basmala) | — |
 
 Details: `docs/MCP_PART_A_REVIEW.md` §14. Tests: 303 passed (14 Dec).

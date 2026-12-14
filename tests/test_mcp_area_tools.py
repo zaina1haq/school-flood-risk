@@ -50,7 +50,8 @@ def test_tomorrow_without_forecast_is_refused():
 
 def test_zero_runoff_is_not_called_safe():
     r = runoff_scenario(NABLUS, rain_mode="scenario", scenario_mm=10)
-    assert r["simple"]["pct_of_area_with_runoff"] == 0.0
+    assert r["simple"]["pct_of_valid_area_with_runoff"] == 0.0           # F05 rename (15 Dec)
+    assert r["simple"]["pct_of_whole_area_with_runoff"] == 0.0
     assert "does not guarantee" in r["simple"]["message_en"] and "لا يضمن" in r["simple"]["message_ar"]
     assert r["technical"]["summary"]["min_Ia_mm"] == 18.0
 

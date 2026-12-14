@@ -26,3 +26,16 @@ Listed with URL, licence and the pages used in `rag/corpus/manifest.json`. Downl
 | Shadeed, S. (2023). The potential use of the SCS-CN method to estimate extreme floods in the West Bank data-scarce catchments. An-Najah Univ. J. Res. - A 37(2), doi:10.35552/anujr.a.37.2.2104 | https://journals.najah.edu/media/journals/full_texts/3_yqwo4u3.pdf | open-access article; cited, not redistributed | all 16 pages |
 | FEMA (2010). FEMA P-424, Design Guide for Improving School Safety in Earthquakes, Floods, and High Winds | https://www.wbdg.org/FFC/DHS/femap424.pdf | U.S. federal publication, public domain | Chapter 5 "Making Schools Safe From Flooding", PDF pages 151–239 |
 | GADRRRES (2022). Comprehensive School Safety Framework 2022–2030 for Child Rights and Resilience in the Education Sector | https://gadrrres.net/files/cssf_2022-2030_en.pdf | free download; cited, not redistributed | all 30 pages |
+
+## Embedding model for the RAG index (added 15 Dec, integration review)
+
+| Item | Value |
+| --- | --- |
+| Model | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (`src/rag.py::MODEL`), ONNX version from the Hugging Face repository `Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q`, 384 dimensions, Arabic + English |
+| Library | `fastembed==0.9.1` (+ `onnxruntime==1.32.0`, `tokenizers==0.23.3`, `huggingface_hub==1.33.0` and the other pins in `requirements.txt`); `pypdf==6.17.0` reads the PDFs. Installed in the project `.venv` on 15 Dec; `pip check`: no broken requirements |
+| Size | about 0.22 GB (fastembed model list); `scripts/build_rag_index.py` says about 240 MB |
+| First use | **needs the internet once**: the first `TextEmbedding(...)` call (building the index, or the first `search_documents` query) downloads the model from Hugging Face. Without the model and without the internet, RAG search cannot run (the RAG tests then skip) |
+| Cache folder | `FASTEMBED_CACHE_PATH` if set, otherwise `%TEMP%\fastembed_cache` (fastembed `define_cache_dir`). `%TEMP%` can be emptied by Windows (Storage Sense, disk clean-up), which would force a new download |
+| Recommended | set a persistent folder **outside the repository** (the repository is in OneDrive, which would sync the model): `setx FASTEMBED_CACHE_PATH "%LOCALAPPDATA%\fastembed_cache"` (new terminals pick it up), then build the index or run one query once while online. Before the demonstration, check once with the network disconnected that a `search_documents` query still works |
+| Licence | Apache 2.0 according to the Hugging Face model card of the original model (to be re-checked on the ONNX repository when the model is first downloaded); not redistributed by the project (each machine downloads it) |
+| Not in Git | the model cache, `rag/corpus/*.pdf` and `rag/index/*` (`.gitignore`); the corpus and the index are shared through the team Drive folder |

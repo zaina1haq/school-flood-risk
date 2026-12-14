@@ -35,7 +35,8 @@ def check(name, r):
     if name == "resolve_study_area":
         assert s["technical"]["cells"] == 60507
     if name == "point_query":
-        assert s["technical"]["Q_mm"] == 25.289
+        assert round(s["technical"]["Q_mm"], 6) == 25.289474         # exact value kept (F07, 15 Dec)
+        assert s["simple"]["modelled_runoff"]["runoff_display"] == "25.289 mm"
     if name == "runoff_scenario":
         assert round(s["technical"]["summary"]["mean_Q_mm_exact"], 3) == 6.566
     if name == "area_by_class":

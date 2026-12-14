@@ -176,7 +176,8 @@ def test_cache_reloads_when_the_pointer_changes_or_a_file_is_rewritten(tmp_path)
     os.utime(f, (t, t))                                        # simulate a rewritten file
     Ra2, _ = data.run_grids(a)
     assert Ra2 is not Ra and np.array_equal(Ra2, Ra, equal_nan=True)   # reloaded
-    assert sum(1 for k in data._RUN_CACHE if k[0] == a.run_id) == 1   # old copy dropped
+    same_files = (str(f.resolve()), str((q_dir / "wb_Q_ecmwf_ifs_2026121106_for20261212.tif").resolve()))
+    assert sum(1 for k in data._RUN_CACHE if (k[0][0], k[1][0]) == same_files) == 1   # old copy dropped
 
 
 # ------------------------------------------------------------------ rain context (forecast vs scenario)
@@ -208,3 +209,135 @@ def test_forecast_context_and_missing_forecast():
     assert err is None and ctx.simple["forecast_day"] == "2026-12-13" and ctx.simple["is_tomorrow"]
     ctx, err = data.rain_context(now=utc("2026-12-14T08:00:00"), pointer_path="none.json")
     assert ctx is None and err[0] == "no_forecast" and "2026-12-13" in err[1]
+
+
+# ------------------------------------------------------------------ review fixes of 15 Dec (F01, F02, F10.1-F10.5)
+STEM12, STEM13 = "ecmwf_ifs_2026121106_for20261212", "ecmwf_ifs_2026121206_for20261213"
+
+
+def _copy_runs(tmp_path, stems=(STEM12, STEM13)):
+    """Copies of the two validated runs (the originals are never touched)."""
+    rain_dir, q_dir = tmp_path / "rain", tmp_path / "runoff"
+    rain_dir.mkdir(exist_ok=True)
+    q_dir.mkdir(exist_ok=True)
+    for stem in stems:
+        for ext in (".tif", ".json"):
+            shutil.copy(config.RAIN_OUT / f"wb_R_{stem}{ext}", rain_dir)
+            shutil.copy(config.RUNOFF_OUT / f"wb_Q_{stem}{ext}", q_dir)
+    return rain_dir, q_dir
+
+
+def _pointer(path, run_id, day, rain, q):
+    path.write_text(json.dumps({"run_id": run_id, "window_local_date": day,
+                                "rain_raster": str(rain), "runoff_raster": str(q)}))
+    return path
+
+
+@needs_runs
+def test_f01_pointer_with_rain_of_one_day_and_runoff_of_another_is_refused(tmp_path):
+    rain_dir, q_dir = _copy_runs(tmp_path)
+    p = _pointer(tmp_path / "p.json", RUN12, "2026-12-12",
+                 rain_dir / f"wb_R_{STEM12}.tif", q_dir / f"wb_Q_{STEM13}.tif")      # R 12 Dec + Q 13 Dec
+    run, problem = data.read_pointer(p)
+    assert run is None and "inconsistent" in problem and "made from" in problem
+    sel = data.select_forecast(now=utc("2026-12-11T15:00:00"), rain_dir=rain_dir, runoff_dir=q_dir, pointer_path=p)
+    assert sel["ok"] and sel["run"].found_by == "discovery" and "forecast_pointer_invalid" in sel["warnings"]
+    assert sel["run"].runoff_path.endswith(f"wb_Q_{STEM12}.tif")                     # the consistent pair
+
+
+@needs_runs
+def test_f01_discovery_skips_a_run_whose_runoff_belongs_to_another_day(tmp_path):
+    rain_dir, q_dir = _copy_runs(tmp_path)
+    for ext in (".tif", ".json"):                                                   # Q of 13 Dec under the 12 Dec name
+        shutil.copy(config.RUNOFF_OUT / f"wb_Q_{STEM13}{ext}", q_dir / f"wb_Q_{STEM12}{ext}")
+    problems = []
+    ids = [r.run_id for r in data.discover_runs(rain_dir, q_dir, problems)]
+    assert ids == [RUN13] and any(STEM12 in p and "made from" in p for p in problems)
+    sel = data.select_forecast(now=utc("2026-12-11T15:00:00"), rain_dir=rain_dir, runoff_dir=q_dir,
+                               pointer_path=tmp_path / "none.json")
+    assert sel["ok"] is False and sel["code"] == "no_forecast"                       # never served mixed
+    assert sel["details"]["skipped_runs"]
+
+
+@needs_runs
+def test_f01_runoff_metadata_that_disagrees_with_the_rain_is_refused(tmp_path):
+    rain_dir, q_dir = _copy_runs(tmp_path, (STEM12,))
+    qj = q_dir / f"wb_Q_{STEM12}.json"
+    meta = json.loads(qj.read_text(encoding="utf-8"))
+    meta["init_utc"] = "2026-12-10T06:00Z"                                         # another model run
+    qj.write_text(json.dumps(meta), encoding="utf-8")
+    problems = []
+    assert data.discover_runs(rain_dir, q_dir, problems) == [] and "init_utc" in problems[0]
+
+
+@needs_runs
+def test_f10_2_pointer_without_rain_metadata_is_not_reconstructed(tmp_path):
+    rain_dir, q_dir = _copy_runs(tmp_path, (STEM12,))
+    (rain_dir / f"wb_R_{STEM12}.json").unlink()
+    p = _pointer(tmp_path / "p.json", RUN12, "2026-12-12", rain_dir / f"wb_R_{STEM12}.tif", q_dir / f"wb_Q_{STEM12}.tif")
+    run, problem = data.read_pointer(p)
+    assert run is None and "metadata file missing" in problem
+
+
+@needs_runs
+def test_f10_2_pointer_run_id_must_match_the_metadata(tmp_path):
+    rain_dir, q_dir = _copy_runs(tmp_path, (STEM12,))
+    p = _pointer(tmp_path / "p.json", "made_up_run", "2026-12-12", rain_dir / f"wb_R_{STEM12}.tif", q_dir / f"wb_Q_{STEM12}.tif")
+    run, problem = data.read_pointer(p)
+    assert run is None and "run_id" in problem
+
+
+@needs_runs
+def test_f10_1_corrupt_metadata_does_not_hide_the_other_runs(tmp_path):
+    rain_dir, q_dir = _copy_runs(tmp_path)
+    (rain_dir / f"wb_R_{STEM12}.json").write_text("{ not json", encoding="utf-8")
+    problems = []
+    assert [r.run_id for r in data.discover_runs(rain_dir, q_dir, problems)] == [RUN13]
+    assert "unreadable" in problems[0]
+    sel = data.select_forecast(now=utc("2026-12-12T13:00:00"), rain_dir=rain_dir, runoff_dir=q_dir,
+                               pointer_path=tmp_path / "none.json")
+    assert sel["ok"] and sel["run"].run_id == RUN13 and "forecast_runs_skipped" in sel["warnings"]
+
+
+@needs_runs
+def test_f10_3_latest_available_is_the_newest_run_even_with_an_older_pointer(tmp_path):
+    rain_dir, q_dir = _copy_runs(tmp_path)
+    p = _pointer(tmp_path / "p.json", RUN12, "2026-12-12", rain_dir / f"wb_R_{STEM12}.tif", q_dir / f"wb_Q_{STEM12}.tif")
+    sel = data.select_forecast(now=utc("2026-12-14T08:00:00"), rain_dir=rain_dir, runoff_dir=q_dir, pointer_path=p)
+    assert sel["ok"] is False and sel["details"]["latest_available"]["forecast_day"] == "2026-12-13"
+
+
+@needs_runs
+def test_f10_5_same_run_id_in_two_folders_gets_two_cache_entries(tmp_path):
+    d1, d2 = tmp_path / "a", tmp_path / "b"
+    d1.mkdir(); d2.mkdir()
+    r1, q1 = _copy_runs(d1, (STEM12,))
+    r2, q2 = _copy_runs(d2, (STEM12,))
+    a = data.discover_runs(r1, q1)[0]
+    b = data.discover_runs(r2, q2)[0]
+    assert a.run_id == b.run_id and a.file_key() != b.file_key()
+    Ra, _ = data.run_grids(a)
+    Rb, _ = data.run_grids(b)
+    assert Ra is not Rb and len(data._RUN_CACHE) == 2
+
+
+@needs_runs
+@pytest.mark.parametrize("kwargs, code", [
+    (dict(forecast_date="2026-12-12", run_id=RUN13), "invalid_input"),     # F02: run of 13 Dec, date 12 Dec
+    (dict(forecast_date="12/12/2026"), "invalid_input"),
+    (dict(forecast_date="tomorrow"), "invalid_input"),
+    (dict(forecast_date="2026-02-30"), "invalid_input"),
+    (dict(run_id=""), "invalid_input"),
+])
+def test_f02_contradictory_or_malformed_forecast_requests(kwargs, code):
+    sel = data.select_forecast(now=utc("2026-12-14T08:00:00"), pointer_path="none.json", **kwargs)
+    assert sel["ok"] is False and sel["code"] == code
+    ctx, err = data.rain_context(now=utc("2026-12-14T08:00:00"), pointer_path="none.json", **kwargs)
+    assert ctx is None and err[0] == "invalid_input"
+
+
+@needs_runs
+def test_f02_compatible_date_and_run_id_are_accepted():
+    sel = data.select_forecast(forecast_date="2026-12-13", run_id=RUN13, now=utc("2026-12-14T08:00:00"),
+                               pointer_path="none.json")
+    assert sel["ok"] and sel["run"].run_id == RUN13 and "forecast_archived" in sel["warnings"]

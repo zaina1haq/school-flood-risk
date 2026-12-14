@@ -52,6 +52,8 @@ ERROR_CODES = {
     "no_results": "The query is valid but finds nothing (e.g. no school within the distance).",
     "too_large": "The requested output is larger than the allowed limit.",
     "data_unavailable": "A required local dataset is missing on this machine.",
+    "internal_error": "An unexpected failure inside the tool; no result was produced (the details "
+                      "are kept out of the answer). Not a data gap and not 'no flood'.",
 }
 
 # ---------------------------------------------------------------------------------------
@@ -154,6 +156,37 @@ CRS_INFO = {"analysis": config.CRS, "analysis_name": "Palestine 1923 / Palestine
 
 
 # ---------------------------------------------------------------------------------------
+# Display of runoff depths in simple outputs (finding F07, approved 15 Dec). PRESENTATION ONLY:
+# no new threshold. A positive Q below the display precision is shown as "< 0.001 mm" instead of
+# being rounded to 0; technical outputs keep the full-precision value. Q = 0 stays "0 mm".
+MM_DISPLAY_DECIMALS = 3
+MM_DISPLAY_MIN = 10.0 ** -MM_DISPLAY_DECIMALS
+
+
+def mm_value(q):
+    """Number for a simple output: rounded to 3 decimals, but a positive value is never rounded to 0."""
+    if q is None:
+        return None
+    q = float(q)
+    if math.isnan(q) or math.isinf(q):
+        return None
+    if 0 < q < MM_DISPLAY_MIN:
+        return q
+    return round(q, MM_DISPLAY_DECIMALS)
+
+
+def mm_display(q, lang: str = "en"):
+    """Text for a simple output: '0 mm', '< 0.001 mm', '25.289 mm' (Arabic: 'مم'); None for NoData."""
+    v = mm_value(q)
+    if v is None:
+        return None
+    unit = "mm" if lang == "en" else "مم"
+    if 0 < v < MM_DISPLAY_MIN:
+        return f"< {MM_DISPLAY_MIN:.{MM_DISPLAY_DECIMALS}f} {unit}"
+    return f"{v:g} {unit}"
+
+
+# ---------------------------------------------------------------------------------------
 def clean(v):
     """Make a value JSON-safe: numpy -> Python, NaN/inf -> None, dates -> ISO text."""
     if isinstance(v, dict):
@@ -172,6 +205,16 @@ def clean(v):
     if isinstance(v, (datetime, date)):
         return v.isoformat()
     return v
+
+
+def public_path(path) -> str:
+    """Path as shown to a client (F10.12): relative to the project folder, never the user's home path."""
+    from pathlib import Path
+    p = Path(path)
+    try:
+        return p.resolve().relative_to(config.ROOT).as_posix()
+    except (ValueError, OSError):
+        return p.name
 
 
 def source(key: str, date_override: str | None = None) -> dict:

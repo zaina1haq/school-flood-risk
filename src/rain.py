@@ -231,14 +231,48 @@ def fetch_run(lattice: pd.DataFrame, day: date | None = None, archive=config.RAI
 
 # --- 3. Rebuild from the archive (offline) -----------------------------------
 
+def window_problem(times, values, start: datetime, end: datetime) -> str | None:
+    """Why the hourly series cannot give the window total, or None if it can (finding F03, 15 Dec).
+
+    The window (start, end] uses the stamps start+1h, start+2h, ..., end (precipitation stamped T
+    is the total of the PRECEDING hour, T-1h..T). Because start and end are the UTC times of two
+    local midnights, the expected list has 23, 24 or 25 stamps on daylight-saving days by itself.
+    The series must contain EXACTLY these stamps, each once, with a finite value >= 0. Counting
+    stamps is not enough: a duplicated stamp could hide a missing hour.
+    """
+    if len(times) != len(values):
+        return "times and values differ in length"
+    try:
+        t = pd.to_datetime(pd.Series(list(times)), format="%Y-%m-%dT%H:%M")
+    except (ValueError, TypeError):
+        return "a time stamp cannot be read"
+    if t.isna().any():
+        return "a time stamp is missing"
+    t = t.dt.tz_localize("UTC")
+    if t.duplicated().any():
+        return "duplicate time stamps"
+    expected = pd.date_range(start + timedelta(hours=1), end, freq="h")
+    sel = ((t > start) & (t <= end)).to_numpy()
+    got = pd.DatetimeIndex(t[sel]).sort_values()
+    if len(got) != len(expected) or not (got == expected).all():
+        missing = len(expected.difference(got))
+        extra = len(got.difference(expected))
+        return f"window stamps differ from the expected hourly stamps ({missing} missing, {extra} unexpected)"
+    v = pd.to_numeric(pd.Series(list(values), dtype="object"), errors="coerce").to_numpy(dtype="float64")[sel]
+    if not np.isfinite(v).all():
+        return "missing or non-numeric value in the window"
+    if (v < 0).any():
+        return "negative precipitation in the window"
+    return None
+
+
 def window_sum(times, values, start: datetime, end: datetime) -> float:
-    """Sum of hourly values stamped in (start, end]. NaN if any hour is missing."""
-    t = pd.to_datetime(pd.Series(times)).dt.tz_localize("UTC")
-    v = pd.to_numeric(pd.Series(values, dtype="object"), errors="coerce")
-    sel = (t > start) & (t <= end)
-    expected = int((end - start) / timedelta(hours=1))
-    if sel.sum() != expected or v[sel].isna().any():
+    """Sum of hourly values stamped in (start, end]. NaN unless the series passes `window_problem`."""
+    if window_problem(times, values, start, end) is not None:
         return float("nan")
+    t = pd.to_datetime(pd.Series(list(times)), format="%Y-%m-%dT%H:%M").dt.tz_localize("UTC")
+    sel = ((t > start) & (t <= end)).to_numpy()
+    v = pd.to_numeric(pd.Series(list(values), dtype="object"), errors="coerce").to_numpy(dtype="float64")
     return float(v[sel].sum())
 
 

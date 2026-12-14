@@ -196,8 +196,15 @@ def test_partial_coverage_is_warned():
 def test_study_area_and_result_structure():
     r = resolve_study_area({"type": "study_area"})
     # union of cells with S or FHI data = 563,636; both valid = 561,860 (S 563,470, FHI 562,026)
-    assert r["ok"] and r["technical"]["cells"] == 563636 and r["technical"]["valid_cells"] == 561860
-    assert "partial_coverage" in r["warnings"] and r["simple"]["coverage_status"] == "ok"
+    # F04 (15 Dec): coverage is per layer; the study area itself is fully covered by S or FHI
+    t = r["technical"]
+    assert r["ok"] and t["cells"] == 563636 and t["valid_cells"] == 563636 and t["coverage_layer"] == "any"
+    assert t["coverage_by_layer"]["FHI"]["valid_cells"] == 562026
+    assert t["coverage_by_layer"]["S"]["valid_cells"] == 563470
+    assert t["coverage_by_layer"]["FHI"]["nodata_cells_in_study_area"] == 1610
+    assert t["coverage_by_layer"]["S"]["nodata_cells_in_study_area"] == 166
+    assert {"fhi_nodata_cells_in_area", "soil_nodata_cells_in_area"} <= set(r["warnings"])
+    assert "partial_coverage" not in r["warnings"] and r["simple"]["coverage_status"] == "ok"
     assert {s["key"] for s in r["sources"]} >= {"codab", "S", "fhi"}
     assert r["units"]["area_dunum"].startswith("dunum")
     assert "cell_100m" in [l["key"] for l in r["limitations"]]

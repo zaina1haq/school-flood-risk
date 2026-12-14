@@ -142,6 +142,7 @@ def search_places(query: str, kinds=None, governorate: str | None = None, mode: 
         rec = place_record(ix.places.loc[m["place_id"]])
         rec["technical"].update(match_type=m["match_type"], score=m["score"], matched_name=m["matched_name"])
         rec["simple"]["certain"] = m["match_type"] == "exact"
+        rec["simple"]["match_quality"] = m["match_quality"]
         recs.append(rec)
         f = _feature(rec, {"match_type": m["match_type"]})
         if f:
@@ -152,7 +153,8 @@ def search_places(query: str, kinds=None, governorate: str | None = None, mode: 
         warnings.append("some_results_outside_coverage")
     if any(x["technical"]["geometry_type"] == "unlocated" for x in recs):
         warnings.append("some_results_without_location")
-    if r["n_total"] > len(recs):
+    c = r["counts"]
+    if c["truncated"]:                       # F09: only when results of the displayed kind were cut
         warnings.append("more_results_not_shown")
     meta = ix.meta or {}
     used = {x["technical"]["source"] for x in recs} | {"geonames" for x in recs if x["technical"]["linked_to"]}
@@ -162,11 +164,17 @@ def search_places(query: str, kinds=None, governorate: str | None = None, mode: 
     limitations = ["named_points"] if any(x["technical"]["geometry_type"] != "polygon" for x in recs) else []
     return ok(TOOL, q_echo,
               {"resolution": r["resolution"], "message_en": en, "message_ar": ar,
-               "results": [x["simple"] for x in recs], "n_found": r["n_total"]},
+               "results": [x["simple"] for x in recs], **{k: c[k] for k in (
+                   "n_exact", "n_variant", "n_approximate", "n_candidates", "n_displayed", "truncated",
+                   "n_not_displayed_lower_quality", "displayed_scope")}},
               {"query_normalized": r["query_normalized"], "results": [x["technical"] for x in recs],
                "gazetteer_built": meta.get("built_local"), "governorate_filter_pcode": adm2,
                "match_rule": "only an exact match can resolve a place on its own; variant, prefix, word and "
-                             "fuzzy matches must be confirmed by the user"},
+                             "fuzzy matches must be confirmed by the user",
+               "count_rule": "exact = equal after normalisation; variant = same transliteration skeleton; "
+                             "approximate = prefix, word or fuzzy; when a place is resolved or ambiguous only the "
+                             "exact matches are displayed and the others are counted in "
+                             "n_not_displayed_lower_quality; truncated = displayed kind cut by the limit"},
               units={"link_distance_m": "m", "x": "m (EPSG:28191)", "y": "m (EPSG:28191)",
                      "lat": "degrees (EPSG:4326)", "lon": "degrees (EPSG:4326)"},
               fields=["named_point", "governorate", "distance_m"],

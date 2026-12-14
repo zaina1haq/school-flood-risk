@@ -1,6 +1,7 @@
 # MCP tools — Part A
 
-**Status:** Part A tools implemented 2026-12-14 (Asia/Hebron); 6 of the 12 planned tools. Part B (`list_layers`, `describe_layer`, `school_profile`, `schools_in_area`, `aggregate`, `pcbs_indicator`, `search_documents`) is not started.
+**Status:** Part A tools implemented 2026-12-14 (Asia/Hebron); 6 of the 13 planned tools (the plan table has 12 rows because `list_layers` and `describe_layer` share one row; they are two tools). Part B (`list_layers`, `describe_layer`, `school_profile`, `schools_in_area`, `aggregate`, `pcbs_indicator`, `search_documents`) is not started.
+**Corrections of 15 Dec (Stage 4, findings F01–F10 of the independent review):** see `docs/MCP_PART_A_FIXES.md`. The contract below includes them: layer-specific coverage (F04), named denominators (F05), all/displayed school summaries (F06), `< 0.001 mm` display (F07), search counts (F09), `distance_basis`, `internal_error`, one location form, CRS spellings (F10).
 **Code:** `mcp_server/` · **Tests:** `tests/test_mcp_*.py` · **Build log:** `docs/MCP_PART_A_IMPLEMENTATION_LOG.md`
 
 This file is the contract between the tools, the agent (Step 9.1) and the website (Step 9.2). Every number a user sees comes from these tools, which wrap the validated project code in `src/`. The language model never computes a number.
@@ -53,12 +54,13 @@ A failed call returns `{ok: false, tool, schema_version, query, error: {code, me
 | `unknown_place` | no match in the gazetteer | ask for another spelling / a nearby place |
 | `ambiguous_place` | several places, or only uncertain matches; `candidates` listed | ask the user to choose (one question) |
 | `needs_radius` | a named point or a point without a distance | ask for a distance; never choose one |
-| `outside_coverage` | outside the West Bank data grid (e.g. Gaza) | say the data cover the West Bank only |
-| `no_data` | a NoData cell (never shown as 0) | say there are no data there |
+| `outside_coverage` | no cell with any flood data: outside the grid or outside the West Bank data (e.g. Gaza) | say the data cover the West Bank only |
+| `no_data` | a NoData cell, or an area inside the study area where the layer the tool needs has no value (F04; never shown as 0) | say there are no data for that layer there |
 | `no_forecast` | no run for the requested day (default: tomorrow); `details.latest_available` describes the newest run | say so; offer the archived day only if the user wants it |
 | `no_results` | valid question, nothing found (e.g. no school within the distance) | say so, with the reason given |
 | `too_large` | map geometry above the size limit | offer a smaller area or the numbers without the map |
-| `data_unavailable` | a local dataset is missing, or a locality has no verified location | say what is missing |
+| `data_unavailable` | a local dataset is missing (named relative to the project folder; no local home path is shown), or a locality has no verified location | say what is missing |
+| `internal_error` | an unexpected software failure (F10.12); a generic message, no exception text or path | say the tool failed; never read it as "no data" or "no flood" |
 
 ### 2.3 Area descriptor (input of `resolve_study_area`, `runoff_scenario`, `area_by_class`)
 
@@ -67,13 +69,15 @@ A failed call returns `{ok: false, tool, schema_version, query, error: {code, me
 | governorate | `{"type":"governorate","name":"نابلس"}` or `{"type":"governorate","pcode":"PSE.001.004"}` | COD-AB polygon; no radius allowed |
 | place name + distance | `{"type":"name","name":"بيت فوريك","radius_m":1000}` | name must resolve to exactly one place (`search_places` rules) |
 | place id + distance | `{"type":"place","place_id":"gn:284339","radius_m":1000}` | id from `search_places`; a governorate id gives the polygon |
-| point + distance | `{"type":"point","lat":32.2,"lon":35.3,"radius_m":500}` or `{"type":"point","x":174211,"y":180788,"radius_m":500}` | x / y in EPSG:28191 |
-| drawn polygon | `{"type":"polygon","geojson":{…},"crs":"EPSG:4326"}` | Polygon / MultiPolygon, Feature or a one-feature collection; `crs` EPSG:4326 (default) or EPSG:28191; ≤ 10,000 vertices; self-crossing shapes are rejected, not repaired |
+| point + distance | `{"type":"point","lat":32.2,"lon":35.3,"radius_m":500}` or `{"type":"point","x":174211,"y":180788,"radius_m":500}` | x / y in EPSG:28191; lat/lon **or** x/y, not both (F10.13) |
+| drawn polygon | `{"type":"polygon","geojson":{…},"crs":"EPSG:4326"}` | Polygon / MultiPolygon, Feature or a one-feature collection; `crs` EPSG:4326 (default) or EPSG:28191, any letter case; `OGC:CRS84` and the URN forms are accepted as EPSG:4326 (F10.14); any other CRS → `invalid_input`; ≤ 10,000 vertices; self-crossing shapes are rejected, not repaired |
 | whole study area | `{"type":"study_area"}` | all cells with S or FHI data (563,636 cells) |
 
 **Cell rule (A3):** a 100 m cell belongs to an area when its **centre** lies inside. Circles use the exact distance (centre of cell to centre point ≤ radius). Around a **school** the centre point is the centre of the school's cell, so 250 m / 500 m = the 21 / 81 cells of I2. Around other points the point itself is the centre. `radius_m`: 0 < r ≤ 20,000 m (input check only).
 
-**Coverage:** valid cells = cells where S and FHI both have data. No valid cell → `outside_coverage`; fewer than all → warning `partial_coverage` with the share; status `ok` (≥ 80 %), `partial` (50–80 %), `insufficient` (< 50 %) as A4. Areas are reported from cells (`area_km2`, `area_dunum`, 1 dunum = 1,000 m²) and, in `technical`, from the geometry (`area_geometry_km2`).
+**Coverage (layer-specific, F04, approved 15 Dec):** each tool counts the cells valid for the layer it needs: `area_by_class` → FHI; `runoff_scenario` → soil storage S (then R and Q); `resolve_study_area` → S or FHI. The headline `data_coverage_pct` / `coverage_status` (`coverage_layer` says which layer) is that share; `fhi_coverage_pct` and `soil_coverage_pct` are always given as well, and `technical.coverage_by_layer` has the counts (`valid_cells`, `nodata_cells_in_study_area`). No cell with any flood data → `outside_coverage`; cells in the study area but none with the needed layer → `no_data`; fewer than all → warning `partial_coverage`; `resolve_study_area` adds `fhi_nodata_cells_in_area` / `soil_nodata_cells_in_area`. Status `ok` (≥ 80 %), `partial` (50–80 %), `insufficient` (< 50 %) as A4. West Bank: 1,610 cells have S but no FHI, 166 have FHI but no S.
+
+**Areas (F05):** `area_km2` / `area_dunum` (1 dunum = 1,000 m²) count whole 100 m cells (cell-centre rule); `area_geometry_km2` is the exact area of the drawn shape or circle (they differ, most for small areas: 250 m circle = 0.196 km², 21 cells = 0.21 km²); `technical.area_geometry_outside_grid_km2` is the part of the shape outside the data grid (not counted in any cell); `study_area_cells` / `cells_outside_study_area` split the cells inside the grid.
 
 ### 2.4 Rain input (`point_query`, `runoff_scenario`, `schools_near`)
 
@@ -84,11 +88,15 @@ A failed call returns `{ok: false, tool, schema_version, query, error: {code, me
 | `rain_mode="scenario"` + `scenario_mm` | hypothetical: the same rain on every cell; 0–500 mm (input check, not a hazard threshold) |
 | `rain_mode="none"` | `schools_near` only: susceptibility without rain |
 
-Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast_latest.json` (written by Step 8.2) is read on every call and preferred if valid; otherwise runs are discovered from their metadata. **Without a run for tomorrow the answer is `no_forecast`, never an older run.** Runs without a local forecast day (pre-T11 format) are ignored. Rasters are cached by run id and file modification time, so a refreshed run is picked up without restarting the server. Forecast and scenario arguments cannot be mixed (`invalid_input`).
+Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast_latest.json` (written by Step 8.2) is read on every call and preferred if valid; otherwise runs are discovered from their metadata. **Without a run for tomorrow the answer is `no_forecast`, never an older run.** Runs without a local forecast day (pre-T11 format) are ignored. Forecast and scenario arguments cannot be mixed (`invalid_input`).
+
+**Forecast bundle check (F01, F10.1–F10.5, 15 Dec):** every R / Q pair — from the pointer or from discovery — passes the shared validator `src/forecast_bundle.py::validate_bundle` (also used by `src.schools.screening_for_run`): both rasters exist and are on the master grid in EPSG:28191; both metadata files exist; Q's `R_source` names this R file; both name the same `window_local_date`; and every provenance field present in both (`run_id`, `model`, `init_utc`, window start / end / hours, `timezone`) is equal. The pointer must also agree with the metadata (date and run id); it never fills in missing metadata. A run whose metadata is unreadable or inconsistent is skipped and listed in `details.skipped_runs` (warning `forecast_runs_skipped`); the other runs stay usable. `latest_available` is the newest by (day, initialisation time). Rasters are cached by file identity (resolved path, modification time in ns, size), so a refreshed or replaced file is picked up without restarting the server.
+
+**`forecast_date` + `run_id` (F02):** `forecast_date` must be a real calendar date `YYYY-MM-DD`; `run_id` must not be empty; if both are given they must name the same day, otherwise `invalid_input` ("run_id and forecast_date name different days").
 
 ### 2.5 Warning codes
 
-`partial_coverage`, `includes_latrun_no_mans_land`, `cells_outside_governorates`, `forecast_archived`, `forecast_today`, `forecast_later`, `forecast_pointer_invalid`, `partial_nodata`, `neighbourhood_partial_coverage`, `schools_outside_nablus_not_in_layer`, `outside_school_layer_coverage`, `fhi_nodata_cells_in_area`, `some_results_outside_coverage`, `some_results_without_location`, `more_results_not_shown`.
+`partial_coverage`, `includes_latrun_no_mans_land`, `cells_outside_governorates`, `forecast_archived`, `forecast_today`, `forecast_later`, `forecast_pointer_invalid`, `forecast_runs_skipped`, `partial_nodata`, `neighbourhood_partial_coverage`, `schools_outside_nablus_not_in_layer`, `outside_school_layer_coverage`, `fhi_nodata_cells_in_area`, `soil_nodata_cells_in_area`, `some_results_outside_coverage`, `some_results_without_location`, `more_results_not_shown` (only when results of the displayed kind were cut by `limit`, F06 / F09).
 
 ### 2.6 Limitation keys (texts in `responses.py`, English + Arabic)
 
@@ -99,6 +107,8 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
 - FHI class (static susceptibility) and modelled runoff are separate blocks; no combined score, no probability, no risk or safety class (T10).
 - The only runoff boundary is Q > 0, i.e. R > Ia = 0.2 S (T4, T13). FHI classes use the approved breaks 3.77 / 4.63 / 5.13 / 5.65 after rounding to 2 decimals (T2).
 - NoData is never 0 (T5). Runoff is described as "computed in / near a cell", never as "reaching a school" (no routing, T15).
+- Every percentage names its base (F05): `pct_of_valid_area_*` = of the cells with data; `pct_of_whole_area_*` = of all the area's cells; `pct_of_area_with_data`. Cells without data are unknown, never counted as "no runoff" or as a class.
+- Runoff depth display (F07, presentation only, no threshold): `simple` gives runoff rounded to 3 decimals, but a positive Q below 0.001 mm is shown as `"< 0.001 mm"` (`*_display` fields, Arabic `"< 0.001 مم"`) and its number is never rounded to 0; `technical` keeps the full-precision values (R, S, Ia, R − Ia, Q, I2 means and maxima). The runoff status (Q > 0) is unchanged.
 - No radius, distance or rain amount is ever chosen for the user.
 
 ### 2.8 How the agent and the website use the results
@@ -124,7 +134,7 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
 | `mode` | `search` \| `autocomplete` | no (search) | autocomplete = prefix suggestions |
 | `limit` | integer | no (10) | 1–50 |
 
-**Output:** `simple.resolution` = `resolved` / `ambiguous` / `needs_confirmation` / `suggestions`; `simple.results[]` with `place_id`, `kind` (+ English / Arabic label), names, governorate, `what_it_is_en/ar` (area with a boundary / point without a boundary / known but no verified location / outside the study area), `in_study_area`, `in_school_layer_coverage`, `certain`; `technical.results[]` with geometry type, coordinates (WGS84 and EPSG:28191), source, source id and date, PCBS code, school id, GeoNames feature code, link status, match type and score; `geometry` = points of the places that have a location.
+**Output:** `simple.resolution` = `resolved` / `ambiguous` / `needs_confirmation` / `suggestions`; `simple.results[]` with `place_id`, `kind` (+ English / Arabic label), names, governorate, `what_it_is_en/ar` (area with a boundary / point without a boundary / known but no verified location / outside the study area), `in_study_area`, `in_school_layer_coverage`, `certain`, `match_quality` (`exact` / `variant` / `approximate`); counts (F09): `n_exact` (equal after normalisation), `n_variant` (same transliteration skeleton), `n_approximate` (prefix, word, fuzzy), `n_candidates`, `n_displayed`, `truncated`, `n_not_displayed_lower_quality`, `displayed_scope` — when a place is resolved or ambiguous only its exact matches are listed and the lower-quality candidates are counted, not called "more results" (the field `n_found` was removed); `technical.results[]` with geometry type, coordinates (WGS84 and EPSG:28191), source, source id and date, PCBS code, school id, GeoNames feature code, link status, match type and score; `geometry` = points of the places that have a location.
 
 **Data:** `data/processed/gazetteer/gazetteer.csv` built by `scripts/build_gazetteer.py` from COD-AB ADM2 (17 polygons), MoE schools 2015 (2,359 points), MoE locality names + PCBS codes (422), GeoNames PS populated places (1,272, CC BY 4.0, snapshot of 2026-12-13). PCBS locality polygons are not used (not verified).
 
@@ -146,7 +156,9 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
   "message_ar": "تم العثور على مكان واحد: بيت فوريك (مدينة أو بلدة أو قرية (GeoNames)).",
   "results": [{"place_id": "gn:284339", "kind": "populated_place", "name_ar": "بيت فوريك", "name_en": "Bayt Fūrīk",
                "governorate_en": "Nablus", "what_it_is_en": "a point without a boundary: give a distance (e.g. 500 m) to analyse around it",
-               "in_study_area": true, "in_school_layer_coverage": true, "certain": true}], "n_found": 2}}
+               "in_study_area": true, "in_school_layer_coverage": true, "certain": true, "match_quality": "exact"}],
+  "n_exact": 1, "n_variant": 0, "n_approximate": 1, "n_candidates": 2, "n_displayed": 1, "truncated": false,
+  "n_not_displayed_lower_quality": 1, "displayed_scope": "exact matches only"}}
 ```
 
 **Website:** search box with autocomplete (`mode="autocomplete"` while typing); a choice list for `ambiguous`; place pins on the map.
@@ -156,7 +168,7 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
 **Purpose / why:** one checked "where" for every area question: size, coverage and governorates before any analysis. **Requirement:** M2c, M2f (3), M2g, R-C, R-F.
 
 **Input:** `area` (area descriptor, §2.3).
-**Output:** `simple`: label, `area_km2`, `area_dunum`, `data_coverage_pct`, `coverage_status`, governorates with share, message. `technical`: cells, valid cells, cell and geometry areas, cells outside governorates, Latrun cells, centre and radius, notes, place details. `query.area_normalized` for reuse. `geometry`: outline (simplified by 20 m for display only).
+**Output:** `simple`: label, `area_km2`, `area_dunum`, `area_geometry_km2`, `data_coverage_pct` (S or FHI), `fhi_coverage_pct`, `soil_coverage_pct`, `coverage_status`, governorates with share, message. `technical`: cells, valid cells, `study_area_cells`, `cells_outside_study_area`, `coverage_by_layer`, cell and geometry areas, `area_geometry_outside_grid_km2`, `area_rule`, cells outside governorates, Latrun cells, centre and radius, notes, place details. The descriptor can be reused by `runoff_scenario` and `area_by_class`; `schools_near` takes a location, not an area descriptor (F10.8). `query.area_normalized` for reuse. `geometry`: outline (simplified by 20 m for display only).
 **Data / functions:** COD-AB, S and FHI rasters, gazetteer; `areas.resolve`, `coverage`, `require_coverage`, `display_geometry`; reuses `src.grid.polygon_mask`, `cell_of`, `cell_center`.
 **Errors:** `invalid_input`, `needs_radius`, `ambiguous_place`, `unknown_place`, `outside_coverage`, `too_large` (> 10,000 vertices), `data_unavailable`.
 **Limitations:** `cell_100m` (+ `named_points`, `school_point`).
@@ -177,18 +189,18 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
 
 **Purpose / why:** "what do the data say here?" for a clicked point, a school or a named place. **Requirement:** M2d, M4 (point lookup), R-T, R-U.
 
-**Inputs:** `location` (`{lat, lon}`, `{x, y}` in EPSG:28191, `{place_id}` or `{name}`), rain arguments (§2.4).
+**Inputs:** `location` — exactly one form: `{lat, lon}`, `{x, y}` in EPSG:28191, `{place_id}` or `{name}`; several forms at once → `invalid_input` (F10.13); rain arguments (§2.4).
 **Output:**
 - `simple.static_susceptibility`: FHI class 1–5 with English / Arabic label, FHI value, meaning;
-- `simple.modelled_runoff`: runoff status (T13) with a short label and a sentence, rain, "soil holds first" (Ia), runoff Q, share of cells with runoff within 250 / 500 m;
+- `simple.modelled_runoff`: runoff status (T13) with a short label and a sentence, rain, "soil holds first" (Ia), runoff Q (`runoff_mm`, `runoff_display`, `runoff_display_ar`, F07), share of cells with runoff within 250 / 500 m;
 - `simple.rain_source`: forecast day, "is tomorrow", freshness label, or scenario label;
-- `technical`: row / col, cell centre, S, Ia, R, R − Ia, Q, I2 blocks (mean / max Q, % with runoff, valid cells, coverage), data status, rules;
+- `technical`: row / col, cell centre, S, Ia, R, R − Ia, Q (full precision, F07), I2 blocks (mean / max Q, % with runoff, valid cells, coverage), data status, rules;
 - `geometry`: query point + outline of its 100 m cell.
 
 **Data / functions:** S, FHI, forecast or scenario R and Q; `resolve_location`, `cell_report` = `src.schools.i1_values` + `neighbourhood_stats` + `src.screening.runoff_status` (the Step 5.1 / T13 code).
 **Errors:** `invalid_input` (also a governorate given as a point), `ambiguous_place`, `unknown_place`, `outside_coverage`, `no_data`, `no_forecast`, `data_unavailable`.
 **Limitations:** `static_vs_forecast`, `no_routing`, `no_drainage`, `dry_soil_S`, `not_validated`, `cell_100m` + forecast (`rain_9km`, `no_intensity`, `single_run`, `archived_forecast`) or `scenario_hypothetical` + `school_point` / `named_points`.
-**Validation:** NBL-1145 = QGIS §5.1 (cell 365/356, FHI 6.99 class 5, S 90, Ia 18, R 0.9 mm on 12 Dec, Q 25.289 mm at 80 mm); all 323 schools of the Step 5.1 tables reproduced.
+**Validation:** NBL-1145 = QGIS §5.1 (cell 365/356, FHI 6.99 class 5, S 90, Ia 18, R 0.9 mm on 12 Dec, Q 25.289474 mm at 80 mm); all 323 schools of the Step 5.1 tables reproduced. At 18.1 mm: Q ≈ 0.000111 mm, status `runoff_at_school`, shown as `"< 0.001 mm"` (F07).
 
 **Examples:** "هل يتوقع جريان عند مدرسة NBL-1145 غدًا؟" / "Is runoff expected at school NBL-1145 tomorrow?". Asked on 11 Dec (forecast for 12 Dec):
 
@@ -200,7 +212,7 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
   "modelled_runoff": {"status": "no_modelled_runoff",
    "status_en": "No runoff computed within 500 m (not a guarantee of safety)",
    "explanation_en": "No runoff is computed in this cell or within 500 m. This does NOT guarantee safety: water from upslope, wadis or streets and blocked drains are not modelled.",
-   "rain_mm": 0.9, "soil_holds_first_mm": 18.0, "runoff_mm": 0.0}}}
+   "rain_mm": 0.9, "soil_holds_first_mm": 18.0, "runoff_mm": 0.0, "runoff_display": "0 mm"}}}
 ```
 
 Asked on 14 Dec, when no run for 15 Dec exists: `no_forecast` with "The latest available forecast is for 2026-12-13 (ARCHIVED forecast for 2026-12-13 (not current))".
@@ -212,12 +224,13 @@ Asked on 14 Dec, when no run for 15 Dec exists: `no_forecast` with "The latest a
 **Purpose / why:** runoff over an area for tomorrow or for "what if 80 mm falls?". **Requirement:** M2f (1), M2g, M4, G1, R-T.
 
 **Inputs:** `area` (§2.3), rain arguments (§2.4), `school_distance_m` (optional, 0–5,000 m, G1), `include_runoff_cells` (bool, map of cells with Q > 0, size-limited).
-**Output:** `simple`: area summary, rain source, % of the area with runoff, area with runoff (km², dunums), mean rain, mean / max runoff, volume (m³), message; `schools.within / beyond` if requested. `technical.summary` = `src.runoff.runoff_summary` (valid cells, cells with runoff, cells where R > Ia, min Ia, max R − Ia, means, maxima, volume, runoff ratio) + exact means.
+**Output:** `simple`: area summary, rain source, `valid_area_km2`, `nodata_area_km2`, `pct_of_area_with_data`, `pct_of_valid_area_with_runoff` (of the cells with data; was `pct_of_area_with_runoff`), `pct_of_whole_area_with_runoff` (of all the area's cells), area with runoff (km², dunums), mean rain, mean / max runoff (+ `*_display`, F07), volume (m³, cells with data), message (names the base, and says that cells without data are unknown, not zero); `schools.within / beyond` with the same named fields if requested. `technical.summary` = `src.runoff.runoff_summary` (valid cells, cells with runoff, cells where R > Ia, min Ia, max R − Ia, means, maxima, volume, runoff ratio; unchanged, 2-decimal) + exact mean / max Q and mean R + `area_cells`, `nodata_cells` (outside the study area / inside it).
+**Coverage:** needs S (not FHI): an area with S but no FHI works; an area without S → `no_data` (F04).
 **Volume:** 1 mm of runoff on one 100 m cell = 10 m³.
 **Errors:** area errors, rain errors, `no_data`, `too_large`.
 **Validation:** Nablus mean Q 0.85 / 6.566 / 13.10 mm at 50 / 80 / 100 mm (QGIS §6); archived 12 Dec R max 2.7, mean 1.174 mm.
 
-**Examples:** "كم من محافظة نابلس ينتج جريانًا إذا هطل 80 مم؟" / "How much of Nablus Governorate produces runoff with 80 mm?" → 100 %, 605.07 km², mean 6.57 mm, ≈ 3,973,143 m³. With 10 mm: "No runoff is computed anywhere … the smallest Ia here is 18 mm. This does not guarantee that no flooding can happen."
+**Examples:** "كم من محافظة نابلس ينتج جريانًا إذا هطل 80 مم؟" / "How much of Nablus Governorate produces runoff with 80 mm?" → 100 % of the cells with data (data cover 100 %), 605.07 km², mean 6.566 mm, ≈ 3,973,143 m³. With 10 mm: "No runoff is computed in any cell with data … the smallest Ia here is 18 mm. This does not guarantee that no flooding can happen." A 3 km square across the northern grid edge (80 mm): 9 km² drawn, 4.98 km² outside the grid, 3.9 km² of cells, data on 47.18 %: runoff on 100 % of the cells with data = 47.18 % of the whole area, "the other 2.06 km² have no data, so runoff there is unknown (not zero)".
 
 **Website:** summary card + optional runoff-cell layer; within / beyond school table.
 
@@ -226,7 +239,8 @@ Asked on 14 Dec, when no run for 15 Dec exists: `no_forecast` with "The latest a
 **Purpose / why:** "how much of this area is very highly susceptible?" (areas and %), optionally near schools. **Requirement:** M2f (1, 4), M2g, M4, Q2–Q4 / Q15 / Q17 of the brief, G1, G2.
 
 **Inputs:** `area`, `school_distance_m` (optional), `include_geometry` (bool, class polygons).
-**Output:** per class 1–5: cells, km², dunums, % of the valid area; NoData cells; message ("largest share … % in High or Very high … not a flood on a given day"); within / beyond tables; class polygons (EPSG:4326).
+**Output:** per class 1–5: cells, km², dunums, % of the cells with FHI data (`pct_of_valid_area`); `valid_area_km2`, `nodata_area_km2`, `pct_of_area_with_data`; NoData cells (outside the study area / inside it); message ("largest share of the area with FHI data … % in High or Very high … not a flood on a given day", plus the share without FHI data); within / beyond tables; class polygons (EPSG:4326).
+**Coverage:** needs FHI (not S): an area with FHI but no S works; an area without FHI → `no_data` (F04).
 **Limits:** class map ≤ 50,000 vertices (Nablus ≈ 24,500; whole West Bank ≈ 222,000 → `too_large`).
 **Validation:** Nablus 0 / 1,505 / 14,380 / 34,777 / 9,845 cells; West Bank 43,425 / 84,800 / 158,312 / 205,640 / 69,849 (QGIS §2, §7); class polygons cover exactly the counted cells.
 
@@ -238,13 +252,13 @@ Asked on 14 Dec, when no run for 15 Dec exists: `no_forecast` with "The latest a
 
 **Purpose / why:** "which schools are near here and what do the data say for each?" — the school-focused question of the project. **Requirement:** M2e, M4 (nearby schools), Q8 of the brief; supports I1 / I2 for groups of schools.
 
-**Inputs:** `location`, `radius_m` (required, 0–20,000 m), `rain_mode` (`forecast` / `scenario` / `none`) + rain arguments, `limit` (1–100, default 20).
-**Output:** `simple.schools[]` nearest first: id, Arabic name (null if the source has Latin text there), English name, locality, directorate, authority, distance (m), FHI class, and with rain: runoff status, rain, runoff, % of cells with runoff within 500 m; `simple.group`: schools found / shown, counts per class and per status (counts only); `technical.schools[]`: full I1 / I2 per school; `geometry`: query point, search circle (display only), school points.
-**Distance:** straight line, school MoE point to the query point, EPSG:28191 metres; included when ≤ radius.
+**Inputs:** `location` (one form, as `point_query`; not an area descriptor), `radius_m` (required, 0–20,000 m), `rain_mode` (`forecast` / `scenario` / `none`) + rain arguments, `limit` (1–100, default 20).
+**Output:** `simple.schools[]` nearest first: id, Arabic name (null if the source has Latin text there), English name, locality, directorate, authority, distance (m), `distance_basis`, FHI class, and with rain: runoff status, rain, runoff (+ `runoff_display`, F07), % of cells with runoff within 500 m; `simple.group` (F06): `schools_found`, `schools_shown`, `truncated`, `all_results_summary` (every school found: counts per class and per status, with `scope`) and `displayed_results_summary` (the listed schools only, with `scope`) — counts only, no score; the earlier unscoped `by_fhi_class` / `by_runoff_status` were removed; `technical.schools[]`: full I1 / I2 per listed school; `geometry`: query point, search circle (display only), school points.
+**Distance (F10.11):** `distance_basis = "query_point_to_school_point"`: straight line from the query point to the school's MoE point, EPSG:28191 metres; included when ≤ radius. The school's values are those of the 100 m cell containing the school point, and its I2 windows are centred on that cell's centre (A3).
 **Errors:** `invalid_input`, `needs_radius`, `ambiguous_place`, `unknown_place`, `no_results` (with "the school layer covers Nablus Governorate only" outside Nablus), `no_forecast`.
 **Validation:** selection = an independent geopandas distance selection; values = Step 5.1 table.
 
-**Examples:** "ما المدارس ضمن 500 م من مدرسة NBL-1145؟" / "Which schools are within 500 m of NBL-1145?" → 12 schools; with 80 mm all 12 `runoff_at_school`; classes: 11 Very high, 1 High.
+**Examples:** "ما المدارس ضمن 500 م من مدرسة NBL-1145؟" / "Which schools are within 500 m of NBL-1145?" → 12 schools; with 80 mm all 12 `runoff_at_school`; classes: 11 Very high, 1 High. Within 5,000 m with `limit=5`: 172 found, 5 listed; `all_results_summary` counts all 172, `displayed_results_summary` the 5.
 
 **Website:** school list (table), school points coloured by class or status, group counts.
 
@@ -254,12 +268,14 @@ Asked on 14 Dec, when no run for 15 Dec exists: `no_forecast` with "The latest a
 
 | File | Tests | What |
 | --- | --- | --- |
-| `tests/test_mcp_data.py` | 24 | result format, glossary, static layers, forecast discovery / selection / pointer / cache, rain context |
+| `tests/test_mcp_data.py` | 38 | result format, glossary, static layers, forecast discovery / selection / pointer / cache, rain context; F01, F02, F10.1–F10.5 |
+| `tests/test_forecast_bundle.py` | 15 | shared forecast-bundle validator and strict CRS check (F01, F10.6) |
 | `tests/test_mcp_search.py` | 58 | normalisation, matching rules, `search_places`, schools without PCBS code |
 | `tests/test_mcp_areas.py` | 39 | area descriptors, `resolve_study_area` |
 | `tests/test_mcp_point.py` | 27 | `point_query`, Step 5.1 tables |
 | `tests/test_mcp_area_tools.py` | 30 | `runoff_scenario`, `area_by_class`, G1, G2 |
 | `tests/test_mcp_schools.py` | 10 | `schools_near` |
 | `tests/test_mcp_server.py` | 5 | all six tools through a real MCP client, in-process and over stdio |
+| `tests/test_mcp_stage4_fixes.py` | 47 | regression tests of F04–F07, F09, F10.8, F10.11–F10.15 (15 Dec) |
 
 Tests that need data are marked `data` and skip on a machine without the rasters or the gazetteer.

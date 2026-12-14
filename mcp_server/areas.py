@@ -19,8 +19,16 @@ Rules (approved 14 Dec and earlier decisions):
 - Around a SCHOOL the centre point is the centre of the school's cell (as I2, A3), so a 250 m /
   500 m circle around a school has exactly the 21 / 81 cells of I2. Around any other point (user
   coordinates, GeoNames places) the point itself is the centre.
-- Coverage = share of the area's cells with valid data (S and FHI). No valid cell ->
-  `outside_coverage`; some invalid cells -> warning `partial_coverage` with the share.
+- Coverage is LAYER-SPECIFIC (finding F04, approved 15 Dec): an FHI tool counts the cells with
+  valid FHI, a runoff tool the cells with valid S (and then R and Q), `resolve_study_area` the
+  cells where S or FHI has data. The FHI and S coverage are always reported separately.
+  No cell with any flood data -> `outside_coverage` (outside the West Bank data); cells inside
+  the data but none with the needed layer -> `no_data` (missing layer values, not "outside");
+  some cells without the layer -> warning `partial_coverage` with the share.
+  `valid_mask()` (S and FHI both valid) is kept only as an explicit intersection mask.
+- Areas (finding F05): the geometric area of the drawn shape, the area of its 100 m cells
+  (cell-centre rule; differs from the geometric area), the part of the shape outside the data
+  grid, the valid-data area and the NoData area are reported as separate numbers.
 - Governorates touched = governorates whose cells (cell-centre rule) are in the area, with their
   share; Latrun No Man's Land (XJL) is reported separately, as loops over governorates skip it (T9).
 """
@@ -80,8 +88,40 @@ def governorate_labels() -> tuple[np.ndarray, list]:
 
 @lru_cache(maxsize=1)
 def valid_mask() -> np.ndarray:
+    """Explicit intersection mask: cells where BOTH S and FHI are valid (joint analyses only)."""
     g = data.static_grids()
     return np.isfinite(g["S"]) & np.isfinite(g["FHI"])
+
+
+# layer key -> (grid name, English, Arabic) used by coverage() and its messages
+COVERAGE_LAYERS = {
+    "fhi": ("FHI", "flood susceptibility (FHI)", "قابلية الفيضان (FHI)"),
+    "runoff": ("S", "soil storage S, needed to compute runoff", "قدرة التربة على الحجز (S) اللازمة لحساب الجريان"),
+    "any": (None, "any flood layer (S or FHI)", "أي طبقة فيضان (S أو FHI)"),
+}
+
+
+@lru_cache(maxsize=4)
+def layer_mask(layer: str) -> np.ndarray:
+    """Cells with valid data for one layer: 'fhi' (FHI), 'runoff' (S), 'any' (S or FHI = study area)."""
+    g = data.static_grids()
+    if layer == "fhi":
+        return np.isfinite(g["FHI"])
+    if layer == "runoff":
+        return np.isfinite(g["S"])
+    if layer == "any":
+        return np.isfinite(g["S"]) | np.isfinite(g["FHI"])
+    raise ValueError(f"unknown coverage layer {layer!r}")
+
+
+def _status(share: float) -> str:
+    return "ok" if share >= config.COVERAGE_OK else ("partial" if share >= config.COVERAGE_MIN else "insufficient")
+
+
+def _grid_box():
+    from shapely.geometry import box
+    return box(config.GRID_LEFT, config.GRID_TOP - config.GRID_HEIGHT * config.CELL_SIZE,
+               config.GRID_LEFT + config.GRID_WIDTH * config.CELL_SIZE, config.GRID_TOP)
 
 
 def circle_mask(x: float, y: float, radius_m: float) -> np.ndarray:
@@ -209,8 +249,31 @@ def governorate_area(pcode: str, place=None) -> Area:
                 row.geometry, None, None, place, ["COD-AB polygon; cells counted by the cell-centre rule"])
 
 
+# Accepted spellings of the two supported CRS (F10.14, 15 Dec): case and spaces ignored; OGC CRS84
+# (longitude, latitude: the GeoJSON axis order) is treated as EPSG:4326. Anything else is refused.
+CRS_ALIASES = {
+    "EPSG:4326": "EPSG:4326", "EPSG::4326": "EPSG:4326", "URN:OGC:DEF:CRS:EPSG::4326": "EPSG:4326",
+    "OGC:CRS84": "EPSG:4326", "CRS84": "EPSG:4326", "URN:OGC:DEF:CRS:OGC:1.3:CRS84": "EPSG:4326",
+    "EPSG:28191": "EPSG:28191", "EPSG::28191": "EPSG:28191", "URN:OGC:DEF:CRS:EPSG::28191": "EPSG:28191",
+}
+
+
+def normalize_crs(crs) -> str:
+    """'EPSG:4326' or 'EPSG:28191' from an accepted spelling; None -> EPSG:4326. Raises AreaError."""
+    if crs is None:
+        return "EPSG:4326"
+    key = crs.strip().upper().replace(" ", "") if isinstance(crs, str) else None
+    if key not in CRS_ALIASES:
+        raise AreaError("invalid_input", "crs must be EPSG:4326 (default; OGC:CRS84 is accepted as the same) "
+                        "or EPSG:28191.", "نظام الإحداثيات يجب أن يكون EPSG:4326 أو EPSG:28191.",
+                        details={"crs": crs if isinstance(crs, str) else repr(crs),
+                                 "allowed": ["EPSG:4326", "OGC:CRS84", "EPSG:28191"]})
+    return CRS_ALIASES[key]
+
+
 def _parse_polygon(gj, crs):
     from shapely.geometry import shape
+    crs = normalize_crs(crs)
     if isinstance(gj, dict) and gj.get("type") == "FeatureCollection":
         feats = gj.get("features") or []
         if len(feats) != 1:
@@ -237,16 +300,13 @@ def _parse_polygon(gj, crs):
         raise AreaError("invalid_input", f"The polygon is not valid ({explain_validity(geom)}). "
                         "Please redraw it without self-crossing edges.",
                         "المضلع غير صالح (حوافه تتقاطع). الرجاء رسمه من جديد.")
-    if crs in (None, "EPSG:4326"):
+    if crs == "EPSG:4326":
         minx, miny, maxx, maxy = geom.bounds
         if not (-180 <= minx <= maxx <= 180 and -90 <= miny <= maxy <= 90):
             raise AreaError("invalid_input", "Coordinates are not longitude/latitude (EPSG:4326). "
                             "If they are Palestine Grid metres, set crs to EPSG:28191.",
                             "الإحداثيات ليست خطوط طول وعرض.")
         geom = _reproject(geom, True)
-    elif crs != config.CRS:
-        raise AreaError("invalid_input", "crs must be EPSG:4326 (default) or EPSG:28191.",
-                        "نظام الإحداثيات يجب أن يكون EPSG:4326 أو EPSG:28191.")
     return geom
 
 
@@ -304,6 +364,10 @@ def resolve(desc) -> Area:
             raise AreaError("unknown_place", f"Unknown place_id {desc.get('place_id')!r}.", "معرّف المكان غير معروف.")
         return _place_area(p, radius)
     if t == "point":
+        if ("lat" in desc or "lon" in desc) and ("x" in desc or "y" in desc):     # F10.13
+            raise AreaError("invalid_input", "A point uses either lat/lon or x/y (EPSG:28191), not both.",
+                            "حدّد النقطة إما بخط العرض والطول أو بإحداثيات x/y، وليس بالاثنين.",
+                            details={"forms": ["lat/lon", "x/y"]})
         if "lat" in desc or "lon" in desc:
             lat, lon = _number(desc.get("lat"), "lat"), _number(desc.get("lon"), "lon")
             if not (-90 <= lat <= 90 and -180 <= lon <= 180):
@@ -325,16 +389,34 @@ def resolve(desc) -> Area:
                             notes=["centre = the given point"])
     # polygon
     geom = _parse_polygon(desc.get("geojson"), desc.get("crs"))
-    return Area("polygon", {"type": "polygon", "geojson": desc.get("geojson"), "crs": desc.get("crs") or "EPSG:4326"},
+    return Area("polygon", {"type": "polygon", "geojson": desc.get("geojson"), "crs": normalize_crs(desc.get("crs"))},
                 "Drawn area", "المنطقة المرسومة", polygon_mask([geom]), geom, None, None, None,
                 ["user polygon; cells counted by the cell-centre rule"])
 
 
 # ---------------------------------------------------------------------------------------
-def coverage(area: Area) -> dict:
-    """Cell counts, areas, coverage share and governorates touched."""
+def coverage(area: Area, layer: str = "any") -> dict:
+    """Cell counts, areas, layer-specific coverage and governorates touched (F04, F05).
+
+    `layer` chooses the headline coverage ('valid_cells', 'valid_share_pct', 'coverage_status'):
+    'fhi' for FHI tools, 'runoff' (S) for runoff tools, 'any' (S or FHI) for resolve_study_area.
+    `layers` always reports FHI and S separately. A cell of the area that is not in the study area
+    (no S and no FHI: outside the West Bank data) is counted in 'cells_outside_study_area'; a cell
+    in the study area without the layer is counted in that layer's 'nodata_cells_in_study_area'.
+    """
+    if layer not in COVERAGE_LAYERS:
+        raise ValueError(f"unknown coverage layer {layer!r}")
     n = int(area.mask.sum())
-    v = int((area.mask & valid_mask()).sum())
+    inside = area.mask & layer_mask("any")
+    n_inside = int(inside.sum())
+    per_layer = {}
+    for key, name in (("fhi", "FHI"), ("runoff", "S")):
+        lm = area.mask & layer_mask(key)
+        lv = int(lm.sum())
+        per_layer[name] = {"valid_cells": lv, "valid_share_pct": round(100.0 * lv / n, 2) if n else 0.0,
+                           "nodata_cells_in_study_area": n_inside - lv,
+                           "coverage_status": _status(lv / n) if n else "insufficient"}
+    v = n_inside if layer == "any" else per_layer[COVERAGE_LAYERS[layer][0]]["valid_cells"]
     lab, info = governorate_labels()
     counts = np.bincount(lab[area.mask].ravel(), minlength=len(info) + 1)
     govs, other = [], {}
@@ -352,17 +434,24 @@ def coverage(area: Area) -> dict:
         (other.setdefault("latrun", item) if pcode == "XJL" else govs.append(item))
     govs.sort(key=lambda d: -d["cells"])
     share = v / n if n else 0.0
-    status = "ok" if share >= config.COVERAGE_OK else ("partial" if share >= config.COVERAGE_MIN else "insufficient")
     geom_area = float(area.geom.area) if area.geom is not None else None
-    return {"cells": n, "valid_cells": v, "valid_share_pct": round(100 * share, 2), "coverage_status": status,
+    outside_grid = float(area.geom.difference(_grid_box()).area) if area.geom is not None else None
+    return {"cells": n, "coverage_layer": layer, "valid_cells": v, "valid_share_pct": round(100 * share, 2),
+            "coverage_status": _status(share) if n else "insufficient",
+            "study_area_cells": n_inside, "cells_outside_study_area": n - n_inside, "layers": per_layer,
             "area_cells_m2": n * CELL_M2, "area_cells_km2": n * CELL_M2 / 1e6, "area_cells_dunum": n * CELL_M2 / config.DUNUM_M2,
             "area_geometry_km2": geom_area / 1e6 if geom_area is not None else None,
+            "area_geometry_outside_grid_km2": outside_grid / 1e6 if outside_grid is not None else None,
             "governorates": govs, "latrun_no_mans_land": other.get("latrun"),
             "cells_outside_governorates": int(counts[0])}
 
 
 def require_coverage(area: Area, cov: dict) -> list:
-    """Raise outside_coverage if the area has no valid cell; return warnings otherwise."""
+    """Refuse an area that cannot be analysed for cov's layer; return coverage warnings otherwise (F04).
+
+    outside_coverage: no cell of the area has any flood data (outside the grid or the West Bank).
+    no_data: the area is in the study area, but no cell has the layer the tool needs.
+    """
     if cov["cells"] == 0 and area.geom is not None and area.geom.area >= CELL_M2:
         raise AreaError("outside_coverage", "This area lies outside the data grid (the flood data cover "
                         "the West Bank only).", "هذه المنطقة خارج شبكة البيانات (بيانات الفيضان تغطي الضفة الغربية فقط).",
@@ -372,11 +461,25 @@ def require_coverage(area: Area, cov: dict) -> list:
                         "Please choose a larger area or distance.",
                         "المنطقة أصغر من خلية واحدة (100 م). الرجاء اختيار منطقة أو مسافة أكبر.",
                         details={"cells": 0})
-    if cov["valid_cells"] == 0:
+    if cov["study_area_cells"] == 0:
         raise AreaError("outside_coverage", "This area lies outside the data coverage (the flood data cover "
                         "the West Bank only).", "هذه المنطقة خارج تغطية البيانات (بيانات الفيضان تغطي الضفة الغربية فقط).",
-                        details={"cells": cov["cells"]})
-    return [] if cov["valid_cells"] == cov["cells"] else ["partial_coverage"]
+                        details={"cells": cov["cells"], "study_area_cells": 0})
+    layer = cov.get("coverage_layer", "any")
+    if cov["valid_cells"] == 0:
+        _, en, ar = COVERAGE_LAYERS[layer]
+        raise AreaError("no_data", f"This area is inside the study area, but none of its cells has data for {en}; "
+                        "the value is unknown there (NoData is never shown as 0).",
+                        f"هذه المنطقة داخل منطقة الدراسة، لكن لا توجد في خلاياها بيانات {ar}؛ القيمة غير معروفة هناك.",
+                        details={"cells": cov["cells"], "study_area_cells": cov["study_area_cells"], "layer": layer,
+                                 "layers": cov["layers"]})
+    warnings = [] if cov["valid_cells"] == cov["cells"] else ["partial_coverage"]
+    if layer == "any":
+        if cov["layers"]["FHI"]["nodata_cells_in_study_area"]:
+            warnings.append("fhi_nodata_cells_in_area")
+        if cov["layers"]["S"]["nodata_cells_in_study_area"]:
+            warnings.append("soil_nodata_cells_in_area")
+    return warnings
 
 
 def display_geometry(area: Area, properties=None) -> dict | None:

@@ -7,6 +7,14 @@ flood susceptibility class (I1) and modelled runoff (I1 + I2 + T13 status), plus
 - The school values come from the validated Step 5.1 functions through `point_query.cell_report`,
   so they equal the screening table.
 - Group counts are counts only (how many schools per status / class): no score, no ranking by risk.
+
+15 Dec corrections:
+- F06: the counts are given twice, each with its scope: `all_results_summary` (every school found
+  within the distance) and `displayed_results_summary` (only the schools listed, nearest first).
+  The values of every found school are computed, not only of the listed ones.
+- F07: runoff in simple outputs uses the '< 0.001 mm' display; technical values are exact.
+- F10.11: `distance_basis` says what the distance is measured between (query point and the school's
+  MoE point), while the school's values come from the 100 m cell that contains that point.
 """
 from __future__ import annotations
 
@@ -15,7 +23,7 @@ import numpy as np
 from src import config
 from mcp_server import areas as A
 from mcp_server import data
-from mcp_server.responses import error, ok, source
+from mcp_server.responses import error, mm_display, mm_value, ok, source
 from src.grid import cell_of
 from mcp_server.tools.point_query import (FHI_CLASS_TEXT, STATUS_SHORT, cell_report, governorate_of_cell,
                                           rain_error, resolve_location)
@@ -24,6 +32,10 @@ from mcp_server.tools.study_area import fail
 TOOL = "schools_near"
 MAX_LIMIT = 100
 RAIN_MODES = ("forecast", "scenario", "none")
+DISTANCE_BASIS = "query_point_to_school_point"
+DISTANCE_BASIS_TEXT = ("straight-line distance from the query point to the school's MoE point (EPSG:28191 metres); "
+                       "the school's values (FHI class, R, Q, runoff status) are those of the 100 m cell that contains "
+                       "the school point, and its 250 m / 500 m neighbourhoods are centred on that cell's centre (A3)")
 
 
 def _arabic(s):
@@ -70,8 +82,12 @@ def schools_near(location: dict, radius_m=None, rain_mode: str = "forecast", sce
         return error(TOOL, "no_results", en, ar, query=q,
                      details={"radius_m": r, "in_school_layer_coverage": in_nablus})
     shown = sel[:limit]
-    reps = cell_report(s["row"].to_numpy()[shown], s["col"].to_numpy()[shown], ctx) if ctx else None
+    # F06: the values of EVERY found school (not only the listed ones), so that the all-results
+    # summary is computed from the same validated functions as the listed rows.
+    all_reps = cell_report(s["row"].to_numpy()[sel], s["col"].to_numpy()[sel], ctx) if ctx else None
+    reps = all_reps[:len(shown)] if all_reps else None
     g = data.static_grids()
+    all_classes = [int(g["FHI_class"][s.iloc[i]["row"], s.iloc[i]["col"]]) if s.iloc[i]["row"] >= 0 else 0 for i in sel]
     results, tech, feats = [], [], []
     for k, i in enumerate(shown):
         row = s.iloc[i]
@@ -79,14 +95,17 @@ def schools_near(location: dict, radius_m=None, rain_mode: str = "forecast", sce
         item = {"school_id": row["school_id"], "name_ar": _arabic(row.get("name_ar")),
                 "name_en": row.get("name_en"), "locality": row.get("locality_name"),
                 "directorate": row.get("directorate"), "authority": row.get("authority_inferred"),
-                "distance_m": round(float(dist[i]), 1),
+                "distance_m": round(float(dist[i]), 1), "distance_basis": DISTANCE_BASIS,
                 "fhi_class": cls, "class_en": FHI_CLASS_TEXT[cls][0], "class_ar": FHI_CLASS_TEXT[cls][1]}
-        t = {"school_id": row["school_id"], "source_id": row.get("source_id"), "x": float(row.geometry.x),
+        t = {"school_id": row["school_id"], "source_id": row.get("source_id"), "distance_m": float(dist[i]),
+             "x": float(row.geometry.x),
              "y": float(row.geometry.y), "row": int(row["row"]), "col": int(row["col"])}
         if reps:
             rep = reps[k]
             item.update(runoff_status=rep["runoff_status"], status_en=STATUS_SHORT[rep["runoff_status"]][0],
-                        status_ar=STATUS_SHORT[rep["runoff_status"]][1], rain_mm=rep["R_mm"], runoff_mm=rep["Q_mm"],
+                        status_ar=STATUS_SHORT[rep["runoff_status"]][1],
+                        rain_mm=None if rep["R_mm"] is None else round(rep["R_mm"], 3),
+                        runoff_mm=mm_value(rep["Q_mm"]), runoff_display=mm_display(rep["Q_mm"]),
                         pct_cells_with_runoff_within_500m=rep["i2_500"]["pct_cells_with_runoff"])
             t.update(rep)
         else:
@@ -97,11 +116,26 @@ def schools_near(location: dict, radius_m=None, rain_mode: str = "forecast", sce
         feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
                       "properties": {"role": "school", **{k2: item.get(k2) for k2 in (
                           "school_id", "name_ar", "name_en", "distance_m", "fhi_class", "runoff_status")}}})
-    by_class = {FHI_CLASS_TEXT[c][0]: sum(1 for x in results if x["fhi_class"] == c) for c in range(1, 6)}
-    group = {"schools_found": int(len(sel)), "schools_shown": int(len(shown)), "by_fhi_class": by_class}
-    if reps:
-        group["by_runoff_status"] = {st: sum(1 for x in results if x["runoff_status"] == st) for st in STATUS_SHORT}
-    if len(sel) > len(shown):
+    def counts(classes, statuses, scope_en, scope_ar):
+        out = {"scope": scope_en, "scope_ar": scope_ar, "n_schools": len(classes),
+               "by_fhi_class": {FHI_CLASS_TEXT[c][0]: sum(1 for x in classes if x == c) for c in range(1, 6)}}
+        nod = sum(1 for x in classes if x == 0)
+        if nod:
+            out["fhi_no_data"] = nod
+        if statuses is not None:
+            out["by_runoff_status"] = {st: sum(1 for x in statuses if x == st) for st in STATUS_SHORT}
+        return out
+
+    truncated = len(sel) > len(shown)
+    group = {"schools_found": int(len(sel)), "schools_shown": int(len(shown)), "truncated": truncated,
+             "all_results_summary": counts(all_classes, [x["runoff_status"] for x in all_reps] if all_reps else None,
+                                           f"all {len(sel)} school(s) found within {r:g} m",
+                                           f"كل المدارس الموجودة ضمن {r:g} م ({len(sel)})"),
+             "displayed_results_summary": counts([x["fhi_class"] for x in results],
+                                                 [x["runoff_status"] for x in results] if reps else None,
+                                                 f"only the {len(shown)} school(s) listed below (nearest first)",
+                                                 f"المدارس المعروضة أدناه فقط ({len(shown)})، الأقرب أولًا")}
+    if truncated:
         warnings.append("more_results_not_shown")
     qlon, qlat = A.to_wgs84(loc["x"], loc["y"])
     from shapely.geometry import Point
@@ -112,10 +146,13 @@ def schools_near(location: dict, radius_m=None, rain_mode: str = "forecast", sce
               "properties": {"role": "search_circle", "radius_m": r, "display_only": True}}] + feats
     simple = {"place_en": loc["label_en"], "place_ar": loc["label_ar"], "radius_m": r,
               "rain_source": ctx.simple if ctx else None, "group": group, "schools": results,
-              "message_en": f"{len(sel)} school(s) of the Ministry list (2015) within {r:g} m of {loc['label_en']}.",
-              "message_ar": f"{len(sel)} مدرسة من قائمة الوزارة (2015) ضمن {r:g} م من {loc['label_ar']}."}
+              "message_en": f"{len(sel)} school(s) of the Ministry list (2015) within {r:g} m of {loc['label_en']}"
+                            + (f"; the {len(shown)} nearest are listed." if truncated else "."),
+              "message_ar": f"{len(sel)} مدرسة من قائمة الوزارة (2015) ضمن {r:g} م من {loc['label_ar']}"
+                            + (f"؛ تُعرض أقرب {len(shown)} منها." if truncated else ".")}
     technical = {"query_x": loc["x"], "query_y": loc["y"], "distance_rule": "straight line between the query point and "
                  "the school's MoE point, EPSG:28191 metres; a school is included when distance <= radius_m",
+                 "distance_basis": DISTANCE_BASIS, "distance_basis_text": DISTANCE_BASIS_TEXT,
                  "schools": tech, "rain": ctx.technical if ctx else None,
                  "place": loc["place"]["technical"] if loc["place"] else None}
     lims = ["schools_2015_nablus", "school_point", "static_vs_forecast", "not_validated", "cell_100m"]

@@ -38,7 +38,9 @@ def test_nbl1145_forecast_matches_qgis():
     t, s = r["technical"], r["simple"]
     assert (t["row"], t["col"]) == (365, 356)
     assert (t["cell_centre_x"], t["cell_centre_y"]) == (174211.0, 180788.375)
-    assert (t["fhi"], t["fhi_class"], t["S_mm"], t["Ia_mm"], t["R_mm"]) == (6.99, 5, 90.0, 18.0, 0.9)
+    # F07 (15 Dec): technical values are the exact stored values; compare at the QGIS precision
+    assert (t["fhi"], t["fhi_class"]) == (6.99, 5)
+    assert (t["S_mm"], t["Ia_mm"], t["R_mm"]) == pytest.approx((90.0, 18.0, 0.9), abs=1e-6)
     assert t["Q_mm"] == 0.0 and t["runoff_status"] == "no_modelled_runoff"
     assert s["static_susceptibility"]["class_en"] == "Very high"
     assert s["rain_source"]["is_tomorrow"] is True and s["rain_source"]["forecast_day"] == "2026-12-12"
@@ -49,7 +51,9 @@ def test_nbl1145_forecast_matches_qgis():
 def test_nbl1145_scenario_80mm_matches_qgis():
     r = point_query({"place_id": "sch:12111217"}, rain_mode="scenario", scenario_mm=80)
     t = r["technical"]
-    assert t["R_mm"] == 80.0 and t["Q_mm"] == 25.289 and t["runoff_status"] == "runoff_at_school"
+    assert t["R_mm"] == 80.0 and round(t["Q_mm"], 3) == 25.289 and t["runoff_status"] == "runoff_at_school"
+    assert t["Q_mm"] == pytest.approx(25.289474, abs=1e-5)              # full precision kept (F07)
+    assert r["simple"]["modelled_runoff"]["runoff_mm"] == 25.289
     assert t["i2_250"]["window_cells"] == 21 and t["i2_500"]["valid_cells"] == 81
     assert t["i2_500"]["Q_max_mm"] >= t["Q_mm"]
     assert r["simple"]["rain_source"]["is_forecast"] is False
@@ -63,7 +67,8 @@ def test_nbl1145_scenario_80mm_matches_qgis():
 ])
 def test_hand_checked_schools(sid, fhi, cls, S, R):
     t = point_query({"name": sid}, now=ON_11_DEC)["technical"]
-    assert (t["fhi"], t["fhi_class"], t["S_mm"], t["R_mm"]) == (fhi, cls, S, R)
+    assert (t["fhi"], t["fhi_class"]) == (fhi, cls)
+    assert (t["S_mm"], t["R_mm"]) == pytest.approx((S, R), abs=1e-6)     # exact float32 values (F07)
 
 
 @pytest.mark.parametrize("csv, ctx_kwargs", [

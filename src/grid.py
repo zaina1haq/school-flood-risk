@@ -20,19 +20,49 @@ from rasterio.transform import Affine
 from src import config
 
 
+def checked_crs(file_crs, path="raster") -> RioCRS:
+    """The CRS to use for a raster read from disk (finding F10.6, 15 Dec).
+
+    - no CRS, or only a local / engineering CRS (LOCAL_CS, as in the original wb_FH files, T8):
+      EPSG:28191 is ASSIGNED. This is the documented exception for the source rasters.
+    - EPSG:28191: kept.
+    - any other real CRS (e.g. EPSG:4326): ValueError. A raster in another CRS must never be
+      relabelled as EPSG:28191, because its cells would then be in the wrong place.
+    """
+    master = RioCRS.from_string(config.CRS)
+    if file_crs is None:
+        return master
+    crs = RioCRS.from_user_input(file_crs)
+    if crs == master or crs.to_epsg() == master.to_epsg():
+        return master
+    if not crs.is_geographic and not crs.is_projected:      # LOCAL_CS / engineering CRS
+        return master
+    raise ValueError(f"{path}: CRS {crs.to_string()} is not {config.CRS}; refusing to relabel it")
+
+
 def read_raster(path) -> tuple[np.ndarray, dict]:
     """Read band 1 of a raster on the master grid.
 
     Returns
     -------
     values : float64 array, NoData cells = NaN
-    profile : rasterio profile with the CRS set explicitly to EPSG:28191
+    profile : rasterio profile with the CRS set to EPSG:28191 (see `checked_crs`: assigned only
+              when the file has no real CRS; a file in another CRS raises ValueError)
     """
     with rasterio.open(path) as src:
+        crs = checked_crs(src.crs, path)
         values = src.read(1, masked=True).astype("float64").filled(np.nan)
         profile = src.profile.copy()
-    profile["crs"] = RioCRS.from_string(config.CRS)   # assign, do not trust the file
+    profile["crs"] = crs
     return values, profile
+
+
+def raster_profile(path) -> dict:
+    """Profile of a raster without reading its values (same CRS rule as `read_raster`)."""
+    with rasterio.open(path) as src:
+        profile = src.profile.copy()
+        profile["crs"] = checked_crs(src.crs, path)
+    return profile
 
 
 def master_profile() -> dict:

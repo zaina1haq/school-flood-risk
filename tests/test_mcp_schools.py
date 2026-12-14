@@ -45,8 +45,11 @@ def test_values_equal_the_step_5_1_screening_table():
 def test_group_counts_add_up_and_are_counts_only():
     r = schools_near(NBL1145, radius_m=1500, rain_mode="scenario", scenario_mm=30, limit=100)
     g = r["simple"]["group"]
-    assert sum(g["by_fhi_class"].values()) == g["schools_shown"] == len(r["simple"]["schools"])
-    assert sum(g["by_runoff_status"].values()) == g["schools_shown"]
+    shown, every = g["displayed_results_summary"], g["all_results_summary"]          # F06 (15 Dec)
+    assert sum(shown["by_fhi_class"].values()) == g["schools_shown"] == len(r["simple"]["schools"])
+    assert sum(shown["by_runoff_status"].values()) == g["schools_shown"]
+    assert sum(every["by_fhi_class"].values()) + every.get("fhi_no_data", 0) == g["schools_found"]
+    assert sum(every["by_runoff_status"].values()) == g["schools_found"]
     for k in json.dumps(g).lower().split('"'):
         assert "score" not in k and "risk" not in k
 

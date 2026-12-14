@@ -153,12 +153,17 @@ def _sidecar(path) -> dict:
 def screening_for_run(r_path, q_path, schools: pd.DataFrame | None = None, S=None, F=None) -> pd.DataFrame:
     """Screening table for one R/Q pair (forecast or scenario), read from files.
 
-    Checks that both rasters are on the master grid and belong together (Q's `R_source`, when
-    recorded, must be the R file). `window_local_date` comes from the Q (or R) metadata; it is
-    empty for scenarios. S and F are read from config paths unless given (pass them when looping).
+    Checks that both rasters are on the master grid and belong together with the shared
+    `src.forecast_bundle.validate_bundle` (15 Dec, finding F01: the same check as the MCP server
+    and Step 8.2; raises `BundleError`, a ValueError). `window_local_date` comes from the checked
+    metadata; it is empty for scenarios. S and F are read from config paths unless given (pass them
+    when looping).
     """
     import geopandas as gpd
 
+    from src.forecast_bundle import validate_bundle
+
+    bundle = validate_bundle(r_path, q_path)
     if schools is None:
         schools = gpd.read_file(config.SCHOOLS_PRIMARY_PATH, layer="schools")
     grids = {}
@@ -170,11 +175,7 @@ def screening_for_run(r_path, q_path, schools: pd.DataFrame | None = None, S=Non
         S_, F_ = (read_raster(config.S_PATH)[0], read_raster(config.FHI_PATH)[0])
         S = S_ if S is None else S
         F = F_ if F is None else F
-    q_meta, r_meta = _sidecar(q_path), _sidecar(r_path)
-    if q_meta.get("R_source") and q_meta["R_source"] != Path(r_path).name:
-        raise ValueError(f"Q was made from {q_meta['R_source']}, not {Path(r_path).name}")
-    day = q_meta.get("window_local_date") or r_meta.get("window_local_date")
-    return screening_table(schools, grids["R"], S, grids["Q"], F, run_name(q_path), day)
+    return screening_table(schools, grids["R"], S, grids["Q"], F, run_name(q_path), bundle["window_local_date"])
 
 
 def write_screening(table: pd.DataFrame, geometry, run: str | None = None) -> tuple[Path, Path]:

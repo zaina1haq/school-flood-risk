@@ -14,9 +14,13 @@ What this module does
    tomorrow's forecast is answered only with a run whose day is tomorrow (Asia/Hebron). An
    archived run is used only when the caller names its date or run id explicitly, and it is
    then labelled "ARCHIVED". This is the rule: never present an archived forecast as tomorrow's.
-4. Caches the rasters of a run by (run id, file modification times). When the pointer changes
-   or a file is rewritten, the key changes and the new data is loaded (cache invalidation).
-5. Builds hypothetical uniform-rain scenarios with the validated `run_uniform` (cached per mm).
+4. Checks every run with the shared `src.forecast_bundle.validate_bundle` (15 Dec, F01): R and Q
+   must belong to the same forecast (Q made from this R, same day, model run and window, both on
+   the master grid). Inconsistent or unreadable runs are skipped and reported, never mixed.
+5. Caches the rasters of a run by the identity of both files (path, modification time in ns,
+   size). When the pointer changes or a file is rewritten, the key changes and the new data is
+   loaded (cache invalidation).
+6. Builds hypothetical uniform-rain scenarios with the validated `run_uniform` (cached per mm).
 
 Nothing here computes new science: Q of a forecast is read from its validated raster, Q of a
 scenario comes from `src.runoff.run_uniform` (= `scs_runoff`), classes from `src.fhi.classify_fhi`.
@@ -24,11 +28,10 @@ scenario comes from `src.runoff.run_uniform` (= `scs_runoff`), classes from `src
 from __future__ import annotations
 
 import json
-import os
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -36,6 +39,7 @@ import numpy as np
 
 from src import config
 from src.fhi import classify_fhi
+from src.forecast_bundle import BundleError, file_identity, validate_bundle
 from src.grid import assert_on_master_grid, read_raster
 from src.rain import forecast_freshness
 from src.runoff import run_uniform, uniform_rain
@@ -52,7 +56,8 @@ class DataUnavailable(Exception):
 # Static layers
 def _require(path: Path) -> Path:
     if not Path(path).exists():
-        raise DataUnavailable(f"missing dataset: {path}")
+        from mcp_server.responses import public_path
+        raise DataUnavailable(f"missing dataset: {public_path(path)}")
     return Path(path)
 
 
@@ -96,17 +101,31 @@ class ForecastRun:
     found_by: str = "discovery"          # "pointer" or "discovery"
 
     def file_key(self) -> tuple:
-        return (self.run_id, os.path.getmtime(self.rain_path), os.path.getmtime(self.runoff_path))
+        """Cache key: identity (absolute path, mtime in ns, size) of BOTH rasters (F10.4 / F10.5)."""
+        return (file_identity(self.rain_path), file_identity(self.runoff_path))
 
 
 def _load_json(p: Path) -> dict:
     return json.loads(Path(p).read_text(encoding="utf-8"))
 
 
-def discover_runs(rain_dir=None, runoff_dir=None) -> list[ForecastRun]:
-    """All complete forecast runs on disk (rain + runoff raster + metadata, with a local day).
+def _run_from_bundle(rain_tif, q_tif, found_by: str) -> ForecastRun:
+    """Validate R + Q with the shared bundle check (F01) and build the run. Raises BundleError."""
+    b = validate_bundle(rain_tif, q_tif)
+    if b["kind"] != "forecast":
+        raise BundleError("a scenario raster is not a forecast run")
+    if not b["run_id"]:
+        raise BundleError(f"{Path(rain_tif).with_suffix('.json').name}: no run_id")
+    return ForecastRun(b["run_id"], b["window_local_date"], b["init_utc"] or "", str(rain_tif), str(q_tif),
+                       b["r_meta"], b["q_meta"], found_by=found_by)
 
-    Sorted oldest -> newest by (forecast day, model run time).
+
+def discover_runs(rain_dir=None, runoff_dir=None, problems: list | None = None) -> list[ForecastRun]:
+    """All complete and CONSISTENT forecast runs on disk (R + Q + metadata, one local day).
+
+    Sorted oldest -> newest by (forecast day, model run time). A run whose files are unreadable or
+    inconsistent (F01, F10.1) is skipped; its reason is appended to `problems` when given, so one
+    bad file never hides the other runs.
     """
     rain_dir = Path(rain_dir or config.RAIN_OUT)
     runoff_dir = Path(runoff_dir or config.RUNOFF_OUT)
@@ -116,17 +135,24 @@ def discover_runs(rain_dir=None, runoff_dir=None) -> list[ForecastRun]:
     for meta_path in sorted(rain_dir.glob("wb_R_*.json")):
         if meta_path.stem.endswith("_pointid"):
             continue
-        meta = _load_json(meta_path)
-        if not meta.get("window_local_date") or not meta.get("run_id"):
+        try:
+            meta = _load_json(meta_path)
+        except (OSError, ValueError) as exc:
+            if problems is not None:
+                problems.append(f"{meta_path.name}: unreadable metadata ({exc.__class__.__name__})")
+            continue
+        if not isinstance(meta, dict) or not meta.get("window_local_date") or not meta.get("run_id"):
             continue                               # pre-T11 run (next-24-h window): not usable
         stem = meta_path.stem[len("wb_R_"):]
         rain_tif = meta_path.with_suffix(".tif")
-        q_meta_path = runoff_dir / f"wb_Q_{stem}.json"
-        q_tif = q_meta_path.with_suffix(".tif")
-        if not (rain_tif.exists() and q_tif.exists() and q_meta_path.exists()):
+        q_tif = runoff_dir / f"wb_Q_{stem}.tif"
+        if not (rain_tif.exists() and q_tif.exists() and q_tif.with_suffix(".json").exists()):
             continue                               # incomplete run: never used
-        runs.append(ForecastRun(meta["run_id"], meta["window_local_date"], meta.get("init_utc", ""),
-                                str(rain_tif), str(q_tif), meta, _load_json(q_meta_path)))
+        try:
+            runs.append(_run_from_bundle(rain_tif, q_tif, "discovery"))
+        except BundleError as exc:
+            if problems is not None:
+                problems.append(f"{stem}: {exc}")
     return sorted(runs, key=lambda r: (r.window_local_date, r.init_utc))
 
 
@@ -136,14 +162,17 @@ POINTER_KEYS = ("run_id", "window_local_date", "rain_raster", "runoff_raster")
 def read_pointer(path=None) -> tuple[ForecastRun | None, str | None]:
     """Read the forecast pointer. Returns (run, problem). No pointer file -> (None, None).
 
-    A pointer that is unreadable, incomplete or names missing files is NOT used; the problem is
-    returned so the tool can report it as a warning (`forecast_pointer_invalid`).
+    A pointer is used only if the bundle it names passes the shared check (F01) AND its run id and
+    day equal those recorded in the raster metadata. Nothing is taken from the pointer alone: a
+    missing metadata file makes the pointer invalid (F10.2).
     """
     path = Path(path or config.FORECAST_POINTER)
     if not path.exists():
         return None, None
     try:
         p = _load_json(path)
+        if not isinstance(p, dict):
+            return None, "pointer is not a JSON object"
         missing = [k for k in POINTER_KEYS if not p.get(k)]
         if missing:
             return None, f"pointer misses {missing}"
@@ -152,30 +181,41 @@ def read_pointer(path=None) -> tuple[ForecastRun | None, str | None]:
         q = Path(p["runoff_raster"]) if Path(p["runoff_raster"]).is_absolute() else base / p["runoff_raster"]
         if not (rain.exists() and q.exists()):
             return None, "pointer names files that do not exist"
-        rmeta = _load_json(rain.with_suffix(".json")) if rain.with_suffix(".json").exists() else {}
-        qmeta = _load_json(q.with_suffix(".json")) if q.with_suffix(".json").exists() else {}
-        if rmeta.get("window_local_date") and rmeta["window_local_date"] != p["window_local_date"]:
+        try:
+            run = _run_from_bundle(rain, q, "pointer")
+        except BundleError as exc:
+            return None, f"pointer names an inconsistent forecast: {exc}"
+        if run.window_local_date != p["window_local_date"]:
             return None, "pointer date differs from the raster metadata"
-        rmeta = {**rmeta, "window_local_date": p["window_local_date"], "run_id": p["run_id"]}
-        return ForecastRun(p["run_id"], p["window_local_date"], p.get("init_utc", rmeta.get("init_utc", "")),
-                           str(rain), str(q), rmeta, qmeta, found_by="pointer"), None
+        if run.run_id != p["run_id"]:
+            return None, "pointer run_id differs from the raster metadata"
+        return run, None
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        return None, f"pointer unreadable: {exc}"
+        return None, f"pointer unreadable: {exc.__class__.__name__}"
 
 
 def available_runs(now=None, rain_dir=None, runoff_dir=None, pointer_path=None) -> dict:
     """Pointer run (if valid) + discovered runs, each with its freshness at time `now`."""
     pointer_run, problem = read_pointer(pointer_path)
-    runs = discover_runs(rain_dir, runoff_dir)
+    problems: list = []
+    runs = discover_runs(rain_dir, runoff_dir, problems)
     if pointer_run is not None:
         runs = [r for r in runs if r.run_id != pointer_run.run_id] + [pointer_run]
+    runs = sorted(runs, key=lambda r: (r.window_local_date, r.init_utc))      # F10.3: newest last
     return {"runs": [(r, forecast_freshness(r.rain_meta, now)) for r in runs],
-            "pointer_run": pointer_run, "pointer_problem": problem}
+            "pointer_run": pointer_run, "pointer_problem": problem, "skipped_runs": problems}
 
 
 def run_summary(run: ForecastRun, fresh: dict) -> dict:
     return {"run_id": run.run_id, "forecast_day": run.window_local_date, "model_run_utc": run.init_utc,
             "freshness_status": fresh["status"], "label": fresh["label"], "found_by": run.found_by}
+
+
+def _valid_date(s) -> bool:
+    try:
+        return isinstance(s, str) and len(s) == 10 and date.fromisoformat(s).isoformat() == s
+    except ValueError:
+        return False
 
 
 def select_forecast(forecast_date: str | None = None, run_id: str | None = None, now=None,
@@ -186,20 +226,34 @@ def select_forecast(forecast_date: str | None = None, run_id: str | None = None,
       with the latest available run described (never substituted).
     - `forecast_date` (YYYY-MM-DD) or `run_id`: explicit request; an archived run is allowed and
       is labelled as archived.
+    - both given: they must name the same run; a run id of another day -> invalid_input (F02).
     Returns {"ok": True, "run", "freshness", "warnings"} or {"ok": False, "code", "details"}.
     """
+    if forecast_date is not None and not _valid_date(forecast_date):
+        return {"ok": False, "code": "invalid_input",
+                "details": {"requested_date": forecast_date, "problem": "forecast_date must be a date YYYY-MM-DD"}}
+    if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
+        return {"ok": False, "code": "invalid_input",
+                "details": {"requested_run_id": run_id, "problem": "run_id must be a non-empty text"}}
     av = available_runs(now, rain_dir, runoff_dir, pointer_path)
     warnings = ["forecast_pointer_invalid"] if av["pointer_problem"] else []
+    if av["skipped_runs"]:
+        warnings.append("forecast_runs_skipped")
     pairs = av["runs"]
     today = forecast_freshness({"window_local_date": "2000-01-01"}, now)["today_local"]
     latest = [run_summary(r, f) for r, f in pairs[-1:]]
     details = {"today_local": today, "latest_available": latest[0] if latest else None,
-               "pointer_problem": av["pointer_problem"]}
+               "pointer_problem": av["pointer_problem"], "skipped_runs": av["skipped_runs"]}
     if run_id:
         hits = [(r, f) for r, f in pairs if r.run_id == run_id]
         if not hits:
             return {"ok": False, "code": "no_forecast", "details": {**details, "requested_run_id": run_id}}
         r, f = hits[-1]
+        if forecast_date and r.window_local_date != forecast_date:
+            return {"ok": False, "code": "invalid_input",
+                    "details": {**details, "requested_run_id": run_id, "requested_date": forecast_date,
+                                "run_forecast_day": r.window_local_date,
+                                "problem": "run_id and forecast_date name different days"}}
     elif forecast_date:
         hits = [(r, f) for r, f in pairs if r.window_local_date == forecast_date]
         if not hits:
@@ -220,7 +274,7 @@ _RUN_CACHE_MAX = 4
 
 
 def run_grids(run: ForecastRun) -> tuple[np.ndarray, np.ndarray]:
-    """R and Q rasters of a run, cached by (run id, file modification times)."""
+    """R and Q rasters of a run, cached by the identity of both files (path, mtime ns, size)."""
     key = run.file_key()
     with _LOCK:
         if key in _RUN_CACHE:
@@ -231,7 +285,8 @@ def run_grids(run: ForecastRun) -> tuple[np.ndarray, np.ndarray]:
     assert_on_master_grid(r_prof)
     assert_on_master_grid(q_prof)
     with _LOCK:
-        for old in [k for k in _RUN_CACHE if k[0] == run.run_id]:   # a rewritten file replaces its old copy
+        paths = (key[0][0], key[1][0])
+        for old in [k for k in _RUN_CACHE if (k[0][0], k[1][0]) == paths]:   # a rewritten file replaces its old copy
             del _RUN_CACHE[old]
         _RUN_CACHE[key] = (R, Q)
         while len(_RUN_CACHE) > _RUN_CACHE_MAX:
@@ -303,6 +358,10 @@ def rain_context(rain_mode: str = "forecast", scenario_mm=None, forecast_date=No
         return None, ("invalid_input", "scenario_mm is only used with rain_mode='scenario'",
                       "كمية السيناريو تُستخدم فقط مع وضع السيناريو.", None)
     sel = select_forecast(forecast_date, run_id, now, **paths)
+    if not sel["ok"] and sel["code"] == "invalid_input":
+        d = sel["details"]
+        return None, ("invalid_input", f"Invalid forecast request: {d.get('problem')}.",
+                      "طلب التوقع غير صحيح: التاريخ ومعرّف التشغيل غير متوافقين أو غير صالحين.", d)
     if not sel["ok"]:
         d = sel["details"]
         latest = d.get("latest_available")

@@ -11,6 +11,14 @@ How a name is matched (in this order; the first tiers are the most certain):
 4. word       the query is a whole word inside a name ("Furik" -> "Beit Furik");
 5. fuzzy      difflib similarity >= FUZZY_CUTOFF (spelling mistakes).
 Only an `exact` match can resolve a place on its own, and only when exactly one place matches.
+"exact" means equal AFTER normalisation (below); there is no separate raw-text tier.
+
+Counts (finding F09, 15 Dec): `search` reports n_exact, n_variant (same transliteration skeleton),
+n_approximate (prefix, word, fuzzy), n_candidates (all), n_displayed and `truncated` (True only
+when candidates of the DISPLAYED kind were cut by the limit). When a place is resolved or
+ambiguous, only the exact matches are displayed: the hidden variant / approximate candidates are
+counted in n_not_displayed_lower_quality, never presented as "more results".
+Each match carries `match_quality`: exact | variant | approximate.
 Everything else is returned as candidates that the user must confirm (approved rule:
 "Do not automatically accept uncertain matches").
 
@@ -149,7 +157,8 @@ def _load(path_str: str, mtime: float) -> Index:
 def load_index(path=None) -> Index:
     p = Path(path or config.GAZETTEER_PATH)
     if not p.exists():
-        raise GazetteerMissing(f"gazetteer not built: {p} (run scripts/build_gazetteer.py)")
+        from mcp_server.responses import public_path
+        raise GazetteerMissing(f"gazetteer not built: {public_path(p)} (run scripts/build_gazetteer.py)")
     return _load(str(p), p.stat().st_mtime)
 
 
@@ -168,9 +177,15 @@ def _rank_key(place: pd.Series, tier: str, score: float):
     return (TIER_RANK[tier], -round(score, 3), kind_rank, in_area, str(place.get("name_en") or ""))
 
 
+MATCH_QUALITY = {"exact": "exact", "variant": "variant", "prefix": "approximate", "word": "approximate",
+                 "fuzzy": "approximate"}
+
+
 def search(index: Index, query: str, kinds=None, adm2_pcode=None, limit: int = 10,
            prefix_only: bool = False, include_hidden: bool = False) -> dict:
-    """Find places. Returns {"query_normalized", "resolution", "matches": [...], "n_total"}.
+    """Find places. Returns {"query_normalized", "resolution", "matches": [...], "n_total", "counts"}.
+
+    n_total (kept for compatibility) = counts["n_candidates"]; see the module docstring (F09).
 
     resolution: "resolved" (exactly one exact match), "ambiguous" (several exact matches),
     "needs_confirmation" (only non-exact matches), "suggestions" (prefix_only mode),
@@ -228,10 +243,18 @@ def search(index: Index, query: str, kinds=None, adm2_pcode=None, limit: int = 1
         resolution = "needs_confirmation"
     else:
         resolution = "not_found"
-    shown = exact if resolution in ("resolved", "ambiguous") and len(exact) <= limit else rows
-    matches = [{"place_id": pid, "match_type": tier, "score": score, "matched_name": key}
-               for _, pid, tier, score, key in shown[:limit]]
-    return {"query_normalized": q, "resolution": resolution, "matches": matches, "n_total": len(rows)}
+    pool = exact if resolution in ("resolved", "ambiguous") and len(exact) <= limit else rows
+    shown = pool[:limit]
+    matches = [{"place_id": pid, "match_type": tier, "match_quality": MATCH_QUALITY[tier], "score": score,
+                "matched_name": key} for _, pid, tier, score, key in shown]
+    n_by = {qual: sum(1 for r in rows if MATCH_QUALITY[r[2]] == qual) for qual in ("exact", "variant", "approximate")}
+    counts = {"n_exact": n_by["exact"], "n_variant": n_by["variant"], "n_approximate": n_by["approximate"],
+              "n_candidates": len(rows), "n_displayed": len(shown), "truncated": len(pool) > len(shown),
+              "n_not_displayed_lower_quality": len(rows) - len(pool),
+              "displayed_scope": ("exact matches only" if pool is exact and resolution in ("resolved", "ambiguous")
+                                  else "all candidates, best first")}
+    return {"query_normalized": q, "resolution": resolution, "matches": matches, "n_total": len(rows),
+            "counts": counts}
 
 
 def get_place(index: Index, place_id: str):

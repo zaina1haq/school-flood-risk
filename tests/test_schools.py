@@ -197,3 +197,23 @@ def test_screening_for_run_refuses_off_grid_raster(tmp_path):
             dst.write(np.zeros((10, 10), "float32"), 1)
     with pytest.raises(ValueError):
         screening_for_run(r_path, q_path, schools=_schools([1], [1]), S=np.zeros((1, 1)), F=np.zeros((1, 1)))
+
+
+def test_screening_for_run_refuses_runoff_without_metadata(tmp_path):
+    """F01 (15 Dec): a forecast Q whose .json is missing cannot be checked, so it is refused."""
+    shape = (config.GRID_HEIGHT, config.GRID_WIDTH)
+    r_path, q_path = tmp_path / "wb_R_ecmwf_ifs_x_for20261215.tif", tmp_path / "wb_Q_ecmwf_ifs_x_for20261215.tif"
+    _write(r_path, np.zeros(shape), {"window_local_date": "2026-12-15"})
+    with rasterio.open(q_path, "w", **master_profile()) as dst:
+        dst.write(np.zeros(shape, "float32"), 1)
+    with pytest.raises(ValueError, match="metadata file missing"):
+        screening_for_run(r_path, q_path, schools=_schools([1], [1]), S=np.zeros(shape), F=np.zeros(shape))
+
+
+def test_screening_for_run_refuses_rain_and_runoff_of_different_days(tmp_path):
+    shape = (config.GRID_HEIGHT, config.GRID_WIDTH)
+    r_path, q_path = tmp_path / "wb_R_ecmwf_ifs_x_for20261215.tif", tmp_path / "wb_Q_ecmwf_ifs_x_for20261215.tif"
+    _write(r_path, np.zeros(shape), {"window_local_date": "2026-12-15"})
+    _write(q_path, np.zeros(shape), {"window_local_date": "2026-12-16", "R_source": r_path.name})
+    with pytest.raises(ValueError, match="window_local_date"):
+        screening_for_run(r_path, q_path, schools=_schools([1], [1]), S=np.zeros(shape), F=np.zeros(shape))

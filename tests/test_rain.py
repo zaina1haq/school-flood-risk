@@ -85,6 +85,89 @@ def test_window_with_missing_hour_is_nan():
     assert np.isnan(rain.window_sum(times, values, start, start + timedelta(hours=24)))
     assert np.isnan(rain.window_sum(times[:20], [1.0] * 20, start, start + timedelta(hours=24)))
 
+# --- F03 (15 Dec): exact hourly stamps in the window -----------------------------
+
+def _series(start, n, step=1):
+    return [(start + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(0, n, step)]
+
+
+F03_START = datetime(2026, 12, 11, 0, tzinfo=timezone.utc)
+F03_END = F03_START + timedelta(hours=24)
+
+
+def test_f03_duplicate_stamp_hiding_a_missing_hour_is_nan():
+    # 25 values, as many as a complete series, but 05:00 is replaced by a second 04:00:
+    # counting stamps would accept it and silently lose one hour of rain.
+    times = _series(F03_START, 25)
+    times[5] = times[4]
+    values = [1.0] * 25
+    assert rain.window_problem(times, values, F03_START, F03_END) == "duplicate time stamps"
+    assert np.isnan(rain.window_sum(times, values, F03_START, F03_END))
+
+
+def test_f03_missing_hour_and_unexpected_stamp_are_nan():
+    times = _series(F03_START, 25)
+    del times[7]
+    assert "1 missing" in rain.window_problem(times, [1.0] * 24, F03_START, F03_END)
+    shifted = list(_series(F03_START, 25))
+    shifted[7] = (F03_START + timedelta(hours=6, minutes=30)).strftime("%Y-%m-%dT%H:%M")
+    problem = rain.window_problem(shifted, [1.0] * 25, F03_START, F03_END)
+    assert "1 missing" in problem and "1 unexpected" in problem
+    assert np.isnan(rain.window_sum(shifted, [1.0] * 25, F03_START, F03_END))
+
+
+@pytest.mark.parametrize("bad, reason", [
+    (float("nan"), "missing or non-numeric"),
+    (None, "missing or non-numeric"),
+    ("x", "missing or non-numeric"),
+    (float("inf"), "missing or non-numeric"),
+    (-0.1, "negative precipitation"),
+])
+def test_f03_bad_values_in_window_are_nan(bad, reason):
+    values = [1.0] * 25
+    values[10] = bad
+    assert reason in rain.window_problem(_series(F03_START, 25), values, F03_START, F03_END)
+    assert np.isnan(rain.window_sum(_series(F03_START, 25), values, F03_START, F03_END))
+
+
+def test_f03_bad_values_outside_window_do_not_matter():
+    times = _series(F03_START, 30)                          # 00:00 .. 05:00 next day
+    values = [1.0] * 30
+    values[0] = None                                        # stamp == start: preceding hour, outside
+    values[29] = -5.0                                       # after the end, outside
+    assert rain.window_problem(times, values, F03_START, F03_END) is None
+    assert rain.window_sum(times, values, F03_START, F03_END) == 24.0
+
+
+def test_f03_window_boundaries_start_excluded_end_included():
+    times = _series(F03_START, 26)
+    values = [0.0] * 26
+    values[0] = 100.0                                       # stamped at start -> excluded
+    values[24] = 2.5                                        # stamped at end -> included
+    values[25] = 100.0                                      # after end -> excluded
+    assert rain.window_sum(times, values, F03_START, F03_END) == 2.5
+
+
+def test_f03_unreadable_or_mismatched_series():
+    assert rain.window_problem(["2026-12-11 01:00"], [1.0], F03_START, F03_END) == "a time stamp cannot be read"
+    assert rain.window_problem(_series(F03_START, 25), [1.0] * 24, F03_START, F03_END) == \
+        "times and values differ in length"
+
+
+@pytest.mark.parametrize("day, hours", [
+    (date(2026, 3, 28), 23),      # clocks go forward
+    (date(2026, 10, 24), 25),     # clocks go back
+    (date(2026, 12, 12), 24),
+])
+def test_f03_daylight_saving_days_need_exactly_their_hours(day, hours):
+    start, end = rain.local_day_window(day)
+    times = _series(start, hours + 3)                       # stamp `start` + whole window + 2 later
+    values = [1.0] * (hours + 3)
+    assert rain.window_problem(times, values, start, end) is None
+    assert rain.window_sum(times, values, start, end) == float(hours)
+    short = times[:hours]                                   # last window hour missing
+    assert np.isnan(rain.window_sum(short, values[:hours], start, end))
+
 
 def test_tomorrow_is_the_next_local_day():
     assert rain.tomorrow_local(NOW) == date(2026, 12, 12)                 # 15:05 local on 11 Dec
