@@ -99,7 +99,7 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
 - `forecast_day`, `targets_tomorrow`, `freshness_status`;
 - `model_run_utc`, `published_utc` (+ `published_utc_source`), `model_age_hours`, `provenance_schema`;
 - `latest_local_validated`, `is_newest_local_run`, `newer_local_run_for_same_day`;
-- `provider` {`status`: `latest_run_at_last_check` | `newer_run_on_provider` | `unverified`, `latest_run_utc`, `checked_utc`, `newer_run_on_provider`, `note`};
+- `provider` {`status`: `latest_run_at_last_check` | `newer_run_on_provider` | `unverified`, `latest_run_utc`, `checked_utc`, `newer_run_on_provider`, `newer_run_applies_to_this_day` (true only when the day has not started yet: a newer model run never replaces a historical or already-started day; the warning `forecast_newer_model_run_exists` is given only then), `note`};
 - `last_refresh_attempt`, `last_successful_refresh`, `refresh_status`, `refresh_reason`.
 
 The server never contacts the provider: it reads `data/processed/forecast_refresh_status.json` written by the refresh. No freshness threshold is applied.
@@ -391,7 +391,7 @@ Counts and plain statistics only: no score, no ranking.
 
 **No match:** below the calibrated score (0.62) or cosine 0.25 → `no_results` with `details.best_score` and `threshold`. A weak passage is never cited.
 **Errors:** `invalid_input`; `data_unavailable` (index missing, or the embedding model is not provisioned in the resolved cache folder; the message names the variable, never a local path).
-**Model cache (AUD2-F01):** resolved explicitly by `src/model_cache.py`: `$SFR_MODEL_CACHE`, else `$FASTEMBED_CACHE_PATH`, else the platform user cache folder (Windows `%LOCALAPPDATA%\fastembed_cache`). Passed to fastembed as `cache_dir` with `local_files_only=True`: the server never downloads during a request and works offline, also as an MCP stdio subprocess whose client passes no variables. Provision once: `python scripts/provision_rag_model.py` (`--check` tests an offline load). An MCP client may forward the folder in its `env` block, e.g. `"env": {"SFR_MODEL_CACHE": "D:\\models\\fastembed_cache"}`.
+**Model cache (AUD2-F01):** resolved explicitly by `src/model_cache.py`: `$SFR_MODEL_CACHE`, else `$FASTEMBED_CACHE_PATH`, else the platform user cache folder (Windows `%LOCALAPPDATA%\fastembed_cache`). Passed to fastembed as `cache_dir` with `local_files_only=True`: the server never downloads during a request and works offline. Provision once: `python scripts/provision_rag_model.py` (`--check` tests an offline load). **Client contract (independent-audit follow-up, 15 Dec):** an MCP client MUST forward the folder it resolved, using `env=src.model_cache.client_env()` (`SFR_MODEL_CACHE` + `HF_HUB_OFFLINE=1`), or by hand in its `env` block, e.g. `"env": {"SFR_MODEL_CACHE": "D:\\models\\fastembed_cache"}`. A subprocess started without it falls back to its OWN platform default, which can be another or an empty folder (another account, a sandbox); working without forwarding is only a deployment check (`deployment` test marker), not a guarantee.
 **Examples:** "ما هي طريقة رقم المنحنى لحساب الجريان؟" → Shadeed 2019 and Shadeed 2023 passages with PDF pages; "best pizza recipe in Rome" → `no_results`.
 
 ---

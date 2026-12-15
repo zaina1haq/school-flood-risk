@@ -101,7 +101,8 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | G2 class polygons with a size limit | ✅ (50,000 vertices; whole West Bank → `too_large`) | polygons cover exactly the counted cells |
 | G3 local geographic search | ✅ `search_places` (4,070 places) | `tests/test_mcp_search.py` |
 | G6 forecast refresh | ✅ Part A preparation; `refresh()` (8.2) 15 Dec; transactional publication + recovery and freshness facts (stabilization, 15 Dec); scheduling ☐ (proposal `scripts/scheduling/install_refresh_task.ps1`, not installed) | `tests/test_mcp_data.py`, `tests/test_refresh.py`, `tests/test_pre_agent_stabilization.py`, `docs/FORECAST_REFRESH.md` |
-| Pre-agent stabilization (15 Dec): AUD2-F01–F06, F12, F13 | ✅ implemented and verified, not committed; AUD2-F07–F10 documented for Basmala; 600 / 600 tests | `docs/PRE_AGENT_STABILIZATION.md` |
+| Pre-agent stabilization (15 Dec): AUD2-F01–F06, F12, F13 | ✅ implemented, verified and committed (`11d887a`); AUD2-F07–F10 documented for Basmala; 600 / 600 tests (provisioned environment) | `docs/PRE_AGENT_STABILIZATION.md` |
+| Independent-audit follow-up (15 Dec): AUD2-F01 tests, AUD3-F01–F04, archived-run warning, AUD2-F11 | ✅ exact local day window, strict completion manifest, recovery of damaged published bundles, H9 `no_forecast` mapping, MCP client cache contract, setup guide; 656 / 656 tests (provisioned environment) | `docs/PRE_AGENT_STABILIZATION.md` §8, `docs/SETUP_GUIDE.md`, `tests/test_audit_followup.py` |
 | G10 response format, glossary, contract | ✅ `docs/MCP_TOOLS.md` | — |
 | G11 briefs filed, 13 tools | ✅ | `docs/course/`, `docs/PLAN.md` |
 | Stage 4 corrections (15 Dec): F01–F07, F09, F10 | ✅ committed `d6399e0`; F08 ✅ completed 15 Dec (PCBS polygon locations; 416 / 422, Nablus 26 / 26) | `docs/MCP_PART_A_FIXES.md`, `docs/STAGE5_VALIDATION_2026-12-16.md`, `tests/test_forecast_bundle.py`, `tests/test_mcp_stage4_fixes.py`, `tests/test_gazetteer_f08.py` |

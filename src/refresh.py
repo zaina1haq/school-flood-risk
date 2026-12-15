@@ -4,10 +4,26 @@ What one call of `refresh()` does
 ---------------------------------
 1. Target day = TOMORROW in Asia/Hebron at the time of the call (T11; 23 / 24 / 25 h windows come
    from `src.rain.local_day_window`).
-2. Recovery (AUD2-F04, 15 Dec): files of a bundle_schema-2 publication that never finished (no
-   completion manifest, e.g. the laptop was switched off mid-publication) are MOVED to
-   `_refresh_staging/_quarantine/` (never deleted). They were never visible to readers. Published
-   bundles (with a manifest) and legacy bundles are never moved.
+2. Recovery (AUD2-F04 and AUD3-F03, 15 Dec):
+   a. files of a bundle_schema-2 publication that never finished (no completion manifest, e.g. the
+      laptop was switched off mid-publication) are MOVED to `_refresh_staging/_quarantine/` (never
+      deleted). They were never visible to readers.
+   b. every bundle_schema-2 bundle WITH a manifest is classified (`classify_bundle`):
+      `complete` -> untouched; `screening_damaged` (core R/Q, point files and archived download
+      exactly as published, school screening missing or changed) -> screening rebuilt in staging
+      from the published R/Q, checked, damaged files quarantined, new files moved in, manifest
+      rewritten LAST with their checksums; `core_damaged` (a core or point file missing/changed,
+      or R/Q failing the shared bundle check) -> rebuilt in staging from the archived download
+      ONLY if that download is intact (manifest SHA-256 as recorded, every raw batch present), it
+      names the same run (run_id, model run, day, model), the rebuild passes every publication
+      check, and it reproduces every SURVIVING published core/point file (same values, grid and
+      metadata; only the write stamps `created_utc` / `git_commit` may differ). Then the damaged
+      files are quarantined, the rebuilt ones moved in and the manifest rewritten LAST with their
+      checksums (same run_id: nothing is fabricated). Otherwise the whole bundle is quarantined
+      (manifest first) and the limitation is reported; `manifest_invalid` -> quarantined; `rule_violation` (files as
+      published but refused by the current rules) -> left in place and reported.
+      Readers stay strict throughout: a bundle is visible only when `validate_published` passes.
+   Legacy bundles are never moved.
 3. Cache / freshness: asks Open-Meteo which ECMWF IFS run is current (`src.rain.model_run_info`,
    `choose_run`: 10-minute wait after a run appears). If a COMPLETE bundle for tomorrow made from
    that same model run is already published (R, Q, metadata, completion manifest and both school
@@ -58,8 +74,10 @@ from pathlib import Path
 import numpy as np
 
 from src import config
-from src.forecast_bundle import (BUNDLE_SCHEMA, MANIFEST_SUFFIX, BundleError, load_pointer, manifest_path,
-                                 rain_metadata_files, validate_bundle, validate_published, write_completion)
+from src.forecast_bundle import (BUNDLE_SCHEMA, MANIFEST_SUFFIX, REQUIRED_ROLES, SCREENING_ROLES, BundleError,
+                                 completion_state, load_pointer, manifest_path, rain_metadata_files,
+                                 read_manifest, validate_bundle, validate_published,
+                                 write_completion, archive_problem)
 from src.grid import read_raster
 from src.rain import (_fmt, build_rain, choose_run, fetch_run, forecast_freshness, local_day_window,
                       model_run_info, request_lattice, tomorrow_local)
@@ -89,7 +107,6 @@ def bundle_files(r_stem: str, rain_out: Path, runoff_out: Path, results: Path, p
             "screening_gpkg": processed / f"school_screening_nablus_{run}.gpkg"}
 
 
-SCREENING_ROLES = ("screening_csv", "screening_gpkg")
 
 
 def _published_runs_for(day: str, rain_out: Path, runoff_out: Path, results: Path | None = None,
@@ -341,6 +358,12 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
     if recovered:
         report["recovered"] = recovered
         report["warnings"].append(f"{len(recovered)} unfinished publication(s) moved to quarantine")
+    repaired = recover_damaged(rain_out, runoff_out, results, processed, staging_root, now, S=S,
+                               s_profile=s_profile)
+    if repaired:
+        report["damaged_bundles"] = repaired
+        for e in repaired:
+            report["warnings"].append(f"damaged bundle {e['stem']}: {e['state']} -> {e['action']}")
     existing = _published_runs_for(day.isoformat(), rain_out, runoff_out, results, processed)
     session = session or requests.Session()
     # --- which model run is current? --------------------------------------------------------
@@ -400,19 +423,7 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
         if built["points_with_missing_hours"]:
             raise RefreshError(f"{built['points_with_missing_hours']} model points miss hours of the window "
                                "(partial or truncated download); not published")
-        R, r_profile = read_raster(st_rain / f"{stem}.tif")
-        Q = runoff_raster(R, r_profile, S, s_profile)
-        q_stem = stem.replace("wb_R_", "wb_Q_")
-        r_meta = json.loads((st_rain / f"{stem}.json").read_text(encoding="utf-8"))
-        write_raster(st_runoff / f"{q_stem}.tif", Q,
-                     {"variable": "Q direct runoff (SCS-CN)", "R_source": f"{stem}.tif", "S_source": config.S_PATH.name,
-                      "ia_ratio": config.IA_RATIO, "model": r_meta["model"], "init_utc": r_meta["init_utc"],
-                      "run_id": r_meta["run_id"],
-                      "window_start_utc": r_meta["window_start_utc"], "window_end_utc": r_meta["window_end_utc"],
-                      "window_local_date": r_meta["window_local_date"], "window_hours": r_meta["window_hours"],
-                      "timezone": r_meta["timezone"], "attribution": r_meta["attribution"],
-                      "bundle_schema": BUNDLE_SCHEMA, "produced_by": PRODUCED_BY})
-        Qr, _ = read_raster(st_runoff / f"{q_stem}.tif")
+        R, Qr, r_meta, q_stem = _runoff_from_staged_rain(stem, st_rain, st_runoff, S, s_profile)
         checks = physical_checks(R, S, Qr)
         report["physical_checks"] = checks
         if not all(checks.values()):
@@ -438,8 +449,11 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
     commit = manifest_path(final["rain_raster"])
     clash = [d.name for _, d in plan if d.exists()] + ([commit.name] if commit.exists() else [])
     if clash:                       # checked BEFORE anything is moved: a clash never half-publishes a run
+        damaged = [e for e in report.get("damaged_bundles", []) if e["stem"] == stem]
+        why = (f"; the bundle there is damaged ({damaged[0]['state']}) and its recovery did not finish: "
+               f"{damaged[0].get('error') or damaged[0]['action']}") if damaged else ""
         report.update(status="failed", reason=f"already published files would be overwritten: {clash}; "
-                      "archived files are never overwritten; nothing was published")
+                      "archived files are never overwritten; nothing was published" + why)
         return report
     done: list = []
     try:
@@ -471,6 +485,24 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
     shutil.rmtree(staging, ignore_errors=True)
     report.pop("staging", None)
     return report
+
+
+def _runoff_from_staged_rain(stem: str, st_rain: Path, st_runoff: Path, S, s_profile):
+    """Q from the staged R with the existing SCS-CN function, written with the bundle_schema-2 metadata."""
+    R, r_profile = read_raster(st_rain / f"{stem}.tif")
+    Q = runoff_raster(R, r_profile, S, s_profile)
+    q_stem = stem.replace("wb_R_", "wb_Q_")
+    r_meta = json.loads((st_rain / f"{stem}.json").read_text(encoding="utf-8"))
+    write_raster(st_runoff / f"{q_stem}.tif", Q,
+                 {"variable": "Q direct runoff (SCS-CN)", "R_source": f"{stem}.tif", "S_source": config.S_PATH.name,
+                  "ia_ratio": config.IA_RATIO, "model": r_meta["model"], "init_utc": r_meta["init_utc"],
+                  "run_id": r_meta["run_id"],
+                  "window_start_utc": r_meta["window_start_utc"], "window_end_utc": r_meta["window_end_utc"],
+                  "window_local_date": r_meta["window_local_date"], "window_hours": r_meta["window_hours"],
+                  "timezone": r_meta["timezone"], "attribution": r_meta["attribution"],
+                  "bundle_schema": BUNDLE_SCHEMA, "produced_by": PRODUCED_BY})
+    Qr, _ = read_raster(st_runoff / f"{q_stem}.tif")
+    return R, Qr, r_meta, q_stem
 
 
 def _rollback(done: list) -> bool:
@@ -513,13 +545,243 @@ def _restore_screening(run: dict, report: dict, staging_root: Path, now, S) -> N
             added.append(files[role])
     if run["completion"] is not None:          # bundle_schema 2: the manifest now lists the screening too
         listed = {role: files[role] for role in files if role in run["completion"]["files"] or role in SCREENING_ROLES}
-        archive_dir = (manifest_path(run["rain_raster"]).parent / run["completion"]["dirs"]["archive_run"]["path"])
+        entry = (run["completion"].get("dirs") or {}).get("archive_run")
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):     # AUD3-F02 guard
+            raise BundleError(f"{manifest_path(run['rain_raster']).name} has no archive_run entry; "
+                              "the manifest is malformed and is not rewritten")
+        archive_dir = manifest_path(run["rain_raster"]).parent / entry["path"]
         write_completion(run["rain_raster"], listed, {"archive_run": archive_dir},
                          {k: run["completion"][k] for k in ("run_id", "init_utc", "window_local_date", "model")}
                          | {"screening": True})
     report["published_files"] += added
     report["warnings"].append("screening_outputs_restored")
     shutil.rmtree(staging, ignore_errors=True)
+
+
+# --------------------------------------------------------------------------------------------- AUD3-F03
+def classify_bundle(r_tif: Path, q_tif: Path) -> dict:
+    """State of a bundle_schema-2 bundle that HAS a completion manifest (for the refresh's recovery only).
+
+    complete | screening_damaged | core_damaged | manifest_invalid | rule_violation, with per-role problems.
+    Readers never use this: they use the all-or-nothing `validate_published`."""
+    core_error = None
+    try:
+        b = validate_bundle(r_tif, q_tif)
+        identity = {**{k: b["r_meta"].get(k) for k in ("run_id", "init_utc", "window_local_date", "model")},
+                    "archive_run": b["r_meta"].get("archive_run")}
+    except BundleError as exc:
+        core_error, identity = str(exc), None          # R/Q unreadable or provenance edited: judge by checksums
+    try:
+        m = read_manifest(r_tif, identity=identity)
+    except BundleError as exc:
+        return {"state": "manifest_invalid", "problems": {"manifest": str(exc)}, "manifest": None}
+    problems = completion_state(r_tif, q_tif, m)
+    if any(r in problems for r in REQUIRED_ROLES + ("archive_run",)):
+        state = "core_damaged"
+    elif core_error:                                   # every file as published, yet refused by today's rules
+        state = "rule_violation"
+    elif problems:
+        state = "screening_damaged"
+    else:
+        state = "complete"
+    if core_error:
+        problems["bundle_check"] = core_error
+    return {"state": state, "problems": problems, "manifest": m}
+
+
+def recover_damaged(rain_out: Path, runoff_out: Path, results: Path, processed: Path, staging_root: Path, now,
+                    S=None, s_profile=None) -> list[dict]:
+    """Repair or quarantine damaged PUBLISHED bundle_schema-2 bundles (module docstring, step 2b).
+
+    Never deletes: replaced or refused files go to `<staging_root>/_quarantine/`. Returns one entry per
+    bundle that was not complete: stem, state, problems, action, (error), (quarantined)."""
+    out = []
+    quarantine_root = Path(staging_root) / "_quarantine"
+    for mp in sorted(Path(rain_out).glob("wb_R_*" + MANIFEST_SUFFIX)):
+        r_stem = mp.name[:-len(MANIFEST_SUFFIX)]
+        r_tif = Path(rain_out) / f"{r_stem}.tif"
+        q_tif = Path(runoff_out) / f"wb_Q_{r_stem[len('wb_R_'):]}.tif"
+        files = bundle_files(r_stem, Path(rain_out), Path(runoff_out), Path(results), Path(processed))
+        c = classify_bundle(r_tif, q_tif)
+        if c["state"] == "complete":
+            continue
+        entry = {"stem": r_stem, "state": c["state"], "problems": c["problems"], "action": None}
+        out.append(entry)
+        if c["state"] == "rule_violation":
+            entry["action"] = "left_in_place"
+            entry["error"] = ("files are exactly as published but the bundle fails the current rules; nothing is "
+                              "moved or rebuilt; readers refuse it")
+            continue
+        if c["state"] == "manifest_invalid":
+            entry["quarantined"] = _quarantine_bundle(r_stem, files, quarantine_root, now)
+            entry["action"] = "quarantined"
+            entry["error"] = "the completion manifest cannot be trusted; nothing is rebuilt from it"
+            continue
+        if S is None:
+            S, s_profile = read_raster(config.S_PATH)
+        try:
+            if c["state"] == "screening_damaged":
+                entry["replaced"] = _repair_screening(r_tif, q_tif, files, c["manifest"], c["problems"],
+                                                     staging_root, quarantine_root, now, S)
+                entry["action"] = "screening_rebuilt"
+            else:
+                entry["replaced"] = _repair_core(r_stem, r_tif, q_tif, files, c["manifest"], c["problems"],
+                                                staging_root, quarantine_root, now, S, s_profile)
+                entry["action"] = "core_restored_from_archive"
+        except (RefreshError, BundleError) as exc:     # definitive: cannot be repaired without fabricating
+            entry["error"] = f"{exc.__class__.__name__}: {exc}"
+            if c["state"] == "core_damaged":
+                entry["quarantined"] = _quarantine_bundle(r_stem, files, quarantine_root, now)
+                entry["action"] = "quarantined_not_rebuilt"
+            else:
+                entry["action"] = "repair_failed_left_in_place"
+        except Exception as exc:                        # transient (disk, layer unreadable): retried next time
+            entry["error"] = f"{exc.__class__.__name__}: {exc}"
+            entry["action"] = "repair_failed_left_in_place"
+    return out
+
+
+def _qdir(quarantine_root: Path, now, r_stem: str, what: str) -> Path:
+    return Path(quarantine_root) / f"{now:%Y%m%dT%H%M%S}_{r_stem}_{what}_{uuid.uuid4().hex[:4]}"
+
+
+def _quarantine_bundle(r_stem: str, files: dict, quarantine_root: Path, now) -> list[str]:
+    """Move a bundle's manifest FIRST (it stops being published), then its files. The archived download stays."""
+    qdir = _qdir(quarantine_root, now, r_stem, "damaged")
+    moved = []
+    for f in [manifest_path(files["rain_raster"])] + [files[r] for r in files]:
+        if f.exists():
+            qdir.mkdir(parents=True, exist_ok=True)
+            os.replace(f, qdir / f.name)
+            moved.append(f.name)
+    return moved
+
+
+def _check_screening_outputs(csv: Path, gpkg: Path, report: dict) -> None:
+    """The rebuilt screening files exist, are not empty and the table has one row per screened school."""
+    import pandas as pd
+    for f in (csv, gpkg):
+        if not f.is_file() or f.stat().st_size == 0:
+            raise RefreshError(f"rebuilt screening output {f.name} is missing or empty")
+    n = (report.get("screening") or {}).get("schools")
+    try:
+        rows = len(pd.read_csv(csv))
+    except Exception as exc:
+        raise RefreshError(f"rebuilt screening table {csv.name} unreadable ({exc.__class__.__name__})") from None
+    if n is not None and rows != n:
+        raise RefreshError(f"rebuilt screening table has {rows} rows for {n} schools")
+
+
+def _repair_screening(r_tif, q_tif, files, m, problems, staging_root, quarantine_root, now, S) -> list[str]:
+    """Rebuild the school screening of a bundle whose core is exactly as published; manifest rewritten last."""
+    staging = Path(staging_root) / f"{now:%Y%m%dT%H%M%S}_repair_screening_{uuid.uuid4().hex[:6]}"
+    st_results, st_proc = staging / "results", staging / "processed"
+    for d in (st_results, st_proc):
+        d.mkdir(parents=True, exist_ok=True)
+    rep: dict = {}
+    _screening(r_tif, q_tif, S, st_results, st_proc, rep)
+    staged = {"screening_csv": st_results / files["screening_csv"].name,
+              "screening_gpkg": st_proc / files["screening_gpkg"].name}
+    _check_screening_outputs(staged["screening_csv"], staged["screening_gpkg"], rep)
+    _swap_in(staged, files, SCREENING_ROLES, quarantine_root, now, Path(r_tif).stem)
+    _rewrite_manifest(r_tif, files, m, now, "school screening rebuilt from the published R/Q (AUD3-F03)")
+    validate_published(r_tif, q_tif)                 # the repaired bundle is visible only if this passes
+    shutil.rmtree(staging, ignore_errors=True)
+    return list(SCREENING_ROLES)
+
+
+def _repair_core(r_stem, r_tif, q_tif, files, m, problems, staging_root, quarantine_root, now, S,
+                 s_profile) -> list[str]:
+    """Rebuild R/Q/point files from the archived download; publish them only if byte-identical to the record."""
+    base = manifest_path(r_tif).parent
+    a = m["dirs"]["archive_run"]
+    archive_dir = base / a["path"]
+    prob = archive_problem(archive_dir, a["manifest_sha256"])
+    if prob:
+        raise RefreshError(f"the original model run cannot be rebuilt: {prob}")
+    arch = json.loads((archive_dir / "manifest.json").read_text(encoding="utf-8"))
+    for k in ("run_id", "init_utc", "window_local_date", "model"):
+        if arch.get(k) != m[k]:
+            raise RefreshError(f"the manifest and its archived download disagree on {k}")
+    staging = Path(staging_root) / f"{now:%Y%m%dT%H%M%S}_repair_core_{uuid.uuid4().hex[:6]}"
+    st_rain, st_runoff, st_results, st_proc = (staging / x for x in ("rain", "runoff", "results", "processed"))
+    for d in (st_rain, st_runoff, st_results, st_proc):
+        d.mkdir(parents=True, exist_ok=True)
+    built = build_rain(archive_dir, S, out_dir=st_rain,
+                       extra_tags={"bundle_schema": BUNDLE_SCHEMA, "archive_run": archive_dir.name,
+                                   "produced_by": PRODUCED_BY})
+    if built["stem"] != r_stem:
+        raise RefreshError(f"the archived download rebuilds {built['stem']}, not {r_stem}")
+    R, Qr, _, _ = _runoff_from_staged_rain(r_stem, st_rain, st_runoff, S, s_profile)
+    checks = physical_checks(R, S, Qr)
+    if not all(checks.values()):
+        raise RefreshError("rebuilt bundle fails the physical checks")
+    staged = bundle_files(r_stem, st_rain, st_runoff, st_results, st_proc)
+    validate_bundle(staged["rain_raster"], staged["runoff_raster"])
+    damaged = [r for r in REQUIRED_ROLES if r in problems]
+    differ = [r for r in REQUIRED_ROLES if r not in damaged and not equivalent(staged[r], files[r])]
+    if differ:
+        raise RefreshError(f"the rebuild from the archived download does not reproduce the published {differ}; "
+                           "no different file is substituted")
+    screening_bad = [r for r in SCREENING_ROLES if r in problems]
+    if screening_bad:
+        rep: dict = {}
+        _screening(staged["rain_raster"], staged["runoff_raster"], S, st_results, st_proc, rep)
+        _check_screening_outputs(staged["screening_csv"], staged["screening_gpkg"], rep)
+    _swap_in(staged, files, damaged, quarantine_root, now, r_stem)
+    if screening_bad:
+        _swap_in(staged, files, SCREENING_ROLES, quarantine_root, now, r_stem)
+    _rewrite_manifest(r_tif, files, m, now, f"{damaged} rebuilt from the archived download {archive_dir.name} "
+                      "(same run; surviving files reproduced)" + ("; school screening rebuilt" if screening_bad
+                                                                   else "") + " (AUD3-F03)")
+    validate_published(r_tif, q_tif)
+    shutil.rmtree(staging, ignore_errors=True)
+    return damaged + (list(SCREENING_ROLES) if screening_bad else [])
+
+
+VOLATILE_META = ("created_utc", "git_commit")    # write stamps of src.runoff.write_raster, not content
+
+
+def equivalent(a: Path, b: Path) -> bool:
+    """Same content: rasters with the same grid, values (NaN where NaN) and tags; JSON with the same fields;
+    other files byte-identical. Only the write stamps VOLATILE_META may differ."""
+    a, b = Path(a), Path(b)
+    try:
+        if a.suffix == ".json":
+            ja, jb = (json.loads(x.read_text(encoding="utf-8")) for x in (a, b))
+            return ({k: v for k, v in ja.items() if k not in VOLATILE_META}
+                    == {k: v for k, v in jb.items() if k not in VOLATILE_META})
+        if a.suffix == ".tif":
+            import rasterio
+            with rasterio.open(a) as ra, rasterio.open(b) as rb:
+                same_grid = (ra.shape == rb.shape and ra.transform == rb.transform and ra.crs == rb.crs
+                             and ra.dtypes == rb.dtypes
+                             and np.array_equal([ra.nodata], [rb.nodata], equal_nan=True))
+                ta = {k: v for k, v in ra.tags().items() if k not in VOLATILE_META}
+                tb = {k: v for k, v in rb.tags().items() if k not in VOLATILE_META}
+                return same_grid and ta == tb and np.array_equal(ra.read(), rb.read(), equal_nan=True)
+        return a.read_bytes() == b.read_bytes()
+    except Exception:
+        return False
+
+
+def _swap_in(staged: dict, files: dict, roles, quarantine_root: Path, now, r_stem: str) -> None:
+    """Quarantine the current file of each role (if any), then move the staged one in (never overwriting)."""
+    qdir = _qdir(quarantine_root, now, r_stem, "replaced")
+    for role in roles:
+        if files[role].exists():
+            qdir.mkdir(parents=True, exist_ok=True)
+            os.replace(files[role], qdir / files[role].name)
+        _move(staged[role], files[role])
+
+
+def _rewrite_manifest(r_tif, files: dict, m: dict, now, note: str) -> None:
+    """Rewrite the completion manifest LAST with the current checksums (same identity and archive entry)."""
+    roles = list(REQUIRED_ROLES) + (list(SCREENING_ROLES) if m["screening"] else [])
+    archive_dir = manifest_path(r_tif).parent / m["dirs"]["archive_run"]["path"]
+    write_completion(r_tif, {r: files[r] for r in roles}, {"archive_run": archive_dir},
+                     {k: m[k] for k in ("run_id", "init_utc", "window_local_date", "model", "screening")}
+                     | {"published_utc": m.get("published_utc"), "repaired_utc": _fmt(now), "repair": note})
 
 
 def _no_forecast_error(exc: Exception) -> bool:

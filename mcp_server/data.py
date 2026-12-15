@@ -46,7 +46,7 @@ import numpy as np
 
 from src import config
 from src.fhi import classify_fhi
-from src.forecast_bundle import (BUNDLE_SCHEMA, BundleError, file_identity, load_pointer, parse_utc,
+from src.forecast_bundle import (BUNDLE_SCHEMA, BundleError, file_identity, load_pointer, manifest_path, parse_utc,
                                  rain_metadata_files, validate_published)
 from src.grid import assert_on_master_grid, read_raster
 from src.rain import forecast_freshness
@@ -156,6 +156,8 @@ def discover_runs(rain_dir=None, runoff_dir=None, problems: list | None = None) 
         rain_tif = meta_path.with_suffix(".tif")
         q_tif = runoff_dir / f"wb_Q_{stem}.tif"
         if not (rain_tif.exists() and q_tif.exists() and q_tif.with_suffix(".json").exists()):
+            if problems is not None and manifest_path(rain_tif).exists():     # a PUBLISHED bundle lost a file
+                problems.append(f"{stem}: incomplete bundle: a published raster or its metadata is missing")
             continue                               # incomplete run: never used
         try:
             runs.append(_run_from_bundle(rain_tif, q_tif, "discovery"))
@@ -262,13 +264,20 @@ def forecast_freshness_info(run: ForecastRun, fresh: dict, now=None, runs=None, 
     newest_same_day = max(same_day, key=lambda r: r.init_utc, default=None)
     st, st_problem = read_refresh_status(pointer_path)
     provider = {"latest_run_utc": None, "checked_utc": None, "newer_run_on_provider": None,
-                "status": "unverified", "note": None}
+                "newer_run_applies_to_this_day": None, "status": "unverified", "note": None}
     if st and st.get("provider_latest_run_utc") and st.get("provider_checked_utc"):
         try:
             newer = parse_utc(st["provider_latest_run_utc"]) > parse_utc(run.init_utc)
+            # A newer model run can replace this forecast only for a day that has not started yet
+            # (tomorrow or later); it never replaces a historical or already-started day (15 Dec follow-up).
+            applies = newer and fresh["status"] in ("tomorrow", "later")
             provider.update(latest_run_utc=st["provider_latest_run_utc"], checked_utc=st["provider_checked_utc"],
-                            newer_run_on_provider=newer,
+                            newer_run_on_provider=newer, newer_run_applies_to_this_day=applies,
                             status="newer_run_on_provider" if newer else "latest_run_at_last_check")
+            if newer and not applies:
+                provider["note"] = (f"The provider has a newer model run ({st['provider_latest_run_utc']}), but it "
+                                    f"cannot replace this forecast: the day {run.window_local_date} has already "
+                                    "started or passed.")
         except ValueError:
             pass
     if provider["status"] == "unverified":
@@ -350,7 +359,7 @@ def select_forecast(forecast_date: str | None = None, run_id: str | None = None,
     if f["status"] != "tomorrow":
         warnings.append("forecast_archived" if f["status"] == "past" else f"forecast_{f['status']}")
     info = forecast_freshness_info(r, f, now, [run for run, _ in pairs], pointer_path)
-    if info["provider"]["newer_run_on_provider"]:        # unverified -> limitation, not a warning
+    if info["provider"]["newer_run_applies_to_this_day"]:    # unverified -> limitation, not a warning
         warnings.append("forecast_newer_model_run_exists")
     if info["newer_local_run_for_same_day"]:
         warnings.append("forecast_newer_local_run_exists")

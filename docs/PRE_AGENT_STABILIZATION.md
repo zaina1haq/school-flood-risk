@@ -30,7 +30,7 @@ Findings are numbered **AUD2-F01 … F13**, separate from the Stage 4 findings F
 | AUD2-F08 | RAG index freshness | — | **Basmala** | documented (§4) |
 | AUD2-F09 | Retrieval quality | — | **Basmala** | documented; thresholds unchanged (§4) |
 | AUD2-F10 | UI forecast selection and cache | — | **Basmala** | documented + contract proposal (§4, §5) |
-| AUD2-F11 | — | — | — | not described in the instructions received; nothing done |
+| AUD2-F11 | Project setup guide / reproducibility | — | Zaina (+ Basmala for RAG/UI parts) | ✅ `docs/SETUP_GUIDE.md` (follow-up stage, §8) |
 | AUD2-F12 | NaN RuntimeWarnings in `build_rain` | P3 | Zaina | ✅ fixed |
 | AUD2-F13 | Repository hygiene | — | Zaina | ✅ policy + ignore rules; nothing deleted |
 
@@ -403,10 +403,22 @@ Based on Basmala's `app/contract.py` (`a524aaf`), kept as the base, plus the MCP
 | `needs_radius` | `clarify` | `options` such as "500 م" / "1 كم" |
 | `invalid_input` | `clarify` (user-fixable) or `error` | ask one focused question |
 | `unknown_place`, `no_results`, `outside_coverage`, `no_data` | `ok` | say so plainly; never "no flood" / "safe" |
-| `no_forecast` | `ok` | say that no forecast for tomorrow exists; `options`: hypothetical scenario, or the latest archived run explicitly labelled |
+| `no_forecast` | `ok` | depends on `error.details` (corrected 15 Dec, AUD3-F04; see the table below). Never described as "no flood" |
 | `incompatible_geography` | `ok` | show the published levels; never divide or move values |
 | `too_large` | `clarify` | ask for a smaller area |
 | `data_unavailable`, `internal_error` | `error` | technical message only; not "no flood" |
+
+   **`no_forecast` and related cases, mapped by the MCP error details** (AUD3-F04):
+
+   | Case | MCP result | Text (meaning) | `options` |
+   | --- | --- | --- | --- |
+   | Tomorrow's forecast missing (default request) | `no_forecast`, `details.requested = "tomorrow"` | "No forecast for tomorrow (`today_local` + 1) is published." If `details.latest_available` exists, name its day and say it is archived | hypothetical scenario; **only if `latest_available` exists:** "latest archived run (<day>), explicitly labelled as archived" |
+   | Explicit date missing | `no_forecast`, `details.requested_date` | "No forecast run exists for <date>." Never phrased as tomorrow | another date from the available runs (from `latest_available` / `describe_layer`); hypothetical scenario |
+   | Unknown run id | `no_forecast`, `details.requested_run_id` | "No forecast run with this identifier exists." | list available runs (`describe_layer`); hypothetical scenario |
+   | Date and run id name different days | `invalid_input`, `details.run_forecast_day` | "This run is for <run_forecast_day>, not <requested_date>." | `clarify`: the run's day, or the requested date |
+   | Malformed date | `invalid_input` | "The date is not valid (YYYY-MM-DD)." | `clarify` |
+
+   An archived run or a scenario is always offered as a clearly labelled alternative, never as tomorrow's forecast.
 
 4. **`technical.forecast`** (required whenever forecast rain was used), copied from `technical.forecast_freshness` and the rain block:
    - `rain_mode` = `forecast`;
@@ -436,10 +448,12 @@ Based on Basmala's `app/contract.py` (`a524aaf`), kept as the base, plus the MCP
     - all GeoJSON is in EPSG:4326.
 11. **Clarification:** one question per turn, with ≤ 4 `options` (open point 3).
 12. **Read-only:** the agent calls only the 13 read-only MCP tools. It never runs the refresh, never writes files, and never selects forecast files itself.
+13. **MCP client environment (required, AUD2-F01 follow-up):** the agent starts the server over stdio with `env=src.model_cache.client_env()`. This forwards `SFR_MODEL_CACHE` = the model folder resolved in the agent's own process, plus `HF_HUB_OFFLINE=1`. It never relies on the server subprocess finding a model at its own platform default. A `search_documents` result `data_unavailable` (model or index missing) is reported as "document search unavailable", never as an empty literature result.
+14. **Provider freshness warning:** `forecast_newer_model_run_exists` is given only when a newer model run can still replace the forecast (its day has not started). For an archived day, `provider.newer_run_applies_to_this_day = false` and no replacement is suggested.
 
-## 6. Git state and manual checkpoint (not executed)
+## 6. Git checkpoint 1 (executed 15 Dec as commit `11d887a`)
 
-Nothing was staged, committed or pushed. Branch `integration-2026-12-15` is still at `c24c405`. Suggested checkpoint, staging by name only, run in the project folder:
+Committed and pushed to `integration-2026-12-15` as `11d887a` (38 files, staged by name; author and committer Zaina; no AI co-author lines). The QGIS timestamp-only change was restored first. The commands used:
 
 ```
 git switch integration-2026-12-15        # already the current branch
@@ -489,3 +503,145 @@ The three conditions:
 | Docs, slides, rehearsal 11.x | 4–6 |
 
 Target Thursday 17 Dec: feasible for 9.1 + integration if the H9 contract is agreed on 16 Dec. Acceptance and slides then fall on 17–19 Dec, before the discussion on Sunday 20 Dec.
+
+## 8. Independent-audit follow-up (Checkpoint 2, work date 15 Dec 2026)
+
+**Context.** Codex's second audit raised AUD3-F01 to F04 and questioned the AUD2-F01 tests. They were verified before implementation (reproductions in isolated copies). Zaina approved this bounded correction stage, so no broad redesign was done.
+
+**Dates.** All work and every test run below were done on 15 Dec 2026 (Asia/Hebron). Forecast target days in the fixtures are 12 Dec 2026 (fake provider). The live published forecast is still the run of 15 Dec 00 UTC for **16 Dec**. No live forecast was published, regenerated or damaged in this stage.
+
+### AUD2-F01 follow-up: FastEmbed portability and test design
+- **Confirmed root cause:** a test-design defect plus an environment prerequisite. It was not a defect in the production code.
+  - Three stdio tests assumed that the server subprocess's *own* platform default holds the model. One "forwarding" test even forwarded `platform_default()` instead of the folder the parent had resolved.
+  - In a sandbox whose platform default is another folder, those tests fail, although forwarding the resolved folder works. This is Codex's 597 + 3 pattern.
+  - With no model anywhere, the RAG tests fail genuinely. This is Codex's 11 failures.
+- **Change:**
+  - `src/model_cache.client_env()` builds the client `env` block: `SFR_MODEL_CACHE` = the folder resolved in the client process, and `HF_HUB_OFFLINE=1`. Forwarding is now the documented MCP client contract (`docs/MCP_TOOLS.md`, H9 item 13).
+  - The stdio tests use that contract.
+  - The zero-configuration test is now an explicit **deployment-only check** (marker `deployment`). It is skipped with a "DEPLOYMENT PREREQUISITE ABSENT" reason only when no model is at the platform default.
+  - The cache architecture, offline loading and structured errors are unchanged.
+- **Files:** `src/model_cache.py`, `tests/test_mcp_part_b.py`, `pytest.ini`.
+- **Tests:**
+  - deterministic: `platformdirs` replaced, so they do not depend on any user folder;
+  - `client_env` resolution order;
+  - `load_embedder` passes the resolved folder with `local_files_only=True`, and gives a structured error without a path;
+  - real offline stdio retrieval through `client_env`;
+  - Codex's sandbox reproduced: the server's platform default is replaced by an empty folder. Forwarded: retrieval OK. Not forwarded: `data_unavailable`, and nothing downloaded.
+- **Result:** all pass in Zaina's environment, and the deployment check ran and passed. With an empty `SFR_MODEL_CACHE` + `HF_HUB_OFFLINE=1`, 11 tests fail, all of which need the model: 5 `test_rag`, 2 document tests, the in-process 13-tool test, 3 stdio retrieval tests. That is the intended behaviour: retrieval cannot be verified without the model, so these tests are not skipped.
+- **Remaining limitation:** a machine without a provisioned model cannot pass the RAG tests (by design).
+
+### AUD3-F01: exact local forecast day
+- **Confirmed root cause:** `_check_window` checked the start (local midnight) and `end - start == window_hours`, but never that the end is the next local midnight. Wrong 23 h / 25 h / 24 h windows were therefore accepted.
+- **Change:** start **and** end must equal `src.rain.local_day_window(day, tz)` for the declared time zone (the function gained an optional `tz`, default Asia/Hebron). `window_hours` must equal their difference.
+- **Files:** `src/forecast_bundle.py`, `src/rain.py`.
+- **Tests (`tests/test_audit_followup.py`):**
+  - the transition days are found from the tz database (23 h and 25 h in 2026);
+  - accepted: an ordinary day and the genuine 23 h and 25 h days;
+  - refused:
+    - Codex's case (23 h ending 21Z);
+    - 23 h / 25 h windows on an ordinary day;
+    - 24 h windows on both transition days;
+    - a shifted end, wrong hours, a shifted start;
+  - all 4 valid live bundles still pass and their windows equal `local_day_window`.
+- **Result:** pass.
+- **Remaining limitation:** none known.
+
+### AUD3-F02: completion-manifest contract
+- **Confirmed root cause:** `check_completion` required only the 4 core roles. It did not tie `screening` to the screening files, did not require the archive entry, and checked neither paths nor checksum formats. A hand-made core-only manifest was served, and the next refresh then crashed with `KeyError` (`refresh.py`, archive entry).
+- **Change:**
+  - **`read_manifest` (structure):** one JSON object without duplicate keys; schema 2; `complete`; identity equal to R's metadata; a boolean `screening`.
+  - **Roles:** all 7 required roles (4 core + 3 point); no unknown role; both screening roles ⇔ `screening = true`.
+  - **Entries:** safe relative paths with the role's own file name and unique files; integer sizes and 64-hex SHA-256.
+  - **Archive:** exactly one `archive_run` entry naming R's archived download.
+  - **`completion_state` (contents):** sizes and checksums, plus the archived download's `manifest.json` SHA-256 and every raw batch it declares.
+  - `write_completion` refuses to write a manifest the reader would refuse.
+  - The refresh guards a missing archive entry with a classified `BundleError`.
+  - A damaged (non-GeoTIFF) raster is now a `BundleError`, not an uncaught `RasterioIOError`.
+  - The reader reports a published bundle that lost a raster.
+  - Legacy bundles are unchanged.
+- **Files:** `src/forecast_bundle.py`, `src/refresh.py`, `mcp_server/data.py`.
+- **Tests:**
+  - the live-format fixture manifest passes;
+  - each missing required role is refused;
+  - Codex's core-only manifest is refused, and the next refresh does not crash (it is quarantined and the run republished);
+  - 13 malformed or inconsistent cases are refused;
+  - duplicate keys, a missing raw batch, writer refusals and the restore guard are covered.
+- **Result:** pass. The live 15 Dec 00 UTC manifest passes the stricter contract unchanged.
+- **Remaining limitation:** none known.
+
+### AUD3-F03: recovery of damaged published bundles
+- **Confirmed root cause (broader than reported):** any damage after publication made the bundle invisible, which is correct. But `recover_partial` skipped bundles that have a manifest, so the next refresh of the same run hit "already published files would be overwritten" every hour, without end.
+- **Change:** `classify_bundle` and `recover_damaged` in `src/refresh.py`. The states and actions are described in `docs/FORECAST_REFRESH.md` §1.3:
+  - `complete`;
+  - `screening_damaged` → rebuilt from the published R/Q;
+  - `core_damaged` → rebuilt only from an intact archived download of the same run, and only if it reproduces every surviving published file. Otherwise the whole bundle is quarantined and the limitation reported;
+  - `manifest_invalid` → quarantined;
+  - `rule_violation` → left in place.
+
+  The manifest is always rewritten last; quarantine is a move, never a delete. A definitive failure frees the destination, so the refresh is never blocked for ever. A transient failure leaves the bundle in place and is retried. Readers stay strict.
+
+  **Design note:** rebuilt rasters cannot be byte-identical, because `write_raster` stamps `created_utc` and `git_commit`. Equivalence is therefore checked on values, grid and all other metadata, and the manifest records the new checksums with `repaired_utc`.
+- **Files:** `src/refresh.py`, `src/forecast_bundle.py`, `mcp_server/data.py`, `docs/FORECAST_REFRESH.md`.
+- **Tests:** isolated fixtures with a fake provider and fake screening.
+  - **Repair cases:** 9 damage cases (missing screening CSV, missing GeoPackage, changed CSV, corrupted R, missing Q, altered Q provenance, altered R provenance, missing points, core + screening damaged). In each, readers refuse the bundle; the refresh repairs it to `up_to_date`; the run_id is the same; core files are equivalent to the originals; damaged originals are in quarantine; a second refresh is clean.
+  - **Archive and rebuild failures:**
+    - damaged archive → quarantined, not rebuilt; republished from a new download with a new, reported run_id;
+    - a rebuild that differs (altered raw answers) → not substituted;
+    - an invalid manifest → quarantined.
+  - **Other recovery paths:**
+    - rule violation → left in place;
+    - failed screening repair → reported, then repaired on the next attempt;
+    - crashes during core and screening recovery → invisible, then completed by the next refresh;
+    - another valid bundle of the same day stays served and byte-unchanged.
+- **Result:** pass.
+- **Remaining limitations:** damaged legacy bundles are never repaired. An interrupted quarantine of a definitively damaged bundle is finished by the next refresh as an interrupted publication, which also moves its archived download into quarantine (moved, not deleted).
+
+### AUD3-F04: H9 `no_forecast` mapping
+- **Confirmed root cause:** the H9 table (§5) described every `no_forecast` as "no forecast for tomorrow". The server's details actually distinguish tomorrow / explicit date / unknown run id, and use `invalid_input` for contradictory or malformed input.
+- **Change:** §5 now maps by `error.details`, with options. The archived-run option is offered only when `latest_available` exists, and always clearly labelled; a scenario is always labelled. No code change was needed.
+- **Tests:** `test_no_forecast_details_distinguish_the_h9_cases` pins the details the mapping relies on.
+- **Remaining limitation:** final agreement with Basmala is pending.
+
+### Archived-run provider warning (found during verification, not raised by Codex)
+- **Root cause:** `forecast_newer_model_run_exists` was emitted for any run older than the provider's newest run, including an explicitly requested historical day that no newer run can cover.
+- **Change:**
+  - `provider.newer_run_applies_to_this_day` is true only when the day has not started (`tomorrow` / `later`);
+  - the warning is emitted only then;
+  - an explanatory `note` is given otherwise.
+- **Files:** `mcp_server/data.py`, `docs/MCP_TOOLS.md`, H9 item 14.
+- **Tests:** an archived run has no warning, `applies = false`, and the note is given; tomorrow's run still has the warning.
+- **Result:** pass.
+
+### AUD2-F11: setup guide
+`docs/SETUP_GUIDE.md` (new) covers:
+- Python and venv, pinned dependencies;
+- the data layout and private handoff;
+- derived layers, PCBS, the RAG corpus and index;
+- model provisioning and cache configuration;
+- the MCP server and the client contract;
+- the forecast refresh;
+- scheduling (clearly marked **not installed**);
+- tests and their prerequisites;
+- offline and missing-data behaviour.
+
+The agent, UI, acceptance and scheduling-installation sections are placeholders. Basmala's RAG and UI steps are referenced, not changed.
+
+### Verification of this stage (15 Dec 2026, Zaina's machine)
+
+| Check | Result |
+| --- | --- |
+| Focused: `test_audit_followup.py` | 51 passed |
+| Focused: forecast and MCP-data suites (`test_audit_followup`, `test_pre_agent_stabilization`, `test_refresh`, `test_forecast_bundle`, `test_mcp_data`) | 206 passed |
+| **Full suite** (model provisioned at the resolved cache; no cache variables in the shell) | **656 collected: 656 passed, 0 failed, 0 skipped, 0 warnings**; the deployment check ran and passed |
+| Controlled: empty `SFR_MODEL_CACHE` + `HF_HUB_OFFLINE=1` | 645 passed, 11 failed (all need the model, listed above), 0 skipped; nothing downloaded |
+| Real offline stdio retrieval with the forwarded resolved cache | pass (`search_documents` with page citation) |
+| Server platform default replaced by an empty folder | forwarded: OK; not forwarded: `data_unavailable` |
+| 13 MCP tools registered, read-only (in-process and stdio) | pass |
+| Live bundles (read-only check) | 4 valid runs (3 legacy, 1 schema 2), no problems; every window equals `local_day_window` |
+| Scientific references | Q = `scs_runoff(R, S)`: max \|ΔQ\| = 0 for all 4 forecast bundles, identical NaN masks; scenarios ≤ 1.9e-6 (float32 storage); QGIS Q80 difference 0, Ia 3.1e-6 |
+| School screening | 12 Dec and both 16 Dec tables plus the 3 scenarios reproduced: 323 rows, same columns, 0 differences |
+| Live files | no rain/runoff/screening/pointer/status file written since the 11:45 UTC refresh; `_refresh_staging` empty; no quarantine created |
+
+**What the results do and do not show:** they hold for an environment with the private data, the RAG index and a provisioned model, which are the prerequisites in `docs/SETUP_GUIDE.md` §7. They are not an unconditional guarantee for other deployments.
+
+**Readiness:** the confirmed findings are closed. Step 9.1 can start once the LLM provider and the final agent architecture are approved. Scheduling can now be considered for approval, since the recovery corrections are verified.

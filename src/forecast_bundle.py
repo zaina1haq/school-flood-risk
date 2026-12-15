@@ -25,15 +25,27 @@ The rule (no science is changed here; it only refuses inconsistent or incomplete
      carry every PROVENANCE_KEYS field; Q must carry LEGACY_Q_REQUIRED (the 12 and 13 Dec Q files
      were written without run_id and time zone, which they cannot gain afterwards). Fields present
      in both must be equal.
-   - both versions: the window is coherent (end - start = window_hours; the window starts at local
-     midnight of window_local_date; the model run is not later than the window start).
+   - both versions: the window is EXACTLY the local calendar day window_local_date in the declared
+     time zone: start = its local 00:00 and end = the next local 00:00, both converted to UTC with
+     `src.rain.local_day_window` (23 h / 25 h only on real daylight-saving change days; AUD3-F01,
+     15 Dec); window_hours = end - start; the model run is not later than the window start.
 3. Scenario bundle (`TEST_wb_R_<x>` / `TEST_wb_Q_<x>`, hypothetical uniform rain): the two names
    carry the same scenario `<x>`; if Q records `R_source`, it must name the R file.
-4. Completion (AUD2-F04): a bundle_schema-2 bundle is PUBLISHED only when its completion manifest
-   `wb_R_<stem>.bundle.json` exists, names this R and Q, and every file it lists (R, Q, metadata,
-   point files, school screening, archived download) still has its recorded size and SHA-256. The
-   refresh writes the manifest LAST (temporary file + rename): before that moment the new files
+4. Completion (AUD2-F04; contract tightened by AUD3-F02, 15 Dec): a bundle_schema-2 bundle is
+   PUBLISHED only when its completion manifest `wb_R_<stem>.bundle.json` exists and
+   - is one JSON object without duplicate keys, `bundle_schema` 2, `status` "complete", the same
+     run_id / init_utc / window_local_date / model as the metadata, and a boolean `screening`;
+   - lists every role of REQUIRED_ROLES (4 core R/Q roles + 3 point roles), no unknown role, and
+     BOTH screening roles when `screening` is true (neither when false);
+   - gives every file as a safe relative path (no absolute path, drive or NUL) with the file name
+     that role must have, an integer size and a 64-hex SHA-256; no two roles name the same file;
+   - has exactly one folder entry, `archive_run`, naming the archived download of R's metadata,
+     with the SHA-256 of its manifest.json; that folder still holds every raw batch it declares;
+   - and every listed file still has its recorded size and SHA-256.
+   The refresh writes the manifest LAST (temporary file + rename): before that moment the new files
    are invisible to readers (`validate_published`). Legacy bundles have no manifest (policy above).
+   `completion_state` reports per-role damage for the refresh's recovery (AUD3-F03); readers only
+   ever use the strict all-or-nothing `check_completion`.
 5. Pointer (AUD2-F06): `load_pointer` is the one reader of `forecast_latest.json` for the refresh
    and the MCP server: wrong JSON, a JSON that is not an object, missing or non-text fields, an
    invalid day, and paths that are empty or do not name existing wb_R_/wb_Q_ GeoTIFFs (relative paths are
@@ -64,7 +76,13 @@ LEGACY_Q_REQUIRED = ("R_source", "model", "init_utc", "window_local_date", "wind
                      "window_end_utc", "window_hours")
 MANIFEST_SUFFIX = ".bundle.json"
 POINTER_KEYS = ("run_id", "window_local_date", "rain_raster", "runoff_raster")
-REQUIRED_ROLES = ("rain_raster", "rain_metadata", "runoff_raster", "runoff_metadata")
+CORE_ROLES = ("rain_raster", "rain_metadata", "runoff_raster", "runoff_metadata")
+POINT_ROLES = ("rain_pointid_metadata", "rain_pointid_raster", "rain_points")
+SCREENING_ROLES = ("screening_csv", "screening_gpkg")
+REQUIRED_ROLES = CORE_ROLES + POINT_ROLES            # every schema-2 completion manifest (AUD3-F02)
+KNOWN_ROLES = REQUIRED_ROLES + SCREENING_ROLES
+REQUIRED_DIRS = ("archive_run",)
+_HEX = set("0123456789abcdef")
 
 
 class BundleError(ValueError):
@@ -147,14 +165,28 @@ def _require(meta: dict, keys, name: str) -> None:
         _check_field(k, meta[k], name)
 
 
-def _check_window(meta: dict, name: str) -> None:
+def expected_window(day: str, tz_name: str) -> tuple[datetime, datetime]:
+    """The exact UTC (start, end) of local calendar day `day` in zone `tz_name` (src.rain.local_day_window)."""
     from zoneinfo import ZoneInfo
+    from src.rain import local_day_window
+    return local_day_window(date.fromisoformat(day), ZoneInfo(tz_name))
+
+
+def _check_window(meta: dict, name: str) -> None:
+    """AUD3-F01: start AND end must be the local day's own boundaries, not only consistent with each other."""
     start, end, init = (parse_utc(meta[k]) for k in ("window_start_utc", "window_end_utc", "init_utc"))
-    if end - start != timedelta(hours=meta["window_hours"]):
-        raise BundleError(f"{name}: window_start_utc..window_end_utc is not window_hours ({meta['window_hours']} h)")
-    local = start.astimezone(ZoneInfo(meta["timezone"]))
-    if local.date().isoformat() != meta["window_local_date"] or (local.hour, local.minute) != (0, 0):
-        raise BundleError(f"{name}: the window does not start at local midnight of {meta['window_local_date']}")
+    day = meta["window_local_date"]
+    exp_start, exp_end = expected_window(day, meta["timezone"])
+    if start != exp_start:
+        raise BundleError(f"{name}: the window does not start at local midnight of {day} "
+                          f"({meta['window_start_utc']} instead of {exp_start:%Y-%m-%dT%H:%MZ})")
+    if end != exp_end:
+        raise BundleError(f"{name}: the window does not end at the next local midnight after {day} "
+                          f"({meta['window_end_utc']} instead of {exp_end:%Y-%m-%dT%H:%MZ})")
+    hours = (exp_end - exp_start) / timedelta(hours=1)
+    if meta["window_hours"] != hours:
+        raise BundleError(f"{name}: window_hours {meta['window_hours']} is not the length of local day {day} "
+                          f"({hours:g} h)")
     if init > start:
         raise BundleError(f"{name}: the model run ({meta['init_utc']}) is later than the window start")
 
@@ -206,6 +238,8 @@ def validate_bundle(r_path, q_path) -> dict:
             assert_on_master_grid(raster_profile(p))
         except ValueError as exc:
             raise BundleError(f"{p.name}: {exc}") from None
+        except OSError as exc:              # rasterio's RasterioIOError: a damaged / non-GeoTIFF file (AUD3-F03)
+            raise BundleError(f"{p.name}: unreadable as a raster ({exc.__class__.__name__})") from None
     kind = bundle_kind(r_path, q_path)
     r_meta = read_sidecar(r_path, required=(kind == "forecast"))
     q_meta = read_sidecar(q_path, required=(kind == "forecast"))
@@ -272,16 +306,38 @@ def _rel(path, base) -> str:
     return Path(os.path.relpath(Path(path), Path(base))).as_posix()
 
 
+def role_file_name(r_tif, role: str) -> str:
+    """The only file name role `role` may have in the bundle of R raster `r_tif` (same names as src.refresh)."""
+    r_stem = Path(r_tif).stem
+    run = r_stem[len("wb_R_"):]
+    return {"rain_raster": f"{r_stem}.tif", "rain_metadata": f"{r_stem}.json",
+            "runoff_raster": f"wb_Q_{run}.tif", "runoff_metadata": f"wb_Q_{run}.json",
+            "rain_pointid_metadata": f"{r_stem}_pointid.json", "rain_pointid_raster": f"{r_stem}_pointid.tif",
+            "rain_points": f"{r_stem}_points.csv",
+            "screening_csv": f"school_screening_nablus_{run}.csv",
+            "screening_gpkg": f"school_screening_nablus_{run}.gpkg"}[role]
+
+
 def write_completion(r_tif, files: dict, dirs: dict, info: dict) -> dict:
     """Write the completion manifest LAST, atomically (temporary file + os.replace). Returns its body.
 
-    files: role -> file path (must include REQUIRED_ROLES); dirs: role -> folder (the archived run,
-    recorded with the SHA-256 of its manifest.json); info: run_id, init_utc, window_local_date, model.
+    files: role -> file path (must include REQUIRED_ROLES, and both SCREENING_ROLES exactly when
+    info["screening"] is true); dirs: {"archive_run": folder} (recorded with the SHA-256 of its
+    manifest.json); info: run_id, init_utc, window_local_date, model, screening (+ optional notes).
+    The writer refuses to produce a manifest that `check_completion` would refuse (AUD3-F02).
     """
+    missing = [r for r in REQUIRED_ROLES if r not in files]
+    unknown = [r for r in files if r not in KNOWN_ROLES] + [d for d in dirs if d not in REQUIRED_DIRS]
+    screening = info.get("screening")
+    if (missing or unknown or set(dirs) != set(REQUIRED_DIRS) or not isinstance(screening, bool)
+            or any((r in files) != screening for r in SCREENING_ROLES)):
+        raise BundleError(f"refusing to write an incomplete completion manifest (missing {missing}, unknown "
+                          f"{unknown}, dirs {sorted(dirs)}, screening {screening!r} vs roles "
+                          f"{[r for r in SCREENING_ROLES if r in files]})")
     mp = manifest_path(r_tif)
     base = mp.parent
     body = {"bundle_schema": BUNDLE_SCHEMA, "status": "complete", **info,
-            "published_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "published_utc": info.get("published_utc") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "files": {role: {"path": _rel(p, base), "size": Path(p).stat().st_size, "sha256": sha256_file(p)}
                       for role, p in files.items()},
             "dirs": {role: {"path": _rel(d, base), "manifest_sha256": sha256_file(Path(d) / "manifest.json")}
@@ -293,43 +349,145 @@ def write_completion(r_tif, files: dict, dirs: dict, info: dict) -> dict:
     return body
 
 
-def check_completion(r_tif, q_tif, bundle: dict) -> dict:
-    """The completion manifest of a bundle_schema-2 bundle (rule 4). Raises BundleError if incomplete."""
+def _no_duplicates(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"duplicate key {k!r}")
+        out[k] = v
+    return out
+
+
+def _safe_rel(value) -> bool:
+    """A relative path written by `_rel`: text, '/'-separated, no drive, no absolute path, no NUL."""
+    return (isinstance(value, str) and value.strip() != "" and "\x00" not in value and "\\" not in value
+            and not value.startswith("/") and ":" not in value and not Path(value).is_absolute())
+
+
+def _sha_ok(value) -> bool:
+    return isinstance(value, str) and len(value) == 64 and set(value) <= _HEX
+
+
+def read_manifest(r_tif, identity: dict | None = None) -> dict:
+    """The completion manifest of R raster `r_tif`, structurally checked (rule 4). Raises BundleError.
+
+    `identity` (run_id, init_utc, window_local_date, model, archive_run) is compared when given; the
+    readers pass R's metadata, the refresh's recovery passes the archived download's manifest."""
     mp = manifest_path(r_tif)
     if not mp.exists():
         raise BundleError(f"incomplete bundle: completion manifest {mp.name} missing (publication not finished)")
     try:
-        m = json.loads(mp.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise BundleError(f"incomplete bundle: completion manifest {mp.name} unreadable") from None
+        m = json.loads(mp.read_text(encoding="utf-8"), object_pairs_hook=_no_duplicates)
+    except (OSError, ValueError) as exc:
+        raise BundleError(f"incomplete bundle: completion manifest {mp.name} unreadable ({exc})") from None
+    bad = f"incomplete bundle: {mp.name}"
     if not isinstance(m, dict) or m.get("bundle_schema") != BUNDLE_SCHEMA or m.get("status") != "complete":
-        raise BundleError(f"incomplete bundle: {mp.name} is not a complete bundle_schema-{BUNDLE_SCHEMA} manifest")
+        raise BundleError(f"{bad} is not a complete bundle_schema-{BUNDLE_SCHEMA} manifest")
     for k in ("run_id", "init_utc", "window_local_date", "model"):
-        if m.get(k) != bundle["r_meta"].get(k):
-            raise BundleError(f"incomplete bundle: {mp.name} {k} {m.get(k)!r} differs from the metadata")
-    files, dirs = m.get("files"), m.get("dirs", {})
-    if not isinstance(files, dict) or not isinstance(dirs, dict) or any(r not in files for r in REQUIRED_ROLES):
-        raise BundleError(f"incomplete bundle: {mp.name} does not list {list(REQUIRED_ROLES)}")
+        if not isinstance(m.get(k), str) or not m[k]:
+            raise BundleError(f"{bad} has no {k}")
+        if identity is not None and m[k] != identity.get(k):
+            raise BundleError(f"{bad} {k} {m.get(k)!r} differs from the metadata")
+    if not isinstance(m.get("screening"), bool):
+        raise BundleError(f"{bad} has no boolean 'screening' flag")
+    files, dirs = m.get("files"), m.get("dirs")
+    if not isinstance(files, dict) or not isinstance(dirs, dict):
+        raise BundleError(f"{bad} has no files / dirs lists")
+    missing = [r for r in REQUIRED_ROLES if r not in files]
+    if missing:
+        raise BundleError(f"{bad} does not list the required roles {missing}")
+    unknown = [r for r in files if r not in KNOWN_ROLES]
+    if unknown:
+        raise BundleError(f"{bad} lists unknown roles {unknown}")
+    listed = [r for r in SCREENING_ROLES if r in files]
+    if m["screening"] and len(listed) != len(SCREENING_ROLES):
+        raise BundleError(f"{bad} says screening=true but lists only {listed} of {list(SCREENING_ROLES)}")
+    if not m["screening"] and listed:
+        raise BundleError(f"{bad} says screening=false but lists {listed}")
     base = mp.parent
-    expect = {"rain_raster": Path(r_tif), "runoff_raster": Path(q_tif),
-              "rain_metadata": Path(r_tif).with_suffix(".json"), "runoff_metadata": Path(q_tif).with_suffix(".json")}
+    seen: dict = {}
     for role, entry in files.items():
+        if (not isinstance(entry, dict) or not _safe_rel(entry.get("path")) or isinstance(entry.get("size"), bool)
+                or not isinstance(entry.get("size"), int) or entry["size"] < 0 or not _sha_ok(entry.get("sha256"))):
+            raise BundleError(f"{bad} entry {role} is malformed (path / size / sha256)")
+        if Path(entry["path"]).name != role_file_name(r_tif, role):
+            raise BundleError(f"{bad} {role} names another file ({Path(entry['path']).name})")
+        p = os.path.normcase(os.path.abspath(base / entry["path"]))
+        if p in seen:
+            raise BundleError(f"{bad} roles {seen[p]} and {role} name the same file")
+        seen[p] = role
+    for role in ("rain_raster", "rain_metadata", *POINT_ROLES):
+        target = Path(r_tif).with_name(role_file_name(r_tif, role))
+        if Path(os.path.abspath(base / files[role]["path"])) != Path(os.path.abspath(target)):
+            raise BundleError(f"{bad} {role} is not next to the rain raster")
+    if set(dirs) != set(REQUIRED_DIRS):
+        raise BundleError(f"{bad} must list exactly the folder entries {list(REQUIRED_DIRS)} (found {sorted(dirs)})")
+    a = dirs["archive_run"]
+    if not isinstance(a, dict) or not _safe_rel(a.get("path")) or not _sha_ok(a.get("manifest_sha256")):
+        raise BundleError(f"{bad} entry archive_run is malformed (path / manifest_sha256)")
+    if identity is not None and identity.get("archive_run") and Path(a["path"]).name != identity["archive_run"]:
+        raise BundleError(f"{bad} archive_run {Path(a['path']).name!r} is not the download named in the metadata "
+                          f"({identity['archive_run']!r})")
+    return m
+
+
+def archive_problem(archive_dir, recorded_sha: str) -> str | None:
+    """None when the archived download is intact: manifest.json with the recorded SHA-256 and every raw batch."""
+    archive_dir = Path(archive_dir)
+    mf = archive_dir / "manifest.json"
+    try:
+        if not mf.is_file() or sha256_file(mf) != recorded_sha:
+            return "archived download missing or its manifest changed"
+        n = json.loads(mf.read_text(encoding="utf-8")).get("n_batches")
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            return "archived download manifest does not declare its raw batches"
+        absent = [k for k in range(n) if not (archive_dir / "raw" / f"batch_{k:03d}.json").is_file()]
+        if absent:
+            return f"archived download misses {len(absent)} of {n} raw batches"
+    except (OSError, ValueError):
+        return "archived download unreadable"
+    return None
+
+
+def completion_state(r_tif, q_tif, m: dict) -> dict:
+    """{role: problem} for a structurally valid manifest `m`: files missing or changed, archive damaged.
+
+    Empty dict = every listed file and the archived download are exactly as published."""
+    base = manifest_path(r_tif).parent
+    problems = {}
+    expect_q = {"runoff_raster": Path(q_tif), "runoff_metadata": Path(q_tif).with_suffix(".json")}
+    for role, entry in m["files"].items():
+        p = Path(os.path.abspath(base / entry["path"]))
+        if role in expect_q and p != Path(os.path.abspath(expect_q[role])):
+            problems[role] = "names another file than the runoff raster of this bundle"
+            continue
         try:
-            p = (base / entry["path"]).resolve()
-            if role in expect and p != expect[role].resolve():
-                raise BundleError(f"incomplete bundle: {mp.name} {role} names another file")
-            if not p.is_file() or p.stat().st_size != entry["size"] or sha256_file(p) != entry["sha256"]:
-                raise BundleError(f"incomplete bundle: {role} ({Path(entry['path']).name}) missing or changed "
-                                  "since publication")
-        except (KeyError, TypeError, OSError):
-            raise BundleError(f"incomplete bundle: {mp.name} entry {role} is malformed or unreadable") from None
-    for role, entry in dirs.items():
-        try:
-            mf = (base / entry["path"]).resolve() / "manifest.json"
-            if not mf.is_file() or sha256_file(mf) != entry["manifest_sha256"]:
-                raise BundleError(f"incomplete bundle: archived download ({role}) missing or changed")
-        except (KeyError, TypeError, OSError):
-            raise BundleError(f"incomplete bundle: {mp.name} entry {role} is malformed or unreadable") from None
+            if not p.is_file():
+                problems[role] = "missing"
+            elif p.stat().st_size != entry["size"] or sha256_file(p) != entry["sha256"]:
+                problems[role] = "changed since publication"
+        except OSError:
+            problems[role] = "unreadable"
+    a = m["dirs"]["archive_run"]
+    prob = archive_problem(base / a["path"], a["manifest_sha256"])
+    if prob:
+        problems["archive_run"] = prob
+    return problems
+
+
+def check_completion(r_tif, q_tif, bundle: dict) -> dict:
+    """The completion manifest of a bundle_schema-2 bundle (rule 4). Raises BundleError if incomplete."""
+    r_meta = bundle["r_meta"]
+    m = read_manifest(r_tif, identity={**{k: r_meta.get(k) for k in ("run_id", "init_utc", "window_local_date",
+                                                                       "model")},
+                                       "archive_run": r_meta.get("archive_run")})
+    problems = completion_state(r_tif, q_tif, m)
+    if problems:
+        role, why = next(iter(problems.items()))
+        name = (Path(m["files"][role]["path"]).name if role in m["files"] else role)
+        if role == "archive_run":
+            raise BundleError(f"incomplete bundle: archived download ({role}) {why}")
+        raise BundleError(f"incomplete bundle: {role} ({name}) missing or changed since publication ({why})")
     return m
 
 

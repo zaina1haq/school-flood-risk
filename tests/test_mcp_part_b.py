@@ -321,7 +321,11 @@ def test_thirteen_tools_in_process():
 
 
 def test_part_b_over_stdio_subprocess():
-    params = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server.server"], cwd=str(config.ROOT))
+    """Real stdio client following the production contract: the cache folder resolved HERE is forwarded
+    explicitly (AUD2-F01 follow-up); the subprocess never relies on its own platform default."""
+    from src.model_cache import client_env
+    params = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server.server"], cwd=str(config.ROOT),
+                                   env=client_env())
     tools, out = asyncio.run(asyncio.wait_for(_session(params, PART_B_CALLS), timeout=180))
     assert set(tools) == set(srv.TOOL_NAMES)
     _check(out)
@@ -335,6 +339,7 @@ def _stdio(env, calls):
 
 
 def test_model_cache_is_resolved_explicitly_in_a_fixed_order(tmp_path):
+    """Deterministic: explicit environments only, nothing depends on this machine's user folder."""
     from src.model_cache import platform_default, resolve_cache_dir
     a, b = tmp_path / "a", tmp_path / "b"
     assert resolve_cache_dir({"SFR_MODEL_CACHE": str(a), "FASTEMBED_CACHE_PATH": str(b)}) == (a, "SFR_MODEL_CACHE")
@@ -345,10 +350,74 @@ def test_model_cache_is_resolved_explicitly_in_a_fixed_order(tmp_path):
     assert "zaina" not in (config.ROOT / "src" / "model_cache.py").read_text(encoding="utf-8").lower()
 
 
+def test_platform_default_comes_from_platformdirs_not_from_a_user_name(monkeypatch, tmp_path):
+    import platformdirs
+    from src import model_cache
+    calls = []
+
+    def fake(appname, appauthor=None, opinion=True):
+        calls.append((appname, appauthor, opinion))
+        return str(tmp_path / "os_cache" / appname)
+    monkeypatch.setattr(platformdirs, "user_cache_dir", fake)
+    assert model_cache.platform_default() == tmp_path / "os_cache" / "fastembed_cache"
+    assert calls == [("fastembed_cache", False, False)]
+    assert model_cache.resolve_cache_dir({}) == (tmp_path / "os_cache" / "fastembed_cache", "platform_default")
+
+
+def test_client_env_forwards_the_folder_resolved_in_the_parent(monkeypatch, tmp_path):
+    """The production MCP client contract: SFR_MODEL_CACHE = the PARENT's resolved folder, downloads off."""
+    import platformdirs
+    from src.model_cache import client_env
+    monkeypatch.setattr(platformdirs, "user_cache_dir", lambda *a, **k: str(tmp_path / "parent_default"))
+    assert client_env(environ={}) == {"SFR_MODEL_CACHE": str(tmp_path / "parent_default"), "HF_HUB_OFFLINE": "1"}
+    assert client_env(environ={"FASTEMBED_CACHE_PATH": str(tmp_path / "f")})["SFR_MODEL_CACHE"] == str(tmp_path / "f")
+    assert client_env(environ={"SFR_MODEL_CACHE": str(tmp_path / "s"), "FASTEMBED_CACHE_PATH": "x"},
+                      base={"PATH": "p"}, offline=False) == {"PATH": "p", "SFR_MODEL_CACHE": str(tmp_path / "s")}
+
+
+def test_load_embedder_passes_the_resolved_folder_and_never_downloads_for_a_search(monkeypatch, tmp_path):
+    import fastembed
+    from src import rag
+    from src.model_cache import ModelUnavailable
+    seen = {}
+
+    class Fake:
+        def __init__(self, model, cache_dir=None, local_files_only=None):
+            seen.update(model=model, cache_dir=cache_dir, local_files_only=local_files_only)
+    monkeypatch.setattr(fastembed, "TextEmbedding", Fake)
+    rag.load_embedder(environ={"SFR_MODEL_CACHE": str(tmp_path / "m")})
+    assert seen == {"model": rag.MODEL, "cache_dir": str(tmp_path / "m"), "local_files_only": True}
+
+    class Missing:
+        def __init__(self, *a, **k):
+            raise ValueError("model files not found")
+    monkeypatch.setattr(fastembed, "TextEmbedding", Missing)
+    with pytest.raises(ModelUnavailable) as e:
+        rag.load_embedder(environ={"SFR_MODEL_CACHE": str(tmp_path / "m")})
+    assert "$SFR_MODEL_CACHE" in str(e.value) and str(tmp_path) not in str(e.value)
+
+
+def _model_at_platform_default() -> str | None:
+    """None if the model loads offline from the platform default folder, else why not (deployment prerequisite)."""
+    from src import rag
+    from src.model_cache import ModelUnavailable
+    try:
+        rag.load_embedder(environ={})
+        return None
+    except ModelUnavailable as exc:
+        return str(exc)
+
+
 @needs_rag
-def test_stdio_subprocess_finds_the_persistent_model_without_any_cache_variable_offline():
-    """The client passes NO cache variable (its default environment never does) and forbids downloads:
-    the server must still resolve the platform cache folder by itself and answer from local files."""
+@pytest.mark.deployment
+def test_deployment_check_zero_config_subprocess_finds_a_model_at_the_platform_default():
+    """DEPLOYMENT CHECK, not part of the production contract: a client that forwards NOTHING still works
+    when the model was provisioned at the platform default of the account running the server. If that
+    prerequisite is absent (e.g. a sandbox whose platform default is another folder) the check is not run
+    and the reason is reported; the contract tests above and below still run."""
+    why = _model_at_platform_default()
+    if why:
+        pytest.skip(f"DEPLOYMENT PREREQUISITE ABSENT: no model at the platform default ({why})")
     from mcp.client.stdio import get_default_environment
     env = {"HF_HUB_OFFLINE": "1"}
     assert not {"SFR_MODEL_CACHE", "FASTEMBED_CACHE_PATH"} & set(get_default_environment() | env)
@@ -358,11 +427,14 @@ def test_stdio_subprocess_finds_the_persistent_model_without_any_cache_variable_
 
 
 @needs_rag
-def test_cache_folder_can_be_forwarded_explicitly_through_the_client_env():
-    from src.model_cache import platform_default
-    env = {"SFR_MODEL_CACHE": str(platform_default()), "HF_HUB_OFFLINE": "1"}
-    _, out = _stdio(env, {"search_documents": {"query": "SCS curve number runoff equation", "k": 1}})
-    assert out["search_documents"].structured_content["ok"] is True
+def test_cache_folder_resolved_in_the_parent_is_forwarded_and_retrieval_works_offline():
+    """Real offline stdio retrieval with the provisioned model, through the production contract (client_env)."""
+    from src.model_cache import client_env, resolve_cache_dir
+    env = client_env()
+    assert env["SFR_MODEL_CACHE"] == str(resolve_cache_dir()[0]) and env["HF_HUB_OFFLINE"] == "1"
+    _, out = _stdio(env, {"search_documents": {"query": "SCS curve number runoff equation", "k": 2}})
+    s = out["search_documents"].structured_content
+    assert s["ok"] is True and s["simple"]["n_passages"] >= 1 and s["simple"]["passages"][0]["cite"]
 
 
 @needs_rag
@@ -380,3 +452,28 @@ def test_empty_cache_folder_gives_a_structured_error_and_nothing_is_downloaded(t
     assert str(tmp_path) not in text and str(config.ROOT) not in text           # no local paths to the client
     assert out["list_layers"].structured_content["ok"] is True                   # other tools unaffected
     assert not [p for p in empty.rglob("*") if p.is_file() and p.stat().st_size > 1_000_000]   # no model copy
+
+
+_REDIRECTED_SERVER = ("import sys, platformdirs, runpy; d = sys.argv[1]; "
+                      "platformdirs.user_cache_dir = lambda *a, **k: d; "
+                      "sys.argv = sys.argv[:1]; runpy.run_module('mcp_server.server', run_name='__main__')")
+
+
+@needs_rag
+def test_forwarding_works_even_when_the_subprocess_platform_default_is_another_empty_folder(tmp_path):
+    """Codex's sandbox, reproduced: the server's own platform default is an empty folder (another account or
+    sandbox). With the parent's folder forwarded (client_env) retrieval still works offline; without it the
+    answer is a structured data_unavailable, never a crash or a download."""
+    from src.model_cache import client_env
+    empty = tmp_path / "other_account_cache"
+    empty.mkdir()
+    call = {"search_documents": {"query": "SCS curve number runoff equation", "k": 1}}
+
+    def through(env):
+        params = StdioServerParameters(command=sys.executable, args=["-c", _REDIRECTED_SERVER, str(empty)],
+                                       cwd=str(config.ROOT), env=env)
+        return asyncio.run(asyncio.wait_for(_session(params, call), timeout=180))[1]["search_documents"]
+    assert through(client_env()).structured_content["ok"] is True
+    s = through({"HF_HUB_OFFLINE": "1"}).structured_content
+    assert s["ok"] is False and s["error"]["code"] == "data_unavailable"
+    assert not [p for p in empty.rglob("*") if p.is_file() and p.stat().st_size > 1_000_000]

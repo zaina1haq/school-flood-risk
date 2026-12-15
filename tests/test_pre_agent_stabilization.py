@@ -374,7 +374,8 @@ def test_malformed_fields_are_refused(field, value):
 
 
 @pytest.mark.parametrize("change, message", [
-    ({"window_end_utc": "2026-12-16T23:00Z"}, "is not window_hours"),
+    ({"window_end_utc": "2026-12-16T23:00Z"}, "next local midnight"),       # AUD3-F01: end checked exactly
+    ({"window_hours": 23}, "is not the length of local day"),
     ({"window_start_utc": "2026-12-15T23:00Z", "window_end_utc": "2026-12-16T23:00Z"}, "local midnight"),
     ({"init_utc": "2026-12-16T00:00Z"}, "later than the window start"),
 ])

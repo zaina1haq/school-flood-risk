@@ -133,14 +133,16 @@ def tomorrow_local(request_time: datetime) -> date:
     return request_time.astimezone(LOCAL_TZ).date() + timedelta(days=1)
 
 
-def local_day_window(day: date) -> tuple[datetime, datetime]:
+def local_day_window(day: date, tz=None) -> tuple[datetime, datetime]:
     """(start, end] in UTC of the local calendar day `day`: local 00:00 to the next local 00:00.
 
-    The official tz rules give 23 h or 25 h on daylight-saving change days.
+    The official tz rules give 23 h or 25 h on daylight-saving change days. `tz` defaults to the
+    project time zone (Asia/Hebron); `src.forecast_bundle` passes the zone a bundle declares (AUD3-F01).
     """
+    tz = tz or LOCAL_TZ
     midnight = datetime.min.time()
-    start = datetime.combine(day, midnight, tzinfo=LOCAL_TZ).astimezone(timezone.utc)
-    end = datetime.combine(day + timedelta(days=1), midnight, tzinfo=LOCAL_TZ).astimezone(timezone.utc)
+    start = datetime.combine(day, midnight, tzinfo=tz).astimezone(timezone.utc)
+    end = datetime.combine(day + timedelta(days=1), midnight, tzinfo=tz).astimezone(timezone.utc)
     return start, end
 
 

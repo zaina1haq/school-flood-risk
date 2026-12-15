@@ -19,6 +19,12 @@ The cache folder is resolved explicitly, in this order:
    on macOS `~/Library/Caches/fastembed_cache`. It is resolved through the operating system, not from
    a user name or an environment variable, so a subprocess with a reduced environment finds it too.
 
+MCP client contract (AUD2-F01 follow-up, 15 Dec): a client that starts the server over stdio MUST
+forward the folder IT resolved, as `SFR_MODEL_CACHE`, in the `env` block (`client_env()` builds
+that block). The platform default (3.) is only a fallback: a subprocess may resolve it differently
+from its parent (another user, a sandbox, a service account), so tests and the agent never rely on
+it. A model at the platform default is a separate deployment check, not a requirement.
+
 The folder is passed to fastembed as `cache_dir`, and the server loads the model with
 `local_files_only=True`: it never downloads during a user request, so a search works offline once
 the model is provisioned (`python scripts/provision_rag_model.py`, needs internet once).
@@ -59,3 +65,16 @@ def resolve_cache_dir(environ=None) -> tuple[Path, str]:
 def describe(cache_dir: Path, source: str) -> str:
     """Text safe to show to a client: the variable name or 'platform user cache', never the home path."""
     return f"${source}" if source in ENV_VARS else "the platform user cache folder (fastembed_cache)"
+
+
+def client_env(base: dict | None = None, environ=None, offline: bool = True) -> dict:
+    """The `env` block an MCP stdio client must pass to the server (contract above).
+
+    `SFR_MODEL_CACHE` = the folder resolved in THIS process (never the subprocess's own platform
+    default); `HF_HUB_OFFLINE=1` (default) so a user request can never trigger a download."""
+    cache_dir, _ = resolve_cache_dir(environ)
+    env = dict(base or {})
+    env["SFR_MODEL_CACHE"] = str(cache_dir)
+    if offline:
+        env["HF_HUB_OFFLINE"] = "1"
+    return env
