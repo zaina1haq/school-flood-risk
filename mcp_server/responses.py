@@ -129,6 +129,12 @@ LIMITATIONS = {
               "citation; a question they do not cover gets no citation rather than a weak one.",
         "ar": "المقاطع مأخوذة من مجموعة صغيرة من الوثائق المفهرسة (7). يجب الاستشهاد بها مع مصدرها؛ والسؤال الذي لا "
               "تغطيه لا يحصل على استشهاد بدلًا من استشهاد ضعيف."},
+    "provider_run_unverified": {
+        "en": "Whether the weather provider has published a newer model run than this one could not be verified "
+              "(the automatic refresh has not reached Open-Meteo). The forecast shown is the newest one validated "
+              "on this machine.",
+        "ar": "تعذّر التحقق مما إذا كان مزوّد الطقس قد نشر تشغيلًا أحدث للنموذج (لم يصل التحديث التلقائي إلى "
+              "Open-Meteo). التوقع المعروض هو الأحدث الذي تم التحقق منه على هذا الجهاز."},
     "archived_forecast": {
         "en": "This forecast is for a past day (archived). It is shown only because it was "
               "requested explicitly; it is not tomorrow's forecast.",

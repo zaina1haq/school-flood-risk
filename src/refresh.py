@@ -4,14 +4,21 @@ What one call of `refresh()` does
 ---------------------------------
 1. Target day = TOMORROW in Asia/Hebron at the time of the call (T11; 23 / 24 / 25 h windows come
    from `src.rain.local_day_window`).
-2. Cache / freshness: asks Open-Meteo which ECMWF IFS run is current (`src.rain.model_run_info`,
-   `choose_run`: 10-minute wait after a run appears). If a valid bundle for tomorrow made from that
-   same model run is already published, nothing is downloaded (`up_to_date`).
-3. Otherwise downloads ONE pinned run (`src.rain.fetch_run`, never `best_match`) into a STAGING
+2. Recovery (AUD2-F04, 15 Dec): files of a bundle_schema-2 publication that never finished (no
+   completion manifest, e.g. the laptop was switched off mid-publication) are MOVED to
+   `_refresh_staging/_quarantine/` (never deleted). They were never visible to readers. Published
+   bundles (with a manifest) and legacy bundles are never moved.
+3. Cache / freshness: asks Open-Meteo which ECMWF IFS run is current (`src.rain.model_run_info`,
+   `choose_run`: 10-minute wait after a run appears). If a COMPLETE bundle for tomorrow made from
+   that same model run is already published (R, Q, metadata, completion manifest and both school
+   screening files), nothing is downloaded (`up_to_date`). If only the screening files are missing
+   (an older publication), they are rebuilt from the published bundle and added.
+4. Otherwise downloads ONE pinned run (`src.rain.fetch_run`, never `best_match`) into a STAGING
    folder, rebuilds R on the master grid from the archived answers only (`build_rain`, nearest model
    grid point, T8), computes Q with the existing SCS-CN function (`src.runoff.runoff_raster`,
-   Ia = 0.2 S, NoData stays NoData) and writes the same metadata as notebook 05.
-4. Checks before publishing (any failure -> nothing is published, the staging folder is kept for
+   Ia = 0.2 S, NoData stays NoData) and writes the same metadata as notebook 05, plus the
+   mandatory provenance of bundle_schema 2 (`src.forecast_bundle`, AUD2-F05).
+5. Checks before publishing (any failure -> nothing is published, the staging folder is kept for
    inspection and the report says why):
    - every model point has every hour of the window (`points_with_missing_hours == 0`): protects
      against partial or truncated downloads;
@@ -19,15 +26,22 @@ What one call of `refresh()` does
      Q = 0 where R <= 0.2 S and Q > 0 where R > 0.2 S (the checks of notebook 05);
    - the shared bundle check `src.forecast_bundle.validate_bundle` (the MCP server uses the same);
    - the school screening table is built from the staged bundle with `src.schools.screening_for_run`.
-5. Publication (atomic per file, and in an order that readers can rely on):
-   archive run folder -> R point files -> Q raster + metadata -> R raster -> R metadata (the file
-   that makes the run discoverable) -> screening table -> pointer `forecast_latest.json`, written to a
-   temporary file and renamed (`os.replace`). An existing file is never overwritten: archived runs
-   are preserved; a name clash is reported as a failure.
-6. When no forecast for tomorrow can be produced (offline, Open-Meteo error, the day not covered by
+6. Publication = a transaction with one commit point (AUD2-F04):
+   point files -> Q -> R -> school screening -> archived download (each `os.replace`, never
+   overwriting) -> COMPLETION MANIFEST `wb_R_<stem>.bundle.json` (temporary file + rename; this is
+   the commit point) -> pointer `forecast_latest.json` (temporary file + rename).
+   Readers (`mcp_server.data`) accept a bundle_schema-2 run only when its manifest exists and every
+   listed file still has its recorded size and SHA-256, so files moved before the commit point are
+   invisible. If a move fails, the moves already made are undone (rollback to staging); if the
+   process dies, step 2 of the next refresh quarantines the leftovers. A name clash with any
+   existing file is detected before the first move; existing archives are never overwritten.
+7. When no forecast for tomorrow can be produced (offline, Open-Meteo error, the day not covered by
    the run) the report says so (`no_forecast_available` or `failed`) and the pointer is NOT moved to
    an older day. The MCP server answers tomorrow's question only with a run whose day is tomorrow,
    so an archived run is never presented as tomorrow's forecast.
+8. Every attempt is appended to `forecast_refresh_log.jsonl` and summarised in
+   `forecast_refresh_status.json` next to the pointer (last attempt, last success, last provider
+   check; AUD2-F03), written atomically while the lock is held.
 
 Nothing here adds science: no threshold, weight or probability; FHI and runoff stay separate.
 """
@@ -44,7 +58,8 @@ from pathlib import Path
 import numpy as np
 
 from src import config
-from src.forecast_bundle import BundleError, validate_bundle
+from src.forecast_bundle import (BUNDLE_SCHEMA, MANIFEST_SUFFIX, BundleError, load_pointer, manifest_path,
+                                 rain_metadata_files, validate_bundle, validate_published, write_completion)
 from src.grid import read_raster
 from src.rain import (_fmt, build_rain, choose_run, fetch_run, forecast_freshness, local_day_window,
                       model_run_info, request_lattice, tomorrow_local)
@@ -52,6 +67,8 @@ from src.runoff import runoff_raster, write_raster
 
 LOCK_STALE_S = 2 * 3600          # a lock older than this is considered abandoned (reported)
 REPORT_LOG = config.DATA_PROCESSED / "forecast_refresh_log.jsonl"
+PRODUCED_BY = "src.refresh (Step 8.2)"
+SUCCESS = ("published", "up_to_date")
 
 
 class RefreshError(RuntimeError):
@@ -59,12 +76,29 @@ class RefreshError(RuntimeError):
 
 
 # ---------------------------------------------------------------------------------------------
-def _published_runs_for(day: str, rain_out: Path, runoff_out: Path) -> list[dict]:
-    """Valid published bundles whose local forecast day is `day` (newest model run last)."""
+def bundle_files(r_stem: str, rain_out: Path, runoff_out: Path, results: Path, processed: Path) -> dict:
+    """Every published file of one forecast bundle, by role (`r_stem` = 'wb_R_<run>')."""
+    q_stem = "wb_Q_" + r_stem[len("wb_R_"):]
+    run = r_stem[len("wb_R_"):]
+    return {"rain_pointid_metadata": rain_out / f"{r_stem}_pointid.json",
+            "rain_pointid_raster": rain_out / f"{r_stem}_pointid.tif",
+            "rain_points": rain_out / f"{r_stem}_points.csv",
+            "runoff_raster": runoff_out / f"{q_stem}.tif", "runoff_metadata": runoff_out / f"{q_stem}.json",
+            "rain_raster": rain_out / f"{r_stem}.tif", "rain_metadata": rain_out / f"{r_stem}.json",
+            "screening_csv": results / f"school_screening_nablus_{run}.csv",
+            "screening_gpkg": processed / f"school_screening_nablus_{run}.gpkg"}
+
+
+SCREENING_ROLES = ("screening_csv", "screening_gpkg")
+
+
+def _published_runs_for(day: str, rain_out: Path, runoff_out: Path, results: Path | None = None,
+                        processed: Path | None = None) -> list[dict]:
+    """PUBLISHED bundles (validate_published: complete) whose local forecast day is `day`, newest run last.
+
+    Each entry says which school screening files are missing (`missing_screening`)."""
     found = []
-    for meta_path in sorted(Path(rain_out).glob("wb_R_*.json")):
-        if meta_path.stem.endswith("_pointid"):
-            continue
+    for meta_path in rain_metadata_files(rain_out):
         try:
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -74,10 +108,16 @@ def _published_runs_for(day: str, rain_out: Path, runoff_out: Path) -> list[dict
         r = meta_path.with_suffix(".tif")
         q = Path(runoff_out) / f"wb_Q_{meta_path.stem[len('wb_R_'):]}.tif"
         try:
-            b = validate_bundle(r, q)
+            b = validate_published(r, q)
         except BundleError:
             continue
-        found.append({"rain_raster": r, "runoff_raster": q, "run_id": b["run_id"], "init_utc": b["init_utc"]})
+        files = bundle_files(meta_path.stem, Path(rain_out), Path(runoff_out), Path(results or config.RESULTS),
+                             Path(processed or config.DATA_PROCESSED))
+        missing = [role for role in SCREENING_ROLES if not files[role].exists()
+                   or (b["completion"] is not None and role not in b["completion"]["files"])]
+        found.append({"rain_raster": r, "runoff_raster": q, "run_id": b["run_id"], "init_utc": b["init_utc"],
+                      "schema": b["schema"], "stem": meta_path.stem, "missing_screening": missing,
+                      "completion": b["completion"], "files": files})
     return sorted(found, key=lambda d: d["init_utc"] or "")
 
 
@@ -98,10 +138,16 @@ def write_pointer(pointer: Path, run: dict, extra: dict | None = None) -> dict:
             "published_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "note": "written by src.refresh (Step 8.2); readers re-check the bundle, nothing is trusted from here alone",
             **(extra or {})}
-    tmp = pointer.with_name(f".{pointer.name}.{uuid.uuid4().hex}.tmp")
-    tmp.write_text(json.dumps(body, indent=2), encoding="utf-8")
-    os.replace(tmp, pointer)
+    _atomic_json(pointer, body)
     return body
+
+
+def _atomic_json(path: Path, body: dict) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    tmp.write_text(json.dumps(body, indent=2, default=str), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def _acquire_lock(lock: Path, now: float) -> str | None:
@@ -114,7 +160,10 @@ def _acquire_lock(lock: Path, now: float) -> str | None:
             raise RefreshError(f"another refresh is running (lock {lock.name}, {int(age)} s old)")
         warning = f"stale lock ({int(age)} s old) replaced"
         lock.unlink()
-    fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:                       # another process took it between the check and here
+        raise RefreshError(f"another refresh is running (lock {lock.name} just created)") from None
     with os.fdopen(fd, "w") as f:
         f.write(json.dumps({"pid": os.getpid(), "started_utc": _fmt(datetime.now(timezone.utc))}))
     return warning
@@ -135,18 +184,62 @@ def physical_checks(R, S, Q) -> dict:
     }
 
 
-def _publish_file(src: Path, dst: Path, published: list) -> None:
+def _move(src: Path, dst: Path) -> None:
+    """One publication step: atomic rename that never overwrites (tests inject failures here)."""
     if dst.exists():
         raise RefreshError(f"{dst.name} already exists; published files are never overwritten")
     dst.parent.mkdir(parents=True, exist_ok=True)
     os.replace(src, dst)
-    published.append(dst)
+
+
+# ---------------------------------------------------------------------------------------------
+def recover_partial(rain_out: Path, runoff_out: Path, results: Path, processed: Path, archive: Path,
+                    quarantine_root: Path) -> list[dict]:
+    """Quarantine the files of bundle_schema-2 publications that never reached their commit point.
+
+    Only files whose metadata declares bundle_schema 2 AND whose bundle has NO completion manifest
+    are moved (with the archived download named in their metadata). A bundle with a manifest, even
+    a damaged one, and every legacy bundle stay where they are (readers refuse damaged ones)."""
+    stems: dict = {}
+    for folder, prefix in ((Path(rain_out), "wb_R_"), (Path(runoff_out), "wb_Q_")):
+        if not folder.exists():
+            continue
+        for j in folder.glob(prefix + "*.json"):
+            if j.name.endswith(MANIFEST_SUFFIX):
+                continue
+            try:
+                meta = json.loads(j.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(meta, dict) or meta.get("bundle_schema") != BUNDLE_SCHEMA:
+                continue
+            stem = j.stem[:-len("_pointid")] if j.stem.endswith("_pointid") else j.stem
+            r_stem = "wb_R_" + stem[len(prefix):]
+            arch = meta.get("archive_run") if isinstance(meta.get("archive_run"), str) else None
+            stems[r_stem] = stems.get(r_stem) or arch
+    moved = []
+    for r_stem, arch in sorted(stems.items()):
+        if manifest_path(Path(rain_out) / f"{r_stem}.tif").exists():
+            continue
+        qdir = Path(quarantine_root) / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{r_stem}_{uuid.uuid4().hex[:4]}"
+        files = list(bundle_files(r_stem, Path(rain_out), Path(runoff_out), Path(results),
+                                  Path(processed)).values())
+        if arch and Path(arch).name == arch and (Path(archive) / arch).is_dir():
+            files.append(Path(archive) / arch)
+        done = []
+        for f in files:
+            if f.exists():
+                qdir.mkdir(parents=True, exist_ok=True)
+                os.replace(f, qdir / f.name)
+                done.append(f.name)
+        moved.append({"stem": r_stem, "quarantined": done, "to": qdir})
+    return moved
 
 
 # ---------------------------------------------------------------------------------------------
 def refresh(now: datetime | None = None, session=None, sleep=time.sleep, *,
             archive=None, rain_out=None, runoff_out=None, pointer=None, results=None, processed=None,
-            screening: bool = True, S=None, s_profile=None, log_path=None) -> dict:
+            screening: bool = True, S=None, s_profile=None, log_path=None, status_path=None) -> dict:
     """Produce and publish tomorrow's forecast bundle. Never raises for expected failures: returns a report.
 
     status: `published` | `up_to_date` | `kept_existing` (offline, tomorrow already published) |
@@ -159,6 +252,7 @@ def refresh(now: datetime | None = None, session=None, sleep=time.sleep, *,
     pointer = Path(pointer or config.FORECAST_POINTER)
     results = Path(results or config.RESULTS)
     processed = Path(processed or config.DATA_PROCESSED)
+    status_path = Path(status_path or pointer.with_name(config.FORECAST_STATUS_NAME))
     day = tomorrow_local(now)
     start, end = local_day_window(day)
     report = {"status": None, "checked_utc": _fmt(now), "target_day": day.isoformat(),
@@ -172,10 +266,15 @@ def refresh(now: datetime | None = None, session=None, sleep=time.sleep, *,
             report["warnings"].append(w)
     except RefreshError as exc:
         report.update(status="busy", reason=str(exc))
-        return _finish(report, log_path)
+        return _finish(report, log_path)            # the running refresh owns the status file
     try:
-        return _finish(_refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_out,
-                                       pointer, results, processed, screening, S, s_profile), log_path)
+        try:
+            _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_out,
+                            pointer, results, processed, screening, S, s_profile)
+        except Exception as exc:                    # a bug must still leave a report and a status
+            report.update(status="failed", reason=f"unexpected {exc.__class__.__name__}: {exc}")
+        _write_status(status_path, report)
+        return _finish(report, log_path)
     finally:
         try:
             lock.unlink()
@@ -195,6 +294,8 @@ def _finish(report: dict, log_path) -> dict:
     report["published_files"] = [_public(p) for p in report["published_files"]]
     if report.get("staging"):
         report["staging"] = _public(report["staging"])
+    for r in report.get("recovered", []):
+        r["to"] = _public(r["to"])
     path = Path(log_path) if log_path else REPORT_LOG
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -205,11 +306,42 @@ def _finish(report: dict, log_path) -> dict:
     return report
 
 
+def _write_status(path: Path, report: dict) -> None:
+    """`forecast_refresh_status.json`: last attempt, last success, last provider check (AUD2-F03)."""
+    try:
+        old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except (OSError, ValueError):
+        old = {}
+    st = old if isinstance(old, dict) else {}
+    st.update(last_attempt_utc=report["checked_utc"], last_attempt_status=report["status"],
+              last_attempt_reason=report.get("reason"), last_attempt_target_day=report["target_day"])
+    if report["status"] in SUCCESS:
+        st.update(last_success_utc=report["checked_utc"], last_success_status=report["status"],
+                  last_success_run_id=report.get("run_id"), last_success_target_day=report["target_day"],
+                  last_success_model_run_utc=report.get("model_run_utc"))
+    if report.get("latest_run_on_server_utc"):
+        st.update(provider_checked_utc=report["checked_utc"],
+                  provider_latest_run_utc=report["latest_run_on_server_utc"],
+                  provider_chosen_run_utc=report.get("model_run_utc"))
+    if report.get("provider_error"):
+        st.update(provider_last_error_utc=report["checked_utc"], provider_last_error=report["provider_error"])
+    st["note"] = "written by src.refresh; times are UTC; the MCP server reads it, never the provider"
+    try:
+        _atomic_json(path, st)
+    except OSError as exc:
+        report["warnings"].append(f"refresh status not written: {exc.__class__.__name__}")
+
+
 def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_out, pointer,
                     results, processed, screening, S, s_profile):
     import requests
 
-    existing = _published_runs_for(day.isoformat(), rain_out, runoff_out)
+    staging_root = archive.parent / "_refresh_staging"
+    recovered = recover_partial(rain_out, runoff_out, results, processed, archive, staging_root / "_quarantine")
+    if recovered:
+        report["recovered"] = recovered
+        report["warnings"].append(f"{len(recovered)} unfinished publication(s) moved to quarantine")
+    existing = _published_runs_for(day.isoformat(), rain_out, runoff_out, results, processed)
     session = session or requests.Session()
     # --- which model run is current? --------------------------------------------------------
     try:
@@ -219,6 +351,7 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
         report["latest_run_on_server_utc"] = info["init_utc"]
     except Exception as exc:                     # offline, DNS, Open-Meteo down, bad JSON
         reason = f"Open-Meteo not reachable ({exc.__class__.__name__})"
+        report["provider_error"] = reason
         if existing:
             run = existing[-1]
             report.update(status="kept_existing", reason=reason + "; tomorrow's forecast already published is kept",
@@ -232,12 +365,20 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
     same = [e for e in existing if e["init_utc"] == _fmt(init)]
     if same:
         run = same[-1]
+        if screening and run["missing_screening"]:
+            try:
+                _restore_screening(run, report, staging_root, now, S)
+            except Exception as exc:
+                report.update(status="failed", run_id=run["run_id"],
+                              reason=f"the bundle is published but its school screening could not be completed "
+                                     f"({exc.__class__.__name__}: {exc}); not reported as up to date")
+                return report
         report.update(status="up_to_date", reason="tomorrow's forecast from the current model run is already published",
                       run_id=run["run_id"])
         _ensure_pointer(report, pointer, run, day)
         return report
     # --- produce in staging ------------------------------------------------------------------
-    staging = archive.parent / "_refresh_staging" / f"{now:%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:6]}"
+    staging = staging_root / f"{now:%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:6]}"
     st_archive, st_rain, st_runoff = staging / "archive", staging / "rain", staging / "runoff"
     st_results, st_proc = staging / "results", staging / "processed"
     for d in (st_archive, st_rain, st_runoff, st_results, st_proc):
@@ -248,7 +389,9 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
             S, s_profile = read_raster(config.S_PATH)
         lattice = request_lattice(S)
         run_dir = fetch_run(lattice, day=day, archive=st_archive, session=session, sleep=sleep, now=now)
-        built = build_rain(run_dir, S, out_dir=st_rain)
+        built = build_rain(run_dir, S, out_dir=st_rain,
+                           extra_tags={"bundle_schema": BUNDLE_SCHEMA, "archive_run": run_dir.name,
+                                       "produced_by": PRODUCED_BY})
         stem = built["stem"]
         manifest = built["manifest"]
         report["run_id"] = manifest["run_id"]
@@ -268,7 +411,7 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
                       "window_start_utc": r_meta["window_start_utc"], "window_end_utc": r_meta["window_end_utc"],
                       "window_local_date": r_meta["window_local_date"], "window_hours": r_meta["window_hours"],
                       "timezone": r_meta["timezone"], "attribution": r_meta["attribution"],
-                      "produced_by": "src.refresh (Step 8.2)"})
+                      "bundle_schema": BUNDLE_SCHEMA, "produced_by": PRODUCED_BY})
         Qr, _ = read_raster(st_runoff / f"{q_stem}.tif")
         checks = physical_checks(R, S, Qr)
         report["physical_checks"] = checks
@@ -279,58 +422,104 @@ def _refresh_locked(report, now, session, sleep, day, archive, rain_out, runoff_
             raise RefreshError(f"bundle day {bundle['window_local_date']} is not tomorrow {day}")
         report["summary"] = {k: built[k] for k in ("n_model_points", "n_points_used", "max_assign_distance_km",
                                                    "R_min_mm", "R_mean_mm", "R_max_mm", "valid_cells")}
-        screen_files = []
         if screening:
-            from src.schools import screening_for_run, write_screening
-            import geopandas as gpd
-            schools = gpd.read_file(config.SCHOOLS_PRIMARY_PATH, layer=config.SCHOOLS_PRIMARY_LAYER)
-            table = screening_for_run(st_rain / f"{stem}.tif", st_runoff / f"{q_stem}.tif", schools=schools, S=S)
-            screen_files = write_screening(table, schools.geometry.values, csv_dir=st_results, gpkg_dir=st_proc)
-            report["screening"] = {"schools": int(len(table)),
-                                   "runoff_status_counts": table["runoff_status"].value_counts().to_dict()
-                                   if "runoff_status" in table else None}
+            _screening(st_rain / f"{stem}.tif", st_runoff / f"{q_stem}.tif", S, st_results, st_proc, report)
     except Exception as exc:
         reason = f"{exc.__class__.__name__}: {exc}"
         report.update(status="failed" if not _no_forecast_error(exc) else "no_forecast_available",
                       reason=reason + "; nothing was published, the previous files are unchanged")
         return report
 
-    # --- publish ---------------------------------------------------------------------------------
-    published: list = []
-    final_run_dir = archive / run_dir.name
-    targets = [final_run_dir] + [rain_out / n for n in (f"{stem}_pointid.tif", f"{stem}_pointid.json",
-                                                       f"{stem}_points.csv", f"{stem}.tif", f"{stem}.json")]
-    targets += [runoff_out / f"{q_stem}.tif", runoff_out / f"{q_stem}.json"]
-    targets += [(results if f.suffix == ".csv" else processed) / f.name for f in screen_files]
-    clash = [t.name for t in targets if t.exists()]
+    # --- publish: moves, then the completion manifest (commit point), then the pointer ----------
+    final = bundle_files(stem, rain_out, runoff_out, results, processed)
+    staged = bundle_files(stem, st_rain, st_runoff, st_results, st_proc)
+    roles = [r for r in final if r not in SCREENING_ROLES or screening]
+    plan = [(staged[r], final[r]) for r in roles] + [(run_dir, archive / run_dir.name)]
+    commit = manifest_path(final["rain_raster"])
+    clash = [d.name for _, d in plan if d.exists()] + ([commit.name] if commit.exists() else [])
     if clash:                       # checked BEFORE anything is moved: a clash never half-publishes a run
         report.update(status="failed", reason=f"already published files would be overwritten: {clash}; "
                       "archived files are never overwritten; nothing was published")
         return report
+    done: list = []
     try:
         archive.mkdir(parents=True, exist_ok=True)
-        os.replace(run_dir, final_run_dir)
-        published.append(final_run_dir)
-        for name in (f"{stem}_pointid.tif", f"{stem}_pointid.json", f"{stem}_points.csv"):
-            _publish_file(st_rain / name, rain_out / name, published)
-        for name in (f"{q_stem}.tif", f"{q_stem}.json"):
-            _publish_file(st_runoff / name, runoff_out / name, published)
-        _publish_file(st_rain / f"{stem}.tif", rain_out / f"{stem}.tif", published)
-        _publish_file(st_rain / f"{stem}.json", rain_out / f"{stem}.json", published)   # makes it discoverable
-        for f in screen_files:
-            dst = (results if f.suffix == ".csv" else processed) / f.name
-            _publish_file(f, dst, published)
-        run = {"run_id": manifest["run_id"], "window_local_date": day.isoformat(), "init_utc": manifest["init_utc"],
-               "rain_raster": rain_out / f"{stem}.tif", "runoff_raster": runoff_out / f"{q_stem}.tif"}
-        report["pointer"] = write_pointer(pointer, run)
-        report.update(status="published", reason="new forecast for tomorrow published")
-        shutil.rmtree(staging, ignore_errors=True)
-        report.pop("staging", None)
+        for src, dst in plan:
+            _move(src, dst)
+            done.append((src, dst))
+        write_completion(final["rain_raster"], {r: final[r] for r in roles}, {"archive_run": archive / run_dir.name},
+                         {"run_id": manifest["run_id"], "init_utc": manifest["init_utc"],
+                          "window_local_date": day.isoformat(), "model": r_meta["model"],
+                          "screening": bool(screening)})
     except Exception as exc:
-        report.update(status="failed", reason=f"publication stopped: {exc.__class__.__name__}: {exc}; "
-                      "files already moved are listed; the pointer was not changed")
-    report["published_files"] = published
+        rolled = _rollback(done)
+        report.update(status="failed", reason=f"publication stopped before its commit point: "
+                      f"{exc.__class__.__name__}: {exc}; " + (
+                          "every file already moved was moved back to staging; nothing is published"
+                          if rolled else "the files left behind are invisible to readers (no completion "
+                          "manifest) and are quarantined by the next refresh"))
+        report["published_files"] = [] if rolled else [d for _, d in done]
+        return report
+    report["published_files"] = [d for _, d in done] + [commit]
+    report.update(status="published", reason="new forecast for tomorrow published")
+    run = {"run_id": manifest["run_id"], "window_local_date": day.isoformat(), "init_utc": manifest["init_utc"],
+           "rain_raster": final["rain_raster"], "runoff_raster": final["runoff_raster"]}
+    try:
+        report["pointer"] = write_pointer(pointer, run)
+    except Exception as exc:        # the bundle is complete and discoverable; the next refresh fixes the pointer
+        report["warnings"].append(f"pointer_not_updated: {exc.__class__.__name__}: {exc}")
+    shutil.rmtree(staging, ignore_errors=True)
+    report.pop("staging", None)
     return report
+
+
+def _rollback(done: list) -> bool:
+    """Move published files back to staging, newest first. True when everything went back."""
+    ok = True
+    for src, dst in reversed(done):
+        try:
+            os.replace(dst, src)
+        except OSError:
+            ok = False
+    return ok
+
+
+def _screening(r_tif: Path, q_tif: Path, S, csv_dir: Path, gpkg_dir: Path, report: dict) -> list:
+    from src.schools import screening_for_run, write_screening
+    import geopandas as gpd
+    schools = gpd.read_file(config.SCHOOLS_PRIMARY_PATH, layer=config.SCHOOLS_PRIMARY_LAYER)
+    table = screening_for_run(r_tif, q_tif, schools=schools, S=S)
+    files = write_screening(table, schools.geometry.values, csv_dir=csv_dir, gpkg_dir=gpkg_dir)
+    report["screening"] = {"schools": int(len(table)),
+                           "runoff_status_counts": table["runoff_status"].value_counts().to_dict()
+                           if "runoff_status" in table else None}
+    return list(files)
+
+
+def _restore_screening(run: dict, report: dict, staging_root: Path, now, S) -> None:
+    """Add the missing school screening files of an already published bundle (no new download)."""
+    staging = staging_root / f"{now:%Y%m%dT%H%M%S}_screening_{uuid.uuid4().hex[:6]}"
+    st_results, st_proc = staging / "results", staging / "processed"
+    for d in (st_results, st_proc):
+        d.mkdir(parents=True, exist_ok=True)
+    if S is None:
+        S, _ = read_raster(config.S_PATH)
+    _screening(run["rain_raster"], run["runoff_raster"], S, st_results, st_proc, report)
+    files = run["files"]
+    added = []
+    for role, folder in (("screening_csv", st_results), ("screening_gpkg", st_proc)):
+        if not files[role].exists():
+            _move(folder / files[role].name, files[role])
+            added.append(files[role])
+    if run["completion"] is not None:          # bundle_schema 2: the manifest now lists the screening too
+        listed = {role: files[role] for role in files if role in run["completion"]["files"] or role in SCREENING_ROLES}
+        archive_dir = (manifest_path(run["rain_raster"]).parent / run["completion"]["dirs"]["archive_run"]["path"])
+        write_completion(run["rain_raster"], listed, {"archive_run": archive_dir},
+                         {k: run["completion"][k] for k in ("run_id", "init_utc", "window_local_date", "model")}
+                         | {"screening": True})
+    report["published_files"] += added
+    report["warnings"].append("screening_outputs_restored")
+    shutil.rmtree(staging, ignore_errors=True)
 
 
 def _no_forecast_error(exc: Exception) -> bool:
@@ -340,12 +529,12 @@ def _no_forecast_error(exc: Exception) -> bool:
 
 
 def _ensure_pointer(report: dict, pointer: Path, run: dict, day) -> None:
-    """Point at tomorrow's published run if the pointer does not already name it."""
-    try:
-        current = json.loads(Path(pointer).read_text(encoding="utf-8")) if Path(pointer).exists() else {}
-    except (OSError, ValueError):
-        current = {}
-    if current.get("run_id") == run["run_id"] and current.get("window_local_date") == day.isoformat():
+    """Point at tomorrow's published run if the pointer does not already name it (AUD2-F06: any bad pointer
+    content - wrong JSON, a list, missing fields, bad paths - is replaced, never raised)."""
+    current, _, problem = load_pointer(pointer)
+    if problem:
+        report["warnings"].append(f"invalid pointer replaced: {problem}")
+    if current and current.get("run_id") == run["run_id"] and current.get("window_local_date") == day.isoformat():
         report["pointer"] = current
         return
     report["pointer"] = write_pointer(pointer, {**run, "window_local_date": day.isoformat()})

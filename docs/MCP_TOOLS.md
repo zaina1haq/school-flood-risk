@@ -1,6 +1,6 @@
 # MCP tools — Part A
 
-**Status:** Part A tools implemented 2026-12-14 (Asia/Hebron); 6 of the 13 planned tools (the plan table has 12 rows because `list_layers` and `describe_layer` share one row; they are two tools). Part B (`list_layers`, `describe_layer`, `school_profile`, `schools_in_area`, `aggregate`, `pcbs_indicator`, `search_documents`) is not started.
+**Status:** Part A tools implemented 2026-12-14 (Asia/Hebron); 6 of the 13 planned tools (the plan table has 12 rows because `list_layers` and `describe_layer` share one row; they are two tools). Part B (`list_layers`, `describe_layer`, `school_profile`, `schools_in_area`, `aggregate`, `pcbs_indicator`, `search_documents`) implemented 2026-12-15 (§3B): 13 tools. Pre-agent stabilization 2026-12-15: `docs/PRE_AGENT_STABILIZATION.md`.
 **Corrections of 15 Dec (Stage 4, findings F01–F10 of the independent review):** see `docs/MCP_PART_A_FIXES.md`. The contract below includes them: layer-specific coverage (F04), named denominators (F05), all/displayed school summaries (F06), `< 0.001 mm` display (F07), search counts (F09), `distance_basis`, `internal_error`, one location form, CRS spellings (F10).
 **Code:** `mcp_server/` · **Tests:** `tests/test_mcp_*.py` · **Build log:** `docs/MCP_PART_A_IMPLEMENTATION_LOG.md`
 
@@ -93,15 +93,26 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
 
 **Forecast bundle check (F01, F10.1–F10.5, 15 Dec):** every R / Q pair — from the pointer or from discovery — passes the shared validator `src/forecast_bundle.py::validate_bundle` (also used by `src.schools.screening_for_run`): both rasters exist and are on the master grid in EPSG:28191; both metadata files exist; Q's `R_source` names this R file; both name the same `window_local_date`; and every provenance field present in both (`run_id`, `model`, `init_utc`, window start / end / hours, `timezone`) is equal. The pointer must also agree with the metadata (date and run id); it never fills in missing metadata. A run whose metadata is unreadable or inconsistent is skipped and listed in `details.skipped_runs` (warning `forecast_runs_skipped`); the other runs stay usable. `latest_available` is the newest by (day, initialisation time). Rasters are cached by file identity (resolved path, modification time in ns, size), so a refreshed or replaced file is picked up without restarting the server.
 
+**Stabilization (15 Dec, `docs/PRE_AGENT_STABILIZATION.md`):** the check is now `validate_published`. New bundles (`bundle_schema 2`) must carry every provenance field in R **and** Q, well formed and with a coherent window, and are visible only when their completion manifest exists and every listed file still matches (AUD2-F04 / F05). Legacy bundles (model runs before 2026-12-15 00:00 UTC) follow the legacy rules. The pointer is read by `load_pointer` (AUD2-F06): any wrong content becomes `forecast_pointer_invalid`, never an exception.
+
+**Forecast freshness (AUD2-F03):** every forecast answer carries `simple.model_run_utc`, `simple.model_age_hours`, `simple.provider_check` and `technical.forecast_freshness`:
+- `forecast_day`, `targets_tomorrow`, `freshness_status`;
+- `model_run_utc`, `published_utc` (+ `published_utc_source`), `model_age_hours`, `provenance_schema`;
+- `latest_local_validated`, `is_newest_local_run`, `newer_local_run_for_same_day`;
+- `provider` {`status`: `latest_run_at_last_check` | `newer_run_on_provider` | `unverified`, `latest_run_utc`, `checked_utc`, `newer_run_on_provider`, `note`};
+- `last_refresh_attempt`, `last_successful_refresh`, `refresh_status`, `refresh_reason`.
+
+The server never contacts the provider: it reads `data/processed/forecast_refresh_status.json` written by the refresh. No freshness threshold is applied.
+
 **`forecast_date` + `run_id` (F02):** `forecast_date` must be a real calendar date `YYYY-MM-DD`; `run_id` must not be empty; if both are given they must name the same day, otherwise `invalid_input` ("run_id and forecast_date name different days").
 
 ### 2.5 Warning codes
 
-`partial_coverage`, `includes_latrun_no_mans_land`, `cells_outside_governorates`, `forecast_archived`, `forecast_today`, `forecast_later`, `forecast_pointer_invalid`, `forecast_runs_skipped`, `partial_nodata`, `neighbourhood_partial_coverage`, `schools_outside_nablus_not_in_layer`, `outside_school_layer_coverage`, `fhi_nodata_cells_in_area`, `soil_nodata_cells_in_area`, `some_results_outside_coverage`, `some_results_without_location`, `more_results_not_shown` (only when results of the displayed kind were cut by `limit`, F06 / F09).
+`partial_coverage`, `includes_latrun_no_mans_land`, `cells_outside_governorates`, `forecast_archived`, `forecast_today`, `forecast_later`, `forecast_pointer_invalid`, `forecast_runs_skipped`, `forecast_newer_model_run_exists`, `forecast_newer_local_run_exists` (AUD2-F03), `partial_nodata`, `neighbourhood_partial_coverage`, `schools_outside_nablus_not_in_layer`, `outside_school_layer_coverage`, `fhi_nodata_cells_in_area`, `soil_nodata_cells_in_area`, `some_results_outside_coverage`, `some_results_without_location`, `more_results_not_shown` (only when results of the displayed kind were cut by `limit`, F06 / F09).
 
 ### 2.6 Limitation keys (texts in `responses.py`, English + Arabic)
 
-`static_vs_forecast`, `rain_9km`, `no_intensity`, `single_run`, `no_routing`, `no_drainage`, `dry_soil_S`, `not_validated`, `cell_100m`, `schools_2015_nablus`, `school_point`, `named_points`, `scenario_hypothetical`, `archived_forecast`. Each tool adds the ones that apply to its answer.
+`static_vs_forecast`, `rain_9km`, `no_intensity`, `single_run`, `no_routing`, `no_drainage`, `dry_soil_S`, `not_validated`, `cell_100m`, `schools_2015_nablus`, `school_point`, `named_points`, `scenario_hypothetical`, `archived_forecast`, `provider_run_unverified` (AUD2-F03), `pcbs_published_level`, `documents_limited`. Each tool adds the ones that apply to its answer.
 
 ### 2.7 Scientific rules enforced by every tool
 
@@ -143,7 +154,7 @@ Selection rule (`mcp_server/data.py`): the pointer file `data/processed/forecast
 
 **Matching:** normalised names (Arabic hamza / madda / tashkeel / tatweel, ة→ه, ى→ي, Arabic digits; Latin accents, apostrophes; the article ال / al- / el-; school abbreviations). Tiers: exact → variant (consonant skeleton of a Latin spelling) → prefix → whole word → fuzzy (difflib ≥ 0.80). **Only one exact match resolves a place.** Ranking: governorate, locality, school, GeoNames place; Israeli settlements (GeoNames `STLMT`) last; places in the study area first.
 
-**Locality locations:** a MoE locality gets a point only if one GeoNames populated place has the same normalised Arabic name and lies within 3,000 m of a school of that locality (matching-quality tolerance). Otherwise (F08, 16 Dec) it gets a **representative point inside its PCBS locality polygon** (`location_method = pcbs_polygon_representative_point`). The polygon is joined by code, never by name, and is used only when at least one of the locality's own schools lies inside it. This point is not the town centre; the tool says so in `what_it_is_en/ar`. Otherwise the locality is "unlocated" (no coordinates are invented). Measured: 416 of 422 located (324 GeoNames, 92 PCBS); 6 unlocated (e.g. بيت عنون `loc:502680`); Nablus 26 of 26 (23 + 3). Each locality row has `location_method`, `location_check` and `name_en_source` in `technical`. English "Beita" is ambiguous: `loc:151215` (PCBS locality) and `gn:284361` (Baytā at Taḩtā, GeoNames).
+**Locality locations:** a MoE locality gets a point only if one GeoNames populated place has the same normalised Arabic name and lies within 3,000 m of a school of that locality (matching-quality tolerance). Otherwise (F08, 15 Dec) it gets a **representative point inside its PCBS locality polygon** (`location_method = pcbs_polygon_representative_point`). The polygon is joined by code, never by name, and is used only when at least one of the locality's own schools lies inside it. This point is not the town centre; the tool says so in `what_it_is_en/ar`. Otherwise the locality is "unlocated" (no coordinates are invented). Measured: 416 of 422 located (324 GeoNames, 92 PCBS); 6 unlocated (e.g. بيت عنون `loc:502680`); Nablus 26 of 26 (23 + 3). Each locality row has `location_method`, `location_check` and `name_en_source` in `technical`. English "Beita" is ambiguous: `loc:151215` (PCBS locality) and `gn:284361` (Baytā at Taḩtā, GeoNames).
 
 **Errors:** `invalid_input`, `unknown_place`, `data_unavailable`.
 **Limitations:** `named_points` when a result is a point.
@@ -265,7 +276,7 @@ Asked on 14 Dec, when no run for 15 Dec exists: `no_forecast` with "The latest a
 
 ---
 
-## 3B. Part B tools (16 Dec)
+## 3B. Part B tools (15 Dec)
 
 Code: `mcp_server/tools/school_tools.py` (`school_profile`, `schools_in_area`, `aggregate`) and `mcp_server/tools/library_tools.py` (`list_layers`, `describe_layer`, `pcbs_indicator`, `search_documents`). They reuse the validated functions:
 - school values: `point_query.cell_report` = `src.schools.i1_values` + `neighbourhood_stats` + `src.screening.runoff_status`;
@@ -336,11 +347,11 @@ Counts and plain statistics only: no score, no ranking.
 
 **Purpose:** layer discovery. **Requirement:** M2b.
 **Output:**
-- `list_layers`: 15 catalogue entries (`catalogue/layers.yaml`), including **`gazetteer`** (added 16 Dec).
+- `list_layers`: 15 catalogue entries (`catalogue/layers.yaml`), including **`gazetteer`** (added 15 Dec).
 - `describe_layer(layer_id)`:
   - the full entry;
   - `on_this_machine` (fixed path: exists; path template: matching files);
-  - for `rain_forecast`, `runoff_q` and `school_screening`: `forecast_runs` with their `freshness_status`. Only `tomorrow` is tomorrow's forecast.
+  - for `rain_forecast`, `runoff_q` and `school_screening`: `forecast_runs` with their `freshness_status`, `published_utc` and `provenance_schema`. Only `tomorrow` is tomorrow's forecast. Also `refresh_status` (last attempt / success / provider check, AUD2-F03).
 - Unknown id → `invalid_input` with `details.available`.
 
 ### 3.11 `pcbs_indicator`
@@ -379,7 +390,8 @@ Counts and plain statistics only: no score, no ranking.
 - `sources`: one per document, with its licence from the corpus manifest.
 
 **No match:** below the calibrated score (0.62) or cosine 0.25 → `no_results` with `details.best_score` and `threshold`. A weak passage is never cited.
-**Errors:** `invalid_input`; `data_unavailable` (index missing, or the embedding model cannot be loaded, e.g. offline without the cache `FASTEMBED_CACHE_PATH`).
+**Errors:** `invalid_input`; `data_unavailable` (index missing, or the embedding model is not provisioned in the resolved cache folder; the message names the variable, never a local path).
+**Model cache (AUD2-F01):** resolved explicitly by `src/model_cache.py`: `$SFR_MODEL_CACHE`, else `$FASTEMBED_CACHE_PATH`, else the platform user cache folder (Windows `%LOCALAPPDATA%\fastembed_cache`). Passed to fastembed as `cache_dir` with `local_files_only=True`: the server never downloads during a request and works offline, also as an MCP stdio subprocess whose client passes no variables. Provision once: `python scripts/provision_rag_model.py` (`--check` tests an offline load). An MCP client may forward the folder in its `env` block, e.g. `"env": {"SFR_MODEL_CACHE": "D:\\models\\fastembed_cache"}`.
 **Examples:** "ما هي طريقة رقم المنحنى لحساب الجريان؟" → Shadeed 2019 and Shadeed 2023 passages with PDF pages; "best pizza recipe in Rome" → `no_results`.
 
 ---
@@ -397,7 +409,9 @@ Counts and plain statistics only: no score, no ranking.
 | `tests/test_mcp_schools.py` | 10 | `schools_near` |
 | `tests/test_mcp_server.py` | 5 | all six tools through a real MCP client, in-process and over stdio |
 | `tests/test_mcp_stage4_fixes.py` | 47 | regression tests of F04–F07, F09, F10.8, F10.11–F10.15 (15 Dec) |
-| `tests/test_mcp_part_b.py` | 43 | the 7 Part B tools: screening-table equality (all 323 schools, archived 12 Dec run), T14 sorting and no-runoff rule, PCBS levels and errors, RAG citations and no-match, missing data, 13 tools in-process and over stdio (16 Dec) |
-| `tests/test_gazetteer_f08.py` | 8 | F08 PCBS polygon locations (16 Dec) |
+| `tests/test_mcp_part_b.py` | 43 | the 7 Part B tools: screening-table equality (all 323 schools, archived 12 Dec run), T14 sorting and no-runoff rule, PCBS levels and errors, RAG citations and no-match, missing data, 13 tools in-process and over stdio (15 Dec) |
+| `tests/test_gazetteer_f08.py` | 8 | F08 PCBS polygon locations (15 Dec) |
+| `tests/test_mcp_part_b.py` (added) | +4 | AUD2-F01: cache resolution order; stdio subprocess with no cache variable, offline; explicit `env` forwarding; empty cache → structured `data_unavailable`, nothing downloaded |
+| `tests/test_pre_agent_stabilization.py` | 84 | AUD2-F02–F06, F12: failure injection at every publication step (rollback, crash invisibility, quarantine recovery), screening required for `up_to_date`, provenance (missing / malformed / inconsistent / contradictory), pointer contract, freshness facts, CLI crash logging |
 
 Tests that need data are marked `data` and skip on a machine without the rasters or the gazetteer.

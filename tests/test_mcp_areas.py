@@ -89,7 +89,7 @@ def test_unknown_and_unlocated_places():
     assert r["error"]["code"] == "unknown_place"
     r = resolve_study_area({"type": "place", "place_id": "gn:0", "radius_m": 500})
     assert r["error"]["code"] == "unknown_place"
-    # F08 (16 Dec): بيتا (loc:151215) now has a PCBS polygon point; بيت عنون (loc:502680) stays unlocated
+    # F08 (15 Dec): بيتا (loc:151215) now has a PCBS polygon point; بيت عنون (loc:502680) stays unlocated
     r = resolve_study_area({"type": "place", "place_id": "loc:502680", "radius_m": 500})
     assert r["error"]["code"] == "data_unavailable" and "502680" in r["error"]["message_en"]
 

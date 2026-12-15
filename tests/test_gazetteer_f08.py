@@ -1,4 +1,4 @@
-"""F08 (16 Dec): locating the MoE localities that GeoNames could not locate, with Basmala's verified
+"""F08 (15 Dec): locating the MoE localities that GeoNames could not locate, with Basmala's verified
 PCBS locality polygons (H7). Rules in scripts/build_gazetteer.py; results in docs/MCP_PART_A_FIXES.md.
 
 Measured: 98 localities unlocated by the GeoNames rule -> 92 located by a representative point

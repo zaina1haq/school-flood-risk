@@ -1,4 +1,4 @@
-"""MCP Part B school tools: `school_profile`, `schools_in_area`, `aggregate` (Step 8.1 Part B, 16 Dec).
+"""MCP Part B school tools: `school_profile`, `schools_in_area`, `aggregate` (Step 8.1 Part B, 15 Dec).
 
 All three use the primary school layer (T6: Ministry of Education / UNICEF 2015, 323 schools, Nablus
 Governorate) and the SAME validated functions as the screening table and the Part A tools:

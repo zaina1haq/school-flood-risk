@@ -1,4 +1,4 @@
-"""MCP Part B lookup tools: `list_layers`, `describe_layer`, `pcbs_indicator`, `search_documents` (16 Dec).
+"""MCP Part B lookup tools: `list_layers`, `describe_layer`, `pcbs_indicator`, `search_documents` (15 Dec).
 
 They wrap Basmala's tested modules without changing their rules:
 - `src.catalogue`  catalogue/layers.yaml (Step 7.2): what layers exist, source, licence, CRS, fields, what can be
@@ -79,6 +79,10 @@ def describe_layer(layer_id: str, now=None) -> dict:
         simple["forecast_runs_note_en"] = ("Only a run whose freshness_status is 'tomorrow' is tomorrow's forecast; "
                                            "the others are archived or for other days.")
         simple["forecast_runs_note_ar"] = "التشغيل الذي حالته 'tomorrow' فقط هو توقع الغد؛ الباقي مؤرشف أو لأيام أخرى."
+        st, problem = data.read_refresh_status()          # AUD2-F03: last refresh attempt / success / provider check
+        keys = ("last_attempt_utc", "last_attempt_status", "last_attempt_reason", "last_success_utc",
+                "last_success_run_id", "provider_checked_utc", "provider_latest_run_utc", "provider_last_error_utc")
+        simple["refresh_status"] = ({k: st.get(k) for k in keys} if st else {"available": False, "problem": problem})
     return ok(tool, q, simple, {"catalogue_entry": entry, "local_files": local}, warnings=warnings, sources=[])
 
 
@@ -189,14 +193,18 @@ def search_documents(query: str, k: int = 5) -> dict:
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= MAX_K:
         return error(tool, "invalid_input", f"k must be an integer from 1 to {MAX_K}.", f"k بين 1 و{MAX_K}.", query=q)
     from src import rag
+    from src.model_cache import ModelUnavailable
     if not (rag.INDEX_DIR / "chunks.jsonl").exists():
         raise data.DataUnavailable(f"missing dataset: {public_path(rag.INDEX_DIR)} (RAG index)")
     try:
         r = rag.search_documents(query, k)
-    except (ImportError, OSError, RuntimeError, ValueError) as exc:
-        # the embedding model could not be loaded (not installed, or not in the local cache while offline)
-        raise data.DataUnavailable(f"the embedding model for document search is not available "
-                                   f"({exc.__class__.__name__}); it is downloaded once into FASTEMBED_CACHE_PATH") from None
+    except ModelUnavailable as exc:
+        # AUD2-F01: the model is not provisioned in the resolved cache folder (message names the variable,
+        # never the home path); the server never downloads during a request
+        raise data.DataUnavailable(str(exc)) from None
+    except (ImportError, OSError) as exc:
+        raise data.DataUnavailable(f"document search cannot run ({exc.__class__.__name__}: the embedding model library "
+                                   "(fastembed) or the index files could not be loaded)") from None
     if r["status"] == "no_matching_passage":
         return error(tool, "no_results", r.get("message_en", "No passage answers this question well enough to cite."),
                      r.get("message_ar", "لا يوجد مقطع مناسب للاستشهاد."), query=q,

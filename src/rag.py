@@ -198,14 +198,32 @@ class BM25:
 
 # ---------------------------------------------------------------- index and search
 
+def load_embedder(allow_download: bool = False, environ=None):
+    """The fastembed model from the EXPLICIT cache folder of `src.model_cache` (AUD2-F01).
+
+    allow_download=False (server, search): local files only, works offline; a model that is not
+    provisioned raises ModelUnavailable (never a silent download during a user request).
+    allow_download=True (provisioning, index build): downloads once into the same folder.
+    """
+    from src.model_cache import PROVISION_HINT, ModelUnavailable, describe, resolve_cache_dir
+    cache_dir, source = resolve_cache_dir(environ)
+    try:
+        from fastembed import TextEmbedding
+        return TextEmbedding(MODEL, cache_dir=str(cache_dir), local_files_only=not allow_download)
+    except Exception as exc:          # fastembed raises ValueError / OSError / HF errors for a missing model
+        how = "it could not be downloaded" if allow_download else f"run `{PROVISION_HINT}` once with internet"
+        raise ModelUnavailable(f"embedding model {MODEL} is not available in {describe(cache_dir, source)} "
+                               f"({exc.__class__.__name__}); {how}", cache_dir, source) from exc
+
+
 @lru_cache(maxsize=1)
-def _embedder():
-    from fastembed import TextEmbedding
-    return TextEmbedding(MODEL)
+def _embedder(allow_download: bool = False):
+    return load_embedder(allow_download)
 
 
-def embed(texts: list[str], query: bool = False) -> np.ndarray:
-    m = _embedder()
+def embed(texts: list[str], query: bool = False, allow_download: bool = True) -> np.ndarray:
+    """Normalised vectors. Index building may download the model once; search uses local files only."""
+    m = _embedder(allow_download)
     v = np.array(list(m.query_embed(texts) if query else m.embed(texts)), dtype="float32")
     return v / np.linalg.norm(v, axis=1, keepdims=True)
 
@@ -217,7 +235,7 @@ class Index:
         assert len(self.owner) == len(vectors) and (np.diff(self.owner) >= 0).all()
         self.starts = np.searchsorted(self.owner, np.arange(len(chunks)))
         self.bm25 = BM25([tokens(c["title"] + " " + c["section"] + " " + c["text"]) for c in chunks])
-        self.embed_query = embed_query or (lambda q: embed([q], query=True)[0])
+        self.embed_query = embed_query or (lambda q: embed([q], query=True, allow_download=False)[0])
 
     @classmethod
     def load(cls, folder: Path = INDEX_DIR) -> "Index":

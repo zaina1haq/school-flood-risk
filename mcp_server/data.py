@@ -14,9 +14,16 @@ What this module does
    tomorrow's forecast is answered only with a run whose day is tomorrow (Asia/Hebron). An
    archived run is used only when the caller names its date or run id explicitly, and it is
    then labelled "ARCHIVED". This is the rule: never present an archived forecast as tomorrow's.
-4. Checks every run with the shared `src.forecast_bundle.validate_bundle` (15 Dec, F01): R and Q
-   must belong to the same forecast (Q made from this R, same day, model run and window, both on
-   the master grid). Inconsistent or unreadable runs are skipped and reported, never mixed.
+4. Checks every run with the shared `src.forecast_bundle.validate_published` (15 Dec, F01; 15 Dec
+   AUD2-F04/F05): R and Q must belong to the same forecast (Q made from this R, same day, model run
+   and window, both on the master grid), carry the mandatory provenance, and a bundle_schema-2 run
+   must have its completion manifest (a run whose publication has not finished is invisible).
+   Inconsistent, incomplete or unreadable runs are skipped and reported, never mixed.
+4b. Freshness (AUD2-F03): `forecast_freshness_info` separates three questions: does this run target
+   tomorrow; is it the newest validated run on this machine; and is it the newest run the provider
+   had when the refresh last asked (`forecast_refresh_status.json`; the MCP server itself never
+   contacts the provider, and says so when that check is missing or failed). No freshness
+   threshold is applied: ages and times are reported, not judged.
 5. Caches the rasters of a run by the identity of both files (path, modification time in ns,
    size). When the pointer changes or a file is rewritten, the key changes and the new data is
    loaded (cache invalidation).
@@ -39,7 +46,8 @@ import numpy as np
 
 from src import config
 from src.fhi import classify_fhi
-from src.forecast_bundle import BundleError, file_identity, validate_bundle
+from src.forecast_bundle import (BUNDLE_SCHEMA, BundleError, file_identity, load_pointer, parse_utc,
+                                 rain_metadata_files, validate_published)
 from src.grid import assert_on_master_grid, read_raster
 from src.rain import forecast_freshness
 from src.runoff import run_uniform, uniform_rain
@@ -99,6 +107,8 @@ class ForecastRun:
     rain_meta: dict = field(hash=False, compare=False)
     runoff_meta: dict = field(hash=False, compare=False)
     found_by: str = "discovery"          # "pointer" or "discovery"
+    schema: object = None                # 2 or "legacy-1" (src.forecast_bundle)
+    published_utc: str | None = None     # from the completion manifest (bundle_schema 2)
 
     def file_key(self) -> tuple:
         """Cache key: identity (absolute path, mtime in ns, size) of BOTH rasters (F10.4 / F10.5)."""
@@ -110,14 +120,15 @@ def _load_json(p: Path) -> dict:
 
 
 def _run_from_bundle(rain_tif, q_tif, found_by: str) -> ForecastRun:
-    """Validate R + Q with the shared bundle check (F01) and build the run. Raises BundleError."""
-    b = validate_bundle(rain_tif, q_tif)
+    """Validate R + Q (shared check, provenance and completion) and build the run. Raises BundleError."""
+    b = validate_published(rain_tif, q_tif)
     if b["kind"] != "forecast":
         raise BundleError("a scenario raster is not a forecast run")
     if not b["run_id"]:
         raise BundleError(f"{Path(rain_tif).with_suffix('.json').name}: no run_id")
     return ForecastRun(b["run_id"], b["window_local_date"], b["init_utc"] or "", str(rain_tif), str(q_tif),
-                       b["r_meta"], b["q_meta"], found_by=found_by)
+                       b["r_meta"], b["q_meta"], found_by=found_by, schema=b["schema"],
+                       published_utc=(b["completion"] or {}).get("published_utc"))
 
 
 def discover_runs(rain_dir=None, runoff_dir=None, problems: list | None = None) -> list[ForecastRun]:
@@ -132,9 +143,7 @@ def discover_runs(rain_dir=None, runoff_dir=None, problems: list | None = None) 
     runs = []
     if not rain_dir.exists():
         return runs
-    for meta_path in sorted(rain_dir.glob("wb_R_*.json")):
-        if meta_path.stem.endswith("_pointid"):
-            continue
+    for meta_path in rain_metadata_files(rain_dir):
         try:
             meta = _load_json(meta_path)
         except (OSError, ValueError) as exc:
@@ -156,9 +165,6 @@ def discover_runs(rain_dir=None, runoff_dir=None, problems: list | None = None) 
     return sorted(runs, key=lambda r: (r.window_local_date, r.init_utc))
 
 
-POINTER_KEYS = ("run_id", "window_local_date", "rain_raster", "runoff_raster")
-
-
 def read_pointer(path=None) -> tuple[ForecastRun | None, str | None]:
     """Read the forecast pointer. Returns (run, problem). No pointer file -> (None, None).
 
@@ -167,20 +173,11 @@ def read_pointer(path=None) -> tuple[ForecastRun | None, str | None]:
     missing metadata file makes the pointer invalid (F10.2).
     """
     path = Path(path or config.FORECAST_POINTER)
-    if not path.exists():
-        return None, None
     try:
-        p = _load_json(path)
-        if not isinstance(p, dict):
-            return None, "pointer is not a JSON object"
-        missing = [k for k in POINTER_KEYS if not p.get(k)]
-        if missing:
-            return None, f"pointer misses {missing}"
-        base = path.parent
-        rain = Path(p["rain_raster"]) if Path(p["rain_raster"]).is_absolute() else base / p["rain_raster"]
-        q = Path(p["runoff_raster"]) if Path(p["runoff_raster"]).is_absolute() else base / p["runoff_raster"]
-        if not (rain.exists() and q.exists()):
-            return None, "pointer names files that do not exist"
+        p, paths, problem = load_pointer(path)          # AUD2-F06: one contract for refresh and server
+        if p is None:
+            return None, problem
+        rain, q = paths
         try:
             run = _run_from_bundle(rain, q, "pointer")
         except BundleError as exc:
@@ -208,7 +205,93 @@ def available_runs(now=None, rain_dir=None, runoff_dir=None, pointer_path=None) 
 
 def run_summary(run: ForecastRun, fresh: dict) -> dict:
     return {"run_id": run.run_id, "forecast_day": run.window_local_date, "model_run_utc": run.init_utc,
-            "freshness_status": fresh["status"], "label": fresh["label"], "found_by": run.found_by}
+            "freshness_status": fresh["status"], "label": fresh["label"], "found_by": run.found_by,
+            "published_utc": published_utc(run)[0], "provenance_schema": run.schema}
+
+
+# ---------------------------------------------------------------------------------------
+# Freshness of a forecast (AUD2-F03): reported, never judged by a threshold
+def refresh_status_path(pointer_path=None) -> Path:
+    """The refresh status file sits next to the pointer (`src.refresh` writes both)."""
+    return Path(pointer_path or config.FORECAST_POINTER).with_name(config.FORECAST_STATUS_NAME)
+
+
+def read_refresh_status(pointer_path=None) -> tuple[dict | None, str | None]:
+    """Last refresh attempt / success / provider check written by `src.refresh`. (status, problem)."""
+    path = refresh_status_path(pointer_path)
+    if not path.exists():
+        return None, "no refresh status on this machine (the refresh has not run here)"
+    try:
+        st = _load_json(path)
+    except (OSError, ValueError):
+        return None, "refresh status unreadable"
+    if not isinstance(st, dict):
+        return None, "refresh status is not a JSON object"
+    return st, None
+
+
+def published_utc(run: ForecastRun, pointer: dict | None = None) -> tuple[str | None, str | None]:
+    """(time, where it comes from): completion manifest, else the pointer naming this run, else file creation."""
+    if run.published_utc:
+        return run.published_utc, "completion_manifest"
+    if pointer and pointer.get("run_id") == run.run_id and isinstance(pointer.get("published_utc"), str):
+        return pointer["published_utc"], "pointer"
+    created = run.rain_meta.get("created_utc")
+    return (created, "rain_file_created_utc") if isinstance(created, str) else (None, None)
+
+
+def _hours_between(later: datetime, earlier_utc: str | None):
+    try:
+        return round((later - parse_utc(earlier_utc)).total_seconds() / 3600, 1)
+    except (TypeError, ValueError):
+        return None
+
+
+def forecast_freshness_info(run: ForecastRun, fresh: dict, now=None, runs=None, pointer_path=None) -> dict:
+    """Facts about how current a forecast run is (no threshold): see module docstring 4b."""
+    now = now or datetime.now(timezone.utc)
+    runs = runs or []
+    pointer = None
+    try:
+        pointer, _, _ = load_pointer(Path(pointer_path or config.FORECAST_POINTER))
+    except OSError:
+        pointer = None
+    pub, pub_source = published_utc(run, pointer)
+    newest = max(runs, key=lambda r: r.init_utc, default=None)
+    same_day = [r for r in runs if r.window_local_date == run.window_local_date]
+    newest_same_day = max(same_day, key=lambda r: r.init_utc, default=None)
+    st, st_problem = read_refresh_status(pointer_path)
+    provider = {"latest_run_utc": None, "checked_utc": None, "newer_run_on_provider": None,
+                "status": "unverified", "note": None}
+    if st and st.get("provider_latest_run_utc") and st.get("provider_checked_utc"):
+        try:
+            newer = parse_utc(st["provider_latest_run_utc"]) > parse_utc(run.init_utc)
+            provider.update(latest_run_utc=st["provider_latest_run_utc"], checked_utc=st["provider_checked_utc"],
+                            newer_run_on_provider=newer,
+                            status="newer_run_on_provider" if newer else "latest_run_at_last_check")
+        except ValueError:
+            pass
+    if provider["status"] == "unverified":
+        provider["note"] = ("Whether the provider has a newer model run could not be verified"
+                            + (f": {st_problem}." if st_problem else ": the refresh has not reached Open-Meteo."))
+    elif st and st.get("provider_last_error_utc") and (st.get("provider_last_error_utc") or "") > provider["checked_utc"]:
+        provider["note"] = (f"The last provider check ({st['provider_last_error_utc']}) failed; the facts above "
+                            f"are from {provider['checked_utc']}.")
+    return {"forecast_day": run.window_local_date, "targets_tomorrow": fresh["status"] == "tomorrow",
+            "freshness_status": fresh["status"], "model_run_utc": run.init_utc,
+            "published_utc": pub, "published_utc_source": pub_source,
+            "model_age_hours": _hours_between(now, run.init_utc), "provenance_schema": run.schema,
+            "latest_local_validated": ({"run_id": newest.run_id, "model_run_utc": newest.init_utc,
+                                        "forecast_day": newest.window_local_date} if newest else None),
+            "is_newest_local_run": bool(newest and newest.init_utc == run.init_utc),
+            "newer_local_run_for_same_day": bool(newest_same_day and newest_same_day.init_utc > run.init_utc),
+            "provider": provider,
+            "last_refresh_attempt": (st or {}).get("last_attempt_utc"),
+            "last_successful_refresh": (st or {}).get("last_success_utc"),
+            "refresh_status": (st or {}).get("last_attempt_status"),
+            "refresh_reason": (st or {}).get("last_attempt_reason"),
+            "note": "Times are UTC. No freshness threshold is applied; a run for tomorrow is not necessarily the "
+                    "newest model run (see provider)."}
 
 
 def _valid_date(s) -> bool:
@@ -266,7 +349,12 @@ def select_forecast(forecast_date: str | None = None, run_id: str | None = None,
         r, f = max(hits, key=lambda rf: (rf[0].found_by == "pointer", rf[0].init_utc))
     if f["status"] != "tomorrow":
         warnings.append("forecast_archived" if f["status"] == "past" else f"forecast_{f['status']}")
-    return {"ok": True, "run": r, "freshness": f, "warnings": warnings}
+    info = forecast_freshness_info(r, f, now, [run for run, _ in pairs], pointer_path)
+    if info["provider"]["newer_run_on_provider"]:        # unverified -> limitation, not a warning
+        warnings.append("forecast_newer_model_run_exists")
+    if info["newer_local_run_for_same_day"]:
+        warnings.append("forecast_newer_local_run_exists")
+    return {"ok": True, "run": r, "freshness": f, "warnings": warnings, "freshness_info": info}
 
 
 _RUN_CACHE: "OrderedDict[tuple, tuple]" = OrderedDict()
@@ -374,12 +462,15 @@ def rain_context(rain_mode: str = "forecast", scenario_mm=None, forecast_date=No
         what = forecast_date or "tomorrow"
         return None, ("no_forecast", f"No forecast is available for {what}." + hint_en,
                       "لا يتوفر توقع للمطر لليوم المطلوب." + hint_ar, d)
-    run, fresh = sel["run"], sel["freshness"]
+    run, fresh, info = sel["run"], sel["freshness"], sel["freshness_info"]
     R, Q = run_grids(run)
-    lims = ["rain_9km", "no_intensity", "single_run"] + (["archived_forecast"] if fresh["status"] == "past" else [])
+    lims = (["rain_9km", "no_intensity", "single_run"] + (["archived_forecast"] if fresh["status"] == "past" else [])
+            + (["provider_run_unverified"] if info["provider"]["status"] == "unverified" else []))
     return RainContext("forecast", R, Q,
                        {"mode": "forecast", "is_forecast": True, "forecast_day": run.window_local_date,
                         "is_tomorrow": fresh["is_current"], "freshness_status": fresh["status"],
+                        "model_run_utc": run.init_utc, "model_age_hours": info["model_age_hours"],
+                        "provider_check": info["provider"]["status"],
                         "label_en": fresh["label"],
                         "label_ar": _freshness_ar(fresh["status"], run.window_local_date)},
                        {"mode": "forecast", "run_id": run.run_id, "model": run.rain_meta.get("model"),
@@ -389,7 +480,8 @@ def rain_context(rain_mode: str = "forecast", scenario_mm=None, forecast_date=No
                         "window_hours": run.rain_meta.get("window_hours"),
                         "timezone": run.rain_meta.get("timezone", config.RAIN_TIMEZONE),
                         "today_local": fresh["today_local"], "found_by": run.found_by,
-                        "rain_raster": Path(run.rain_path).name, "runoff_raster": Path(run.runoff_path).name},
+                        "rain_raster": Path(run.rain_path).name, "runoff_raster": Path(run.runoff_path).name,
+                        "forecast_freshness": info},
                        sel["warnings"], lims,
                        [source("forecast", run.init_utc), source("scs_cn")]), None
 

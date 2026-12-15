@@ -22,7 +22,7 @@ Rules (approved 14 Dec):
 - Governorate Arabic names are not in COD-AB v1 (adm2_name1 is empty), so the standard Arabic
   names below are added and documented.
 
-F08 (16 Dec, after Basmala's PCBS handoff was verified): a locality that the GeoNames rule leaves
+F08 (15 Dec, after Basmala's PCBS handoff was verified): a locality that the GeoNames rule leaves
 unlocated gets a location from the PCBS locality polygon ONLY when
   (1) the established code crosswalk links it (MoE locid -> PCBS LOCCODE,
       data/processed/pcbs/moe_localities_westbank.csv),

@@ -320,11 +320,13 @@ def assign_nearest(points: pd.DataFrame, S):
     return ids, dist
 
 
-def build_rain(run_dir, S, out_dir=config.RAIN_OUT) -> dict:
+def build_rain(run_dir, S, out_dir=config.RAIN_OUT, extra_tags: dict | None = None) -> dict:
     """Offline: archived run -> R raster, point-ID raster, points CSV, metadata.
 
     Refuses to overwrite an existing output that came from a DIFFERENT archived run
     (rebuilding the same run gives identical files, so that is allowed).
+    `extra_tags` (15 Dec, AUD2-F05) adds provenance fields such as `bundle_schema` and `archive_run`
+    to the metadata of R and of the point-ID raster; values and method are unchanged.
     """
     points, manifest = load_points(run_dir)
     ids, dist = assign_nearest(points, S)
@@ -343,17 +345,20 @@ def build_rain(run_dir, S, out_dir=config.RAIN_OUT) -> dict:
     if old.exists() and json.loads(old.read_text(encoding="utf-8")).get("run_id") != manifest["run_id"]:
         raise FileExistsError(f"{old.name} was built from another archived run; not overwritten")
     used = np.unique(ids[ok]).astype(int)
+    vals = R[np.isfinite(R)]      # AUD2-F12: statistics only of valid cells (a partial download may leave none)
     tags = {"run_id": manifest["run_id"], "model": manifest["model"],
             "init_utc": manifest["init_utc"], "window_start_utc": manifest["window_start_utc"],
             "window_end_utc": manifest["window_end_utc"], "window_hours": manifest["window_hours"],
             **{k: manifest[k] for k in ("window_local_date", "timezone", "window_start_local",
                                         "window_end_local") if k in manifest},
             "attribution": manifest["attribution"], "S_source": config.S_PATH.name,
-            "method": "nearest model grid point, values preserved (T8)"}
+            "method": "nearest model grid point, values preserved (T8)", **(extra_tags or {})}
     summary = {"n_model_points": int(len(points)), "n_points_used": int(len(used)),
                "max_assign_distance_km": round(float(dist.max()) / 1000, 2),
-               "R_min_mm": float(np.nanmin(R)), "R_mean_mm": round(float(np.nanmean(R)), 3),
-               "R_max_mm": float(np.nanmax(R)), "valid_cells": int(ok.sum()),
+               "R_min_mm": float(vals.min()) if vals.size else None,
+               "R_mean_mm": round(float(vals.mean()), 3) if vals.size else None,
+               "R_max_mm": float(vals.max()) if vals.size else None, "valid_cells": int(ok.sum()),
+               "valid_rain_cells": int(vals.size),
                "points_with_missing_hours": int(points.R_mm.isna().sum())}
     write_raster(out_dir / f"{stem}.tif", R, {**tags, "variable": "R forecast rainfall", **summary})
     write_raster(out_dir / f"{stem}_pointid.tif", ids,

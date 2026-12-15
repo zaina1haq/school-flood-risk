@@ -1,4 +1,4 @@
-# MCP Part B — implementation and verification (16 Dec 2026)
+# MCP Part B — implementation and verification (15 Dec 2026)
 
 **Branch:** `integration-2026-12-15`. Authorised by Zaina (overnight authorisation, §6). Contracts: `docs/MCP_TOOLS.md` §3B.
 **Not done here, per §8 of the authorisation:** the AI agent (Step 9.1) and Basmala's UI commit `a524aaf`.
@@ -41,7 +41,7 @@
   - RAG: Arabic question → Shadeed passages with PDF pages; off-topic → `no_results` below the threshold;
   - missing PCBS file / embedding model → `data_unavailable` without the home path;
   - 13 tools listed and the Part B tools called through a real MCP client, in-process and over stdio.
-- **Full suite** (16 Dec, with Basmala's data and the real refreshed forecast on disk): **512 passed, 0 failed, 0 skipped**.
+- **Full suite** (15 Dec, with Basmala's data and the real refreshed forecast on disk): **512 passed, 0 failed, 0 skipped**.
 
 ## 3. Real server through the MCP Inspector CLI
 

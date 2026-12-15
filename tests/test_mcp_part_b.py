@@ -1,4 +1,4 @@
-"""MCP Part B (16 Dec): school_profile, schools_in_area, aggregate, list_layers, describe_layer, pcbs_indicator,
+"""MCP Part B (15 Dec): school_profile, schools_in_area, aggregate, list_layers, describe_layer, pcbs_indicator,
 search_documents — direct calls and through a real MCP client (in-process and stdio)."""
 import asyncio
 import sys
@@ -325,3 +325,58 @@ def test_part_b_over_stdio_subprocess():
     tools, out = asyncio.run(asyncio.wait_for(_session(params, PART_B_CALLS), timeout=180))
     assert set(tools) == set(srv.TOOL_NAMES)
     _check(out)
+
+
+# ---------------------------------------------------------------- AUD2-F01: model cache in a subprocess
+def _stdio(env, calls):
+    params = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server.server"], cwd=str(config.ROOT),
+                                   env=env)
+    return asyncio.run(asyncio.wait_for(_session(params, calls), timeout=180))
+
+
+def test_model_cache_is_resolved_explicitly_in_a_fixed_order(tmp_path):
+    from src.model_cache import platform_default, resolve_cache_dir
+    a, b = tmp_path / "a", tmp_path / "b"
+    assert resolve_cache_dir({"SFR_MODEL_CACHE": str(a), "FASTEMBED_CACHE_PATH": str(b)}) == (a, "SFR_MODEL_CACHE")
+    assert resolve_cache_dir({"FASTEMBED_CACHE_PATH": str(b)}) == (b, "FASTEMBED_CACHE_PATH")
+    assert resolve_cache_dir({"SFR_MODEL_CACHE": "  "}) == (platform_default(), "platform_default")
+    default = platform_default()
+    assert default.is_absolute() and default.name == "fastembed_cache"
+    assert "zaina" not in (config.ROOT / "src" / "model_cache.py").read_text(encoding="utf-8").lower()
+
+
+@needs_rag
+def test_stdio_subprocess_finds_the_persistent_model_without_any_cache_variable_offline():
+    """The client passes NO cache variable (its default environment never does) and forbids downloads:
+    the server must still resolve the platform cache folder by itself and answer from local files."""
+    from mcp.client.stdio import get_default_environment
+    env = {"HF_HUB_OFFLINE": "1"}
+    assert not {"SFR_MODEL_CACHE", "FASTEMBED_CACHE_PATH"} & set(get_default_environment() | env)
+    _, out = _stdio(env, {"search_documents": {"query": "SCS curve number runoff equation", "k": 2}})
+    s = out["search_documents"].structured_content
+    assert s["ok"] is True and s["simple"]["n_passages"] >= 1 and s["simple"]["passages"][0]["cite"]
+
+
+@needs_rag
+def test_cache_folder_can_be_forwarded_explicitly_through_the_client_env():
+    from src.model_cache import platform_default
+    env = {"SFR_MODEL_CACHE": str(platform_default()), "HF_HUB_OFFLINE": "1"}
+    _, out = _stdio(env, {"search_documents": {"query": "SCS curve number runoff equation", "k": 1}})
+    assert out["search_documents"].structured_content["ok"] is True
+
+
+@needs_rag
+def test_empty_cache_folder_gives_a_structured_error_and_nothing_is_downloaded(tmp_path):
+    empty = tmp_path / "empty_model_cache"
+    empty.mkdir()
+    env = {"SFR_MODEL_CACHE": str(empty), "HF_HUB_OFFLINE": "1"}
+    _, out = _stdio(env, {"search_documents": {"query": "SCS curve number runoff equation", "k": 2},
+                          "list_layers": {}})
+    r = out["search_documents"]
+    s = r.structured_content
+    assert s["ok"] is False and s["error"]["code"] == "data_unavailable"
+    text = str(s)
+    assert "SFR_MODEL_CACHE" in text and "provision_rag_model.py" in text
+    assert str(tmp_path) not in text and str(config.ROOT) not in text           # no local paths to the client
+    assert out["list_layers"].structured_content["ok"] is True                   # other tools unaffected
+    assert not [p for p in empty.rglob("*") if p.is_file() and p.stat().st_size > 1_000_000]   # no model copy

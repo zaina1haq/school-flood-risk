@@ -1,6 +1,8 @@
-# B5 data verification, F08 completion and Stage 5 regression (16 Dec 2026)
+# B5 data verification, F08 completion and Stage 5 regression (15 Dec 2026)
 
-**Branch:** `integration-2026-12-15`, after the Stage 4 commit `d6399e0`. Authorised by Zaina ("Overnight Execution Authorization", 15–16 Dec). Branches `zaina`, `main`, `basmala` and `backup/zaina-partA-2026-12-15` were not touched. Basmala's UI commit `a524aaf` is not integrated.
+> **Date note (pre-agent stabilization, 15 Dec):** the file name says 2026-12-16 by mistake. This work was done on **15 Dec 2026 local time** (commits 00:54–01:42, UTC+2); 16 Dec is the forecast target day. The file keeps its name because other documents link to it.
+
+**Branch:** `integration-2026-12-15`, after the Stage 4 commit `d6399e0`. Authorised by Zaina ("Overnight Execution Authorization", 15 Dec). Branches `zaina`, `main`, `basmala` and `backup/zaina-partA-2026-12-15` were not touched. Basmala's UI commit `a524aaf` is not integrated.
 **Scientific method unchanged:** no threshold, weight, probability, class break, formula or grid rule was changed. The only change that touches science-facing output is F08: some localities now have a point. The point is a location for distance and buffer queries only, never a hazard value.
 
 ---

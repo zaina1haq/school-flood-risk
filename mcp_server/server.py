@@ -5,7 +5,7 @@ Run (stdio transport, for an MCP client such as the agent of Step 9 or MCP Inspe
     .venv\\Scripts\\python -m mcp_server.server
 
 Thirteen tools (docs/MCP_TOOLS.md). Part A: search_places, resolve_study_area, point_query, runoff_scenario,
-area_by_class, schools_near. Part B (16 Dec): school_profile, schools_in_area, aggregate, list_layers,
+area_by_class, schools_near. Part B (15 Dec): school_profile, schools_in_area, aggregate, list_layers,
 describe_layer, pcbs_indicator, search_documents. Every tool is deterministic: the numbers come from the validated
 project code, never from the language model. Every answer uses one format (mcp_server/responses.py).
 """

@@ -151,7 +151,7 @@ SHA-256 of the GeoNames files: `PS_main.zip` c54de204…e2fe, `PS_alternateNames
 | Schools without a PCBS locality code in the MoE list | 247 (230 of them in the Nablus directorate) |
 | Schools of the primary layer found (by `source_id`) | 323 of 323 |
 | GeoNames P places in the study area | 1,135; with an Arabic name: 885 of 1,272 |
-| Localities linked to a verified location (14 Dec; **superseded 16 Dec by F08**: 416 of 422 located, 92 of them by a point inside the PCBS polygon; Nablus 26 of 26; see `docs/STAGE5_VALIDATION_2026-12-16.md` §2) | **324 of 422 (77 %)**; 83 no Arabic name match, 9 no name in the MoE list, 4 ambiguous link, 2 name match too far |
+| Localities linked to a verified location (14 Dec; **superseded 15 Dec by F08**: 416 of 422 located, 92 of them by a point inside the PCBS polygon; Nablus 26 of 26; see `docs/STAGE5_VALIDATION_2026-12-16.md` §2) | **324 of 422 (77 %)**; 83 no Arabic name match, 9 no name in the MoE list, 4 ambiguous link, 2 name match too far |
 | Nablus Governorate localities (code 15…) | **23 of 26 linked**; not linked: بيتا (GeoNames has no Arabic name for Beita), حوارة (two GeoNames records within 3 km → ambiguous), one more without a name match |
 
 ### Tests

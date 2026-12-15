@@ -69,6 +69,7 @@ RUNOFF_OUT = DATA_PROCESSED / "runoff"         # Q rasters (forecast runs and TE
 # Pointer to the forecast run the tools should use (written atomically by Step 8.2 `refresh()`;
 # until then the MCP server discovers runs from the metadata files in RAIN_OUT / RUNOFF_OUT).
 FORECAST_POINTER = DATA_PROCESSED / "forecast_latest.json"
+FORECAST_STATUS_NAME = "forecast_refresh_status.json"   # next to the pointer (AUD2-F03): last attempt / success
 
 # --- Geographic search (MCP Part A, `search_places`) -------------------------
 GEONAMES_SNAPSHOT_DIR = DATA_EXTERNAL / "geonames"        # dated GeoNames PS.zip files (CC BY 4.0)

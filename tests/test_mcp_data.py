@@ -117,7 +117,7 @@ def test_tomorrow_request_gets_tomorrows_run(now, expected):
 
 @needs_runs
 def test_no_archived_run_is_returned_for_tomorrow(tmp_path):
-    # Step 8.2 (16 Dec): isolated on copies of the 12 / 13 Dec runs, because a real refresh may add newer runs
+    # Step 8.2 (15 Dec): isolated on copies of the 12 / 13 Dec runs, because a real refresh may add newer runs
     rain_dir, q_dir = _copy_runs(tmp_path)
     sel = data.select_forecast(now=utc("2026-12-14T08:00:00"), pointer_path="none.json",
                                rain_dir=rain_dir, runoff_dir=q_dir)
@@ -351,7 +351,7 @@ def test_f02_compatible_date_and_run_id_are_accepted():
 
 @needs_runs
 def test_unknown_run_id_message_names_the_run_id_not_the_date():
-    # Stage 5 (16 Dec): a file stem is not a run id; the message must not say "no forecast for <date>"
+    # Stage 5 (15 Dec): a file stem is not a run id; the message must not say "no forecast for <date>"
     # when the date exists and only the run id is unknown.
     ctx, err = data.rain_context(forecast_date="2026-12-13", run_id="ecmwf_ifs_2026121106_for20261212",
                                  now=utc("2026-12-14T08:00:00"), pointer_path="none.json")

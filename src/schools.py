@@ -182,7 +182,7 @@ def write_screening(table: pd.DataFrame, geometry, run: str | None = None,
                     csv_dir=None, gpkg_dir=None) -> tuple[Path, Path]:
     """Write results/school_screening_nablus_<run>.csv and data/processed/..._<run>.gpkg (layer screening).
 
-    `csv_dir` / `gpkg_dir` (optional, added 16 Dec for the Step 8.2 refresh) write the same files
+    `csv_dir` / `gpkg_dir` (optional, added 15 Dec for the Step 8.2 refresh) write the same files
     into another folder (a staging folder that is published afterwards). Default: the folders above.
     """
     import geopandas as gpd

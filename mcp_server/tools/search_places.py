@@ -53,7 +53,7 @@ def place_record(p) -> dict:
         "in_school_layer_coverage": _val(p.get("in_nablus_governorate")),
         "location_method": _val(p.get("location_method")),
     }
-    if simple["location_method"] == "pcbs_polygon_representative_point":          # F08 (16 Dec)
+    if simple["location_method"] == "pcbs_polygon_representative_point":          # F08 (15 Dec)
         simple["what_it_is_en"] = ("a point inside the PCBS locality boundary (a representative point, not the town "
                                    "centre): give a distance (e.g. 500 m) to analyse around it")
         simple["what_it_is_ar"] = ("نقطة داخل حدود التجمع حسب الجهاز المركزي للإحصاء (نقطة تمثيلية وليست مركز البلدة): "
