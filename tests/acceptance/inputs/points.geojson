@@ -1,0 +1,53 @@
+{
+ "type": "FeatureCollection",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "Q01",
+    "note": "map click on school NBL-1145 (cell row 365, col 356); also Q02"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.254613,
+     32.221106
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "Q15",
+    "note": "Jericho: cell row 870, col 641 has soil storage S but no FHI value"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.555479,
+     31.764789
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "Q17",
+    "note": "Gaza: outside the West Bank data"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     34.45,
+     31.5
+    ]
+   }
+  }
+ ]
+}

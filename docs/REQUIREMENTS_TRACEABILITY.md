@@ -44,9 +44,9 @@
 
 | ID | Requirement | Adaptation | Status | Owner | Stage | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| M7a | 20–30 Arabic queries: direct, follow-up, incomplete data | 25–30 queries in the categories of §4 | ☐ | B (queries, PCBS, citations), Z (spatial) | 10.1 | `tests/acceptance/queries_ar.csv` |
+| M7a | 20–30 Arabic queries: direct, follow-up, incomplete data | 25–30 queries in the categories of §4 | ◐ 30 queries + references ✅ (16 Dec, Basmala); QGIS confirmation ☐ (Zaina) | B (queries, PCBS, citations), Z (spatial) | 10.1 | `tests/acceptance/queries_ar.csv` |
 | M7b | Compare features, areas, distances with QGIS references | QGIS project ✅ (13 Dec); reference exports ☐ | ◐ | Z | 10.1 | `tests/acceptance/reference/` |
-| M7c | Verify citations; check PCBS lookups, joins, rates | page checks; PCBS values | ☐ | B | 10.1 | checklist |
+| M7c | Verify citations; check PCBS lookups, joins, rates | page checks; PCBS values | ✅ 16 Dec: citation pages checked by phrase, PCBS values from the raw tables, join and rate (`tests/acceptance/reference/`) | B | 10.1 | checklist |
 | M7d | Measure tool selection, spatial accuracy, citation accuracy, clarity of limitations | `run_acceptance.py` scores | ☐ | Both | 10.2 | `verification_results.csv`, `ACCEPTANCE_REPORT.md` |
 | M7e | Mandatory edge cases: site outside coverage, search with no mapped results, unavailable data service, designation with no matching passage | point in Jericho/Gaza; nothing within the distance; Open-Meteo down → archived run labelled, never as tomorrow's; off-topic question | ◐ tool signals ✅ (`outside_coverage`, `no_results`, `no_forecast`); acceptance cases ☐ | Both | 10.x | 4 passing cases |
 | M8-1 | MCP server and tool source | — | ✅ Part A + Part B (13 tools) | Z | 8.1 | repository + `docs/MCP_TOOLS.md` |
