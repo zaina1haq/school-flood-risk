@@ -151,3 +151,7 @@ Ollama is the required runtime (professor's oral requirement, 16 Dec 2026). Ever
 | `SFR_LLM_TIMEOUT_S` | `300` | time limit of one model request |
 
 **Memory.** With qwen3.5:4b, the 4 GB graphics card is full and about 1 GB of 14 GB RAM stays free. Close other heavy programs before a demonstration. Keep the computer awake: a sleeping computer stops the answer.
+
+## 10. PostGIS database (optional, recommended for the demonstration)
+
+Three steps, described in `docs/DATABASE.md` section 5. Without it the tools use the local files.

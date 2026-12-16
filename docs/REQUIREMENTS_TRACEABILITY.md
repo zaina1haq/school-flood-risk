@@ -108,6 +108,9 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | Stage 4 corrections (15 Dec): F01–F07, F09, F10 | ✅ committed `d6399e0`; F08 ✅ completed 15 Dec (PCBS polygon locations; 416 / 422, Nablus 26 / 26) | `docs/MCP_PART_A_FIXES.md`, `docs/STAGE5_VALIDATION_2026-12-16.md`, `tests/test_forecast_bundle.py`, `tests/test_mcp_stage4_fixes.py`, `tests/test_gazetteer_f08.py` |
 | B5 data verification + Stage 5 regression (15 Dec) | ✅ archive checksums, PCBS / RAG / GIS checks, 453 / 453 tests, real stdio server via MCP Inspector CLI (graphical Inspector not opened) | `docs/STAGE5_VALIDATION_2026-12-16.md` |
 | G4, G7 | ✅ Part B 15 Dec (`aggregate` by PCBS locality polygon; `school_profile` card) | `docs/MCP_PART_B.md` |
+| M3c, M3d agent side (16 Dec): H9 answers, one focused question | ✅ agent checked with Basmala's final contract; one rule of her checker open; her interface ☐ not connected | `docs/AGENT_ARCHITECTURE.md` §5.1, `tests/test_assistant_agent.py` |
+| PostgreSQL / PostGIS (approved 16 Dec; supports M2 spatial queries, M4 nearby schools, M7b) | ✅ on Zaina's computer, 16 Dec: import, read-only roles, switch in 3 tools, equal to the files and to QGIS; 917 / 917 tests with each store. Basmala's computer ☐; PCBS tables empty until she agrees. Not named in the course brief | `docs/DATABASE.md` §8–9, `db/`, `tests/test_postgis.py` |
+| pgvector for the document search | ☐ investigated, not installed; tables proposed to Basmala | `docs/PGVECTOR_PLAN.md`, `docs/POSTGIS_DESIGN.md` §4.2 |
 | G5, G8, G9 | ☐ (Basmala / later) | — |
 
 Details: `docs/MCP_PART_A_REVIEW.md` §14. Tests: 303 passed (14 Dec).

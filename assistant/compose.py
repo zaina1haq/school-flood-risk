@@ -16,7 +16,10 @@ PLACE_STATUS_AR = {**STATUS_AR, "runoff_at_school": "جريان محسوب في 
 AUTHORITY_AR = {"government": "حكومية", "private": "خاصة", "UNRWA": "وكالة الغوث", "unrwa": "وكالة الغوث"}
 NOT_SAFETY = "عدم وجود جريان في النموذج ليس ضماناً للسلامة."
 MODEL_LIST = 8                     # rows of a list that the model reads; the table shows all rows
-MANDATORY = ("scenario_hypothetical", "archived_forecast", "provider_run_unverified")
+NO_RUNOFF_AR = "لا جريان محسوب"
+STATIC_ONLY = "فئة القابلية للفيضان تصف المكان بشكل عام، ولا تعني أن فيضانًا سيحدث في يوم محدد."
+SCENARIO_LABEL = "سيناريو افتراضي — ليس توقعاً"                # exact wording of the H9 contract
+MANDATORY = ("scenario_hypothetical", "archived_forecast", "provider_run_unverified", "no_runoff_not_safe", "static_vs_forecast")
 
 
 def _drop(x):
@@ -322,27 +325,23 @@ def sources(payloads: list[dict], passages: dict | None = None) -> list[dict]:
     return out
 
 
-def limitations(payloads: list[dict]) -> tuple[list[str], list[str], dict]:
-    """(sentences that must be shown, all keys, all texts). The full list goes to the technical view."""
-    keys, texts = [], {}
+def limitations(payloads: list[dict], text: str = "") -> tuple[list[str], list[str]]:
+    """(sentences, keys), parallel as H9 asks: first the sentences that must be read, then the others, then the disclaimer."""
+    texts = {}
     for p in payloads:
         for x in p.get("limitations") or []:
-            if x["key"] not in texts:
-                keys.append(x["key"])
-                texts[x["key"]] = x["ar"]
-    show = [texts[k] for k in MANDATORY if k in texts]
+            texts.setdefault(x["key"], x["ar"])
+        if (p.get("disclaimer") or {}).get("ar"):
+            texts.setdefault("disclaimer", p["disclaimer"]["ar"])
     blob = json.dumps([p.get("simple") for p in payloads], ensure_ascii=False)
-    simple_statuses = re.findall(r'"no_modelled_runoff": (\d+)|"(?:status|runoff_status)": "(no_modelled_runoff)"', blob)
-    if any(int(a or 0) > 0 or b for a, b in simple_statuses):
-        show.append(NOT_SAFETY)
-    has_fhi = '"fhi_class"' in blob or '"by_fhi_class"' in blob
-    if has_fhi and '"rain_source": {' in blob and "static_vs_forecast" in texts:
-        show.append(texts["static_vs_forecast"])
-    elif has_fhi and "static_vs_forecast" in texts:
-        show.append("فئة القابلية للفيضان تصف المكان بشكل عام، ولا تعني أن فيضانًا سيحدث في يوم محدد.")
-    if "pcbs_published_level" in texts and len(payloads) > 1:
-        show.append(texts["pcbs_published_level"])
-    return show, keys, texts
+    no_runoff = any(int(a or 0) > 0 or b for a, b in re.findall(r'"no_modelled_runoff": (\d+)|"(?:status|runoff_status)": "(no_modelled_runoff)"', blob))
+    dry_area = any(p.get("tool") == "runoff_scenario" and (p.get("simple") or {}).get("max_runoff_mm") == 0 for p in payloads)
+    if no_runoff or dry_area or NO_RUNOFF_AR in text:
+        texts["no_runoff_not_safe"] = NOT_SAFETY
+    if "static_vs_forecast" in texts and '"rain_source": {' not in blob:
+        texts["static_vs_forecast"] = STATIC_ONLY
+    keys = [k for k in MANDATORY if k in texts] + [k for k in texts if k not in MANDATORY and k != "disclaimer"] + ["disclaimer"] * ("disclaimer" in texts)
+    return [texts[k] for k in keys], keys
 
 
 def forecast_facts(payloads: list[dict]) -> dict:

@@ -22,7 +22,7 @@ import numpy as np
 
 from src import config
 from mcp_server import areas as A
-from mcp_server import data
+from mcp_server import data, vector_store
 from mcp_server.responses import error, mm_display, mm_value, ok, source
 from src.grid import cell_of
 from mcp_server.tools.point_query import (FHI_CLASS_TEXT, STATUS_SHORT, cell_report, governorate_of_cell,
@@ -67,12 +67,10 @@ def schools_near(location: dict, radius_m=None, rain_mode: str = "forecast", sce
         if err:
             return rain_error(TOOL, err, q)
     s = data.schools()
-    dist = np.hypot(s.geometry.x.to_numpy() - loc["x"], s.geometry.y.to_numpy() - loc["y"])
-    sel = np.nonzero(dist <= r)[0]
-    sel = sel[np.argsort(dist[sel], kind="stable")]
+    sel, dist, store = vector_store.schools_within(loc["x"], loc["y"], r)      # nearest first; files or PostGIS, same rule
     row_q, col_q = (int(v) for v in cell_of(loc["x"], loc["y"]))
     in_nablus = row_q >= 0 and governorate_of_cell(row_q, col_q)["pcode"] == config.NABLUS_ADM2_PCODE
-    warnings = [] if in_nablus else ["outside_school_layer_coverage"]
+    warnings = ([] if in_nablus else ["outside_school_layer_coverage"]) + vector_store.warnings(store)
     if len(sel) == 0:
         en = f"No school of the Ministry list (2015) lies within {r:g} m of {loc['label_en']}."
         ar = f"لا توجد مدرسة من قائمة الوزارة (2015) ضمن {r:g} م من {loc['label_ar']}."
@@ -80,7 +78,7 @@ def schools_near(location: dict, radius_m=None, rain_mode: str = "forecast", sce
             en += " Note: the school layer covers Nablus Governorate only."
             ar += " ملاحظة: طبقة المدارس تغطي محافظة نابلس فقط."
         return error(TOOL, "no_results", en, ar, query=q,
-                     details={"radius_m": r, "in_school_layer_coverage": in_nablus})
+                     details={"radius_m": r, "in_school_layer_coverage": in_nablus, "school_selection": store})
     shown = sel[:limit]
     # F06: the values of EVERY found school (not only the listed ones), so that the all-results
     # summary is computed from the same validated functions as the listed rows.
@@ -95,9 +93,9 @@ def schools_near(location: dict, radius_m=None, rain_mode: str = "forecast", sce
         item = {"school_id": row["school_id"], "name_ar": _arabic(row.get("name_ar")),
                 "name_en": row.get("name_en"), "locality": row.get("locality_name"),
                 "directorate": row.get("directorate"), "authority": row.get("authority_inferred"),
-                "distance_m": round(float(dist[i]), 1), "distance_basis": DISTANCE_BASIS,
+                "distance_m": round(float(dist[k]), 1), "distance_basis": DISTANCE_BASIS,
                 "fhi_class": cls, "class_en": FHI_CLASS_TEXT[cls][0], "class_ar": FHI_CLASS_TEXT[cls][1]}
-        t = {"school_id": row["school_id"], "source_id": row.get("source_id"), "distance_m": float(dist[i]),
+        t = {"school_id": row["school_id"], "source_id": row.get("source_id"), "distance_m": float(dist[k]),
              "x": float(row.geometry.x),
              "y": float(row.geometry.y), "row": int(row["row"]), "col": int(row["col"])}
         if reps:
@@ -152,7 +150,7 @@ def schools_near(location: dict, radius_m=None, rain_mode: str = "forecast", sce
                             + (f"؛ تُعرض أقرب {len(shown)} منها." if truncated else ".")}
     technical = {"query_x": loc["x"], "query_y": loc["y"], "distance_rule": "straight line between the query point and "
                  "the school's MoE point, EPSG:28191 metres; a school is included when distance <= radius_m",
-                 "distance_basis": DISTANCE_BASIS, "distance_basis_text": DISTANCE_BASIS_TEXT,
+                 "distance_basis": DISTANCE_BASIS, "distance_basis_text": DISTANCE_BASIS_TEXT, "school_selection": store,
                  "schools": tech, "rain": ctx.technical if ctx else None,
                  "place": loc["place"]["technical"] if loc["place"] else None}
     lims = ["schools_2015_nablus", "school_point", "static_vs_forecast", "not_validated", "cell_100m"]

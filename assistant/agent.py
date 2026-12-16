@@ -22,6 +22,7 @@ from assistant.mcp_client import McpTools, McpUnavailable, ToolResult
 log = logging.getLogger("assistant")
 ASK = {"ambiguous_place", "needs_radius"}                       # errors only the user can solve
 HISTORY = 3                                                     # earlier exchanges shown to the model
+SCENARIO_LINE = f"**{compose.SCENARIO_LABEL}**"
 FACTS_TITLE, QUOTES_TITLE = "**من نتائج الأدوات:**", "**نص المصدر:**"
 NO_RESULT = "لم أتمكن من الحصول على نتيجة موثّقة لهذا السؤال، لذلك لا أقدّم إجابة بدون مصدر. جرّب صياغة أخرى أو حدّد المكان أو المدرسة."
 OUTSIDE = "أستطيع المساعدة فقط في فحص تعرّض المدارس للفيضان في محافظة نابلس: المدارس والأماكن، القابلية للفيضان، المطر والجريان، إحصاءات المدارس، ووثائق المشروع."
@@ -47,7 +48,7 @@ def _error_text(payload: dict) -> str:
         text = f"لا يوجد توقع محفوظ ليوم {day}." if day else "لم يُنشر بعد توقع ليوم الغد."
         if last.get("forecast_day"):
             text += f" أحدث توقع متوفر هو ليوم {last['forecast_day']}" + (
-                " (الغد)." if last.get("freshness_status") == "tomorrow" else " (مؤرشف، وليس توقع الغد).")
+                {"tomorrow": " (الغد).", "today": " (اليوم، وليس الغد).", "later": " (بعد الغد)."}.get(last.get("freshness_status"), " (مؤرشف، وليس توقع الغد)."))
         return text + " غياب التوقع لا يعني عدم وجود جريان."
     if payload.get("tool") == "search_documents":
         if e.get("code") == "no_results":
@@ -125,14 +126,16 @@ class _Run:
 
     # ------------------------------------------------------------------------------------------ H9 pieces
     def result(self, status, text, options=(), **extra) -> dict:
-        show, keys, texts = compose.limitations(self.payloads)
+        rain = compose.forecast_facts(self.payloads)
+        if rain["scenario"]:
+            text = f"{SCENARIO_LINE}\n\n{text}"                     # written by code in every scenario answer, not left to the model
+        limits, keys = compose.limitations(self.payloads, text)
         tables = [t for t in (compose.table(p) for p in self.payloads) if t]
         shown = [p for p in self.payloads if p.get("tool") != "search_places"] or self.payloads
         maps = [x for i, p in enumerate(shown) for x in compose.layers(p, i)]
         used = {n: p for n, p in self.evidence.passages.items() if f"[{n}]" in text}
         tech = {"crs": {"analysis": "EPSG:28191", "map": "EPSG:4326"},
-                "distance_method": "straight line in EPSG:28191 (metres)", **compose.forecast_facts(self.payloads),
-                "limitation_keys": keys, "limitations_all": texts,
+                "distance_method": "straight line in EPSG:28191 (metres)", **rain, "limitation_keys": keys,
                 "warnings": sorted({w for p in self.payloads for w in p.get("warnings") or []}),
                 "other_tables": tables[:-1],
                 "results": [{"tool": p.get("tool"), "query": _short(p.get("query")), "technical": _short(p.get("technical"))}
@@ -143,7 +146,7 @@ class _Run:
             self.ctx["pending"] = None
         return {"status": status, "text": text, "options": list(options)[:4], "layers": maps,
                 "table": tables[-1] if tables else None, "sources": compose.sources(self.payloads, used),
-                "limitations": show, "technical": _json_safe(tech), "trace": self.trace, "context": _json_safe(self.ctx)}
+                "limitations": limits, "technical": _json_safe(tech), "trace": self.trace, "context": _json_safe(self.ctx)}
 
     def failure(self, text, detail) -> dict:
         lines = [x for p in self.payloads for x in compose.headline(p)]          # results already obtained are kept
@@ -289,7 +292,7 @@ class _Run:
 
     def _history(self) -> list[dict]:
         def clean(t):                                               # old citations and tables would be imitated without a tool
-            t = str(t).split(FACTS_TITLE)[0].split(QUOTES_TITLE)[0]
+            t = str(t).replace(SCENARIO_LINE, "").split(FACTS_TITLE)[0].split(QUOTES_TITLE)[0]
             return re.sub(r"\s*\[\d{1,2}\]", "", t).strip()[:500] or "…"
         old = self.messages[:-1][-2 * HISTORY:]
         while old and old[0].get("role") != "user":

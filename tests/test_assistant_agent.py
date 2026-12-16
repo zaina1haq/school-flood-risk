@@ -4,6 +4,8 @@ The scripted model makes the tests repeatable. Tests with the real local model a
 No test here depends on which forecast days are published: forecast cases use a fake tool client.
 """
 import json
+import subprocess
+import types
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -23,8 +25,28 @@ KINDS = {"study_area", "schools", "points", "polygons", "lines"}
 have_data = pytest.mark.skipif(not (config.FHI_PATH.exists() and config.GAZETTEER_PATH.exists()), reason="project data not on this machine")
 
 
+def _final_contract():
+    """Basmala's checker: app/contract.py, or (until her branch is merged) the file on origin/basmala, only read."""
+    path = config.ROOT / "app" / "contract.py"
+    if path.exists():
+        source = path.read_text(encoding="utf-8")
+    else:
+        got = subprocess.run(["git", "show", "origin/basmala:app/contract.py"], cwd=config.ROOT, capture_output=True)
+        if got.returncode:
+            return None
+        source = got.stdout.decode("utf-8")
+    module = types.ModuleType("final_h9_contract")
+    exec(compile(source, "app/contract.py", "exec"), module.__dict__)
+    return module
+
+
+CONTRACT = _final_contract()
+# H9-3: her rule calls every forecast that is not for tomorrow "archived". A forecast for today or a later day is not archived.
+H9_3 = "an archived forecast needs the archived_forecast limitation"
+
+
 def h9_problems(r):
-    """The rules of the interface contract H9 (origin/basmala: app/contract.py). Her own checker is used too, once it is merged."""
+    """Our reading of the interface contract H9, and Basmala's final checker."""
     p = []
     if set(r) != KEYS:
         p.append(f"keys {set(r) ^ KEYS}")
@@ -46,9 +68,12 @@ def h9_problems(r):
     if not all(isinstance(r[k], list) for k in ("options", "sources", "limitations", "trace")) or not isinstance(r["context"], dict):
         p.append("types")
     json.dumps(r)
-    if (config.ROOT / "app" / "contract.py").exists():
-        from app.contract import validate_response
-        p += validate_response(r)
+    keys = r["technical"].get("limitation_keys")
+    if keys is None or len(keys) != len(r["limitations"]) or len(set(keys)) != len(keys):
+        p.append("limitation keys")
+    if CONTRACT:
+        freshness = (r["technical"].get("forecast") or {}).get("freshness_status")
+        p += [x for x in CONTRACT.validate_response(r) if not (x == H9_3 and freshness in ("today", "later"))]
     return p
 
 
@@ -417,3 +442,79 @@ def test_a_school_tool_for_a_village_question_also_becomes_a_point_question(mcp)
     call = ("schools_near", {"location": {"name": "سبسطية"}, "rain_mode": "scenario", "scenario_mm": 75})
     assert ask(mcp, Script(say("", call), say("تم.")), "لو نزل 75 ملم، شو بصير بسبسطية؟")["trace"][-1]["tool"] == "point_query"
     assert ask(mcp, Script(say("", call)), "لو نزل 75 ملم، شو بصير بمدارس سبسطية؟")["status"] == "clarify"
+
+# ------------------------------------------------------------------------------------------------ H9 compatibility (16 December: H9-1 to H9-3)
+SC = {"rain_mode": "scenario", "scenario_mm": 80}
+NABLUS = {"type": "governorate", "name": "نابلس"}
+AROUND = {"type": "buffer", "center": {"name": "سبسطية"}, "radius_m": 1000}
+
+
+@have_data
+@pytest.mark.parametrize("question, tool, args", [
+    ("وضع NBL-1145 لو نزل 80 ملم", "school_profile", {"school": "NBL-1145", **SC}),
+    ("لو نزل 80 ملم، شو بصير بسبسطية؟", "point_query", {"location": {"name": "سبسطية"}, **SC}),
+    ("المدارس حول سبسطية ضمن 1000 متر لو نزل 80 ملم", "schools_near", {"location": {"name": "سبسطية"}, "radius_m": 1000, **SC}),
+    ("مدارس محافظة نابلس لو نزل 80 ملم", "schools_in_area", {"area": NABLUS, **SC}),
+    ("كم مدرسة في كل فئة قابلية في محافظة نابلس؟", "aggregate", {"area": NABLUS, "group_by": "fhi_class"}),
+    ("الجريان في محافظة نابلس لو نزل 80 ملم", "runoff_scenario", {"area": NABLUS, **SC}),
+    ("الجريان في محافظة نابلس لو نزل 1 ملم", "runoff_scenario", {"area": NABLUS, "rain_mode": "scenario", "scenario_mm": 1}),
+    ("مساحة فئات القابلية في محافظة نابلس", "area_by_class", {"area": NABLUS}),
+    ("مساحة محافظة نابلس", "resolve_study_area", {"area": NABLUS}),
+    ("ما الطبقات المتوفرة؟", "list_layers", {}),
+    ("وين سبسطية؟", "search_places", {"query": "سبسطية"}),
+    ("كم مدرسة في محافظة نابلس حسب الإحصاء؟", "pcbs_indicator", {"indicator": "schools_all_authorities", "geography": "نابلس"}),
+])
+def test_every_kind_of_answer_follows_the_final_contract(mcp, question, tool, args):
+    r = ask(mcp, Script(say("", (tool, args)), say("النتيجة في الجدول.")), question)               # ask() runs h9_problems
+    assert r["status"] == "ok" and r["trace"][-1]["tool"] == tool and r["trace"][-1]["status"] == "ok", r["trace"]
+    keys = r["technical"]["limitation_keys"]
+    assert (r["technical"]["scenario"] is not None) == r["text"].startswith(agent_module.SCENARIO_LINE) == ("scenario_mm" in args)
+    if args.get("scenario_mm") == 1:                                                              # no runoff anywhere: still no promise
+        assert "no_runoff_not_safe" in keys
+
+
+def test_the_final_contract_was_really_used():
+    if CONTRACT is None:
+        pytest.skip("app/contract.py is neither in the project nor on origin/basmala here")
+    assert CONTRACT.SCENARIO_LABEL == agent_module.compose.SCENARIO_LABEL
+    assert CONTRACT.NO_RUNOFF_SENTENCE in agent_module.compose.NOT_SAFETY
+    assert set(CONTRACT.MANDATORY_LIMITATIONS) <= set(agent_module.compose.MANDATORY)
+
+
+def freshness(status, limits=()):
+    def reply(name, args):
+        p = forecast(name, args)
+        p["simple"]["rain_source"]["freshness_status"] = status
+        p["limitations"] = [{"key": k, "en": k, "ar": f"نص {k}"} for k in ("single_run", *limits)]
+        p["disclaimer"] = {"ar": "فحص أولي", "en": "screening"}
+        p["technical"]["rain"]["forecast_freshness"] = {"forecast_day": "2026-12-12", "targets_tomorrow": status == "tomorrow", "freshness_status": status,
+                                                        "model_run_utc": "2026-12-11T06:00Z"}
+        return p
+    return reply
+
+
+@pytest.mark.parametrize("status", ["tomorrow", "today", "past", "later"])
+def test_only_a_past_day_is_called_archived(fake, status):
+    r = ask(fake(freshness(status, ("archived_forecast",) if status == "past" else ())),
+            Script(say("", ("school_profile", {"school": "NBL-1145"})), say("المطر المتوقع 13 ملم.")), "وضع NBL-1145 بكرا")
+    keys = r["technical"]["limitation_keys"]
+    assert ("archived_forecast" in keys) == (status == "past") and r["technical"]["forecast"]["freshness_status"] == status
+    assert keys[-1] == "disclaimer" and keys.index("no_runoff_not_safe") < keys.index("single_run")      # what must be read comes first
+    assert "سيناريو" not in r["text"]
+
+
+def test_scenario_label_is_not_shown_to_the_model_again(fake):
+    def scenario(name, args):
+        p = forecast(name, args)
+        p["simple"]["rain_source"] = {"mode": "scenario", "rain_mm": 80, "label_ar": "سيناريو افتراضي: 80 مم"}
+        return p
+    call = say("", ("school_profile", {"school": "NBL-1145", **SC}))
+    m = Script(call, say("تم."), call, say("تم."))
+    r = ask(fake(scenario), m, "وضع NBL-1145 لو نزل 80 ملم", "ومرة ثانية NBL-1145 لو نزل 80 ملم؟")
+    assert r["text"].count(agent_module.compose.SCENARIO_LABEL) == 1
+    assert not any(agent_module.compose.SCENARIO_LABEL in str(x["content"]) for seen in m.seen for x in seen if x["role"] == "assistant")
+
+
+def test_latest_forecast_for_today_is_not_called_archived():
+    e = lambda s: {"error": {"code": "no_forecast", "details": {"latest_available": {"forecast_day": "2026-12-16", "freshness_status": s}}}}
+    assert "مؤرشف" not in agent_module._error_text(e("today")) and "مؤرشف" in agent_module._error_text(e("past"))

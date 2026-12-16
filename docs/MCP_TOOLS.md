@@ -108,7 +108,7 @@ The server never contacts the provider: it reads `data/processed/forecast_refres
 
 ### 2.5 Warning codes
 
-`partial_coverage`, `includes_latrun_no_mans_land`, `cells_outside_governorates`, `forecast_archived`, `forecast_today`, `forecast_later`, `forecast_pointer_invalid`, `forecast_runs_skipped`, `forecast_newer_model_run_exists`, `forecast_newer_local_run_exists` (AUD2-F03), `partial_nodata`, `neighbourhood_partial_coverage`, `schools_outside_nablus_not_in_layer`, `outside_school_layer_coverage`, `fhi_nodata_cells_in_area`, `soil_nodata_cells_in_area`, `some_results_outside_coverage`, `some_results_without_location`, `more_results_not_shown` (only when results of the displayed kind were cut by `limit`, F06 / F09).
+`partial_coverage`, `includes_latrun_no_mans_land`, `cells_outside_governorates`, `forecast_archived`, `forecast_today`, `forecast_later`, `forecast_pointer_invalid`, `forecast_runs_skipped`, `forecast_newer_model_run_exists`, `forecast_newer_local_run_exists` (AUD2-F03), `partial_nodata`, `neighbourhood_partial_coverage`, `schools_outside_nablus_not_in_layer`, `outside_school_layer_coverage`, `fhi_nodata_cells_in_area`, `soil_nodata_cells_in_area`, `some_results_outside_coverage`, `some_results_without_location`, `more_results_not_shown` (only when results of the displayed kind were cut by `limit`, F06 / F09), `postgis_unavailable_files_used` (PostGIS was requested but the local files answered; reason in `technical.school_selection`).
 
 ### 2.6 Limitation keys (texts in `responses.py`, English + Arabic)
 

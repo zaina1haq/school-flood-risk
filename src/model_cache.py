@@ -34,6 +34,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+# Settings of the vector store that the server process must see (mcp_server/vector_store.py). PGPASSWORD is left out on
+# purpose: the password belongs in the user's own pgpass.conf.
+FORWARDED = ("SFR_VECTOR_BACKEND", "SFR_VECTOR_FALLBACK", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER")
 ENV_VARS = ("SFR_MODEL_CACHE", "FASTEMBED_CACHE_PATH")
 DEFAULT_APP_DIR = "fastembed_cache"
 PROVISION_HINT = "python scripts/provision_rag_model.py"
@@ -77,4 +80,6 @@ def client_env(base: dict | None = None, environ=None, offline: bool = True) -> 
     env["SFR_MODEL_CACHE"] = str(cache_dir)
     if offline:
         env["HF_HUB_OFFLINE"] = "1"
+    source = os.environ if environ is None else environ
+    env.update({k: source[k] for k in FORWARDED if source.get(k)})
     return env

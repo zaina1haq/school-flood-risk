@@ -27,7 +27,7 @@ import numpy as np
 
 from src import config
 from mcp_server import areas as A
-from mcp_server import data
+from mcp_server import data, vector_store
 from mcp_server import gazetteer as gz
 from mcp_server.responses import error, mm_display, mm_value, ok, source
 from mcp_server.tools.point_query import (FHI_CLASS_TEXT, STATUS_SHORT, cell_report, rain_error,
@@ -242,23 +242,21 @@ def school_profile(school: str, rain_mode: str = "forecast", scenario_mm=None, f
 
 
 # ---------------------------------------------------------------------------------------------------
-def schools_inside(a: A.Area) -> np.ndarray:
-    """Indexes (data.schools()) of the schools inside the area. Rule (stated in every answer):
-    circle -> straight-line distance from the centre <= radius; governorate / polygon -> the school point lies in
-    or on the polygon; whole study area -> the school's cell is in the study area."""
-    s = data.schools()
-    x, y = s.geometry.x.to_numpy(), s.geometry.y.to_numpy()
+def schools_inside(a: A.Area) -> tuple[np.ndarray, dict | None]:
+    """(indexes in data.schools() of the schools inside the area, which store selected them). Rule (stated in every
+    answer): circle -> straight-line distance from the centre <= radius; governorate / polygon -> the school point lies
+    in or on the polygon; whole study area -> the school's cell is in the study area (a raster rule: no vector store)."""
     if a.kind == "circle":
-        cx, cy = a.centre_xy
-        return np.nonzero(np.hypot(x - cx, y - cy) <= a.radius_m + 1e-9)[0]
+        sel, _, store = vector_store.schools_within(*a.centre_xy, a.radius_m)
+        return np.sort(sel), store
     if a.geom is not None:
-        import shapely
-        return np.nonzero(shapely.covers(a.geom, shapely.points(x, y)))[0]
+        return vector_store.schools_covered(a.geom, a.descriptor["pcode"] if a.kind == "governorate" else None)
+    s = data.schools()
     r, c = s["row"].to_numpy(), s["col"].to_numpy()
     inside = (r >= 0) & (c >= 0)
     keep = np.zeros(len(s), dtype=bool)
     keep[inside] = a.mask[r[inside], c[inside]]
-    return np.nonzero(keep)[0]
+    return np.nonzero(keep)[0], None
 
 
 INCLUSION_RULE = ("circle: straight-line distance from the centre to the school's MoE point <= radius; governorate or "
@@ -298,7 +296,7 @@ def schools_in_area(area: dict, rain_mode: str = "forecast", scenario_mm=None, f
     ctx, err = _rain(rain_mode, scenario_mm, forecast_date, run_id, now, tool, q)
     if err:
         return err
-    sel = schools_inside(a)
+    sel, store = schools_inside(a)
     cov = A.coverage(a, "any")
     simple_area, _ = area_summary(a, cov)
     in_nablus = any(g["pcode"] == config.NABLUS_ADM2_PCODE for g in cov["governorates"])
@@ -308,13 +306,13 @@ def schools_in_area(area: dict, rain_mode: str = "forecast", scenario_mm=None, f
         if not in_nablus:
             en += " Note: the school layer covers Nablus Governorate only."
             ar += " ملاحظة: طبقة المدارس تغطي محافظة نابلس فقط."
-        return error(tool, "no_results", en, ar, query=q, details={"in_school_layer_coverage": in_nablus})
+        return error(tool, "no_results", en, ar, query=q, details={"in_school_layer_coverage": in_nablus, "school_selection": store})
     s = data.schools()
     g = data.static_grids()
     reps = cell_report(s["row"].to_numpy()[sel], s["col"].to_numpy()[sel], ctx) if ctx else None
     statics = [_static(s.iloc[i], g) for i in sel]
     order = list(range(len(sel)))
-    warnings = (list(ctx.warnings) if ctx else []) + ([] if in_nablus else ["outside_school_layer_coverage"])
+    warnings = (list(ctx.warnings) if ctx else []) + ([] if in_nablus else ["outside_school_layer_coverage"]) + vector_store.warnings(store)
     sort_info = None
     if sort_by in SORT_KEYS:
         get, en_l, ar_l = SORT_KEYS[sort_by]
@@ -382,7 +380,7 @@ def schools_in_area(area: dict, rain_mode: str = "forecast", scenario_mm=None, f
                             + (f"; {len(shown)} listed." if truncated else "."),
               "message_ar": f"{len(sel)} مدرسة من قائمة الوزارة (2015) في {a.label_ar}"
                             + (f"؛ تُعرض {len(shown)} منها." if truncated else ".")}
-    technical = {"inclusion_rule": INCLUSION_RULE, "area": {"kind": a.kind, "descriptor": a.descriptor},
+    technical = {"inclusion_rule": INCLUSION_RULE, "school_selection": store, "area": {"kind": a.kind, "descriptor": a.descriptor},
                  "schools": tech, "rain": ctx.technical if ctx else None, "sort_keys": list(SORT_KEYS) + [STATIC_SORT]}
     area_feat = A.display_geometry(a, {"role": "area"})
     return ok(tool, {**q, "area_normalized": a.descriptor}, simple, technical, units=UNITS,
@@ -413,13 +411,13 @@ def aggregate(group_by: str, area: dict | None = None, rain_mode: str = "forecas
     if err:
         return err
     s = data.schools()
-    sel = schools_inside(a) if a is not None else np.arange(len(s))
+    sel, store = schools_inside(a) if a is not None else (np.arange(len(s)), None)
     if len(sel) == 0:
         return error(tool, "no_results", f"No school of the Ministry list (2015) lies in {a.label_en}.",
                      f"لا توجد مدرسة من قائمة الوزارة (2015) في {a.label_ar}.", query=q)
     g = data.static_grids()
     reps = cell_report(s["row"].to_numpy()[sel], s["col"].to_numpy()[sel], ctx) if ctx else None
-    warnings = list(ctx.warnings) if ctx else []
+    warnings = (list(ctx.warnings) if ctx else []) + vector_store.warnings(store)
     keys, labels = [], {}
     for k, i in enumerate(sel):
         row = s.iloc[i]
@@ -469,7 +467,7 @@ def aggregate(group_by: str, area: dict | None = None, rain_mode: str = "forecas
               "note_en": "Counts and plain statistics per group only: no score and no ranking by risk. The mean runoff is "
                          "over the school cells with data in the group.",
               "note_ar": "أعداد وإحصاءات بسيطة لكل مجموعة فقط: لا درجة ولا ترتيب حسب الخطر."}
-    technical = {"groups": groups, "inclusion_rule": INCLUSION_RULE if a else "all schools of the layer",
+    technical = {"school_selection": store, "groups": groups, "inclusion_rule": INCLUSION_RULE if a else "all schools of the layer",
                  "locality_rule": "PCBS locality = the PCBS polygon that contains the school point "
                                   "(data/processed/pcbs/school_locality_nablus.csv, column method)"
                                   if group_by == "locality" else None,

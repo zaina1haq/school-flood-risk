@@ -71,40 +71,33 @@ These rules contain no benchmark question, place or answer; a test checks this. 
 - The forecast run is pinned for the conversation, so that two answers do not mix two runs. It is released when the user asks for another day or newer data, switches to a scenario, or when the local day (Asia/Hebron) changes.
 - When the agent asks a question (place, distance, rain), the waiting call is stored and completed by the button or the short reply.
 
-## 5. Answer contract H9 (agent side: compatibility issues pending)
+## 5. Answer contract H9
 
-**Status, 16 December:** the agent development work is complete. The integrated system is not approved: Basmala's final contract (`docs/INTERFACE_CONTRACT.md` on branch `basmala`, `e7a4e48`) has rules that the agent does not yet meet (section 5.1).
+**Status, 16 December:** the agent development work is complete. The integrated system is not approved: Basmala's final contract (`docs/INTERFACE_CONTRACT.md` on branch `basmala`, `e7a4e48`) is met by the agent except for one point that waits for her answer (section 5.1), and her interface is not connected yet.
 
-Keys as in her contract `app/contract.py` on branch `basmala`: `status, text, options, layers, table, sources, limitations, technical, trace, context`. `tests/test_assistant_agent.py` checks the rules of her earlier proposal, not yet her final `validate_response`.
+Keys as in her contract `app/contract.py` on branch `basmala`: `status, text, options, layers, table, sources, limitations, technical, trace, context`. `tests/test_assistant_agent.py` checks every answer with her final `validate_response`.
 
 | Point | Agent behaviour |
 | --- | --- |
 | `selection` | `{"type":"point","lat","lon"}`, `{"type":"polygon","geometry"}` (EPSG:4326), `{"type":"school","school_id"}`; needed only with the question it belongs to, the agent remembers it |
 | `status` | `ok`; `clarify` = one question, with `options` as buttons; `error` = technical failure, never "no risk" |
-| `no_forecast` | `status = ok`, fixed text, and `options`. **To agree:** her interface shows `options` only for `clarify` |
-| `limitations` | only the sentences that must be shown; the full list is in `technical.limitations_all` |
+| `no_forecast` | `status = ok`, fixed text, and `options`; her interface shows them |
+| `limitations` | all sentences, the ones that must be read first; keys in `technical.limitation_keys` |
 | `technical` | `crs`, `distance_method`, `forecast`, `scenario`, `grounding`, `documents`, `performance`, `results`, `model` |
 
-### 5.1 Pending H9 compatibility issues
+### 5.1 H9 compatibility: what was wrong and what was corrected
 
-On 16 December, eight answers of the agent were passed to `validate_response` of her final contract, with the real MCP tools and a scripted model. **Two passed (missing distance, no forecast published) and six failed.** The six failures have three causes. None is fixed in this checkpoint.
+On 16 December, eight answers of the agent were passed to `validate_response` of her final contract. Six failed, for three causes (recorded in checkpoint `8509dad`). They were corrected the same evening.
 
-| Answer checked | H9-1 | H9-2 | H9-3 |
-| --- | --- | --- | --- |
-| One school, tomorrow's forecast | fails | | |
-| One school, scenario of 80 mm | fails | fails | |
-| Schools near a place | fails | | |
-| Schools of a governorate | fails | | |
-| Document question | fails | | |
-| One school, forecast for today (16 December) | fails | | fails |
-
-| Issue | Cause | Planned correction |
+| Issue | Correction | State |
 | --- | --- | --- |
-| **H9-1** `technical.limitation_keys` is not parallel to `limitations` | the agent shows only the mandatory sentences but lists the keys of all limitations; the sentence "no modelled runoff is not a guarantee of safety" has no key | one key per shown sentence, including `no_runoff_not_safe`; all keys move to a separate field beside `limitations_all` |
-| **H9-2** the scenario label is not in the text | the contract requires the exact label "سيناريو افتراضي — ليس توقعاً"; the agent puts similar wording in the limitations | the agent adds the exact label to the text by code, not by the model |
-| **H9-3** a forecast for today is treated as archived | the validator asks for `archived_forecast` whenever `targets_tomorrow` is false; the MCP tools report today's forecast as `forecast_today`, not as archived | **to agree with Basmala:** calling today's forecast archived would be wrong, so either the rule excludes `forecast_today` or a sentence for today is added |
+| **H9-1** `technical.limitation_keys` not parallel to `limitations` (6 answers) | `limitations` now has every sentence, the ones that must be read first and the disclaimer last, with one key each. Her interface shows the mandatory ones as warnings and the others in a closed list | fixed |
+| **H9-2** scenario label not in the text (1 answer) | code writes "سيناريو افتراضي — ليس توقعاً" at the top of every scenario answer; the model does not see it again in the history | fixed |
+| **H9-3** a forecast for today counted as archived (1 answer) | none on the agent side: only a past day is called archived. The rule in her checker needs one change (`docs/COORDINATION_BASMALA.md`) | waits for Basmala |
 
-The eight answers are a sample. Before her interface is connected, the tests must pass every type of answer through her final validator: point, polygon, class areas, PCBS, archived day, errors and follow-ups included. Her files are not changed from this side.
+Two more corrections came out of this work: an area with no runoff at all also gets the sentence that this is no guarantee of safety, and "latest available forecast" is no longer called archived when it is for today.
+
+**Checks.** Every answer in `tests/test_assistant_agent.py` goes through her final checker, read from her branch until it is merged. Twelve more tests cover one answer of each tool with the real MCP server, four cover the days (tomorrow, today, past, later). A short live check with Qwen (three questions, no benchmark) had no contract problem. What the model sees did not change, so the benchmark was not repeated.
 
 ## 6. Security
 

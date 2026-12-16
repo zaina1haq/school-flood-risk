@@ -1,5 +1,7 @@
 # PostgreSQL, PostGIS and pgvector: integration plan
 
+> **What was built is described in `docs/DATABASE.md`.** This file is the plan it started from; section 4.2 (`rag`) is still the current proposal. Differences: see the log in `docs/DATABASE.md`.
+
 **Status: PLAN. Zaina approved the PostGIS part on 16 Dec 2026; the `rag` schema needs the agreement of Basmala. At this date no database, role, table or extension was created, nobody logged in to PostgreSQL, and no project code was changed for this plan.**
 Written for Zaina and Basmala, and as material for questions at the discussion.
 
