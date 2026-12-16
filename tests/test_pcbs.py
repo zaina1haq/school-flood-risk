@@ -126,6 +126,17 @@ def test_real_crosswalk_complete():
 
 
 @needs_pcbs
+def test_nbl_1071_locality_decision():
+    """docs/DECISIONS.md §4 item 7 (16 Dec): the only school whose sources differ; statistics use the PCBS boundary
+    (al-Tawil), the Ministry label (Aqraba) is kept beside it, nothing is moved between geographies."""
+    s = pd.read_csv(config.PCBS_SCHOOL_LOCALITY_PATH, dtype=str, keep_default_na=False)
+    differ = s[s["method"] == "polygon and MoE code DISAGREE: review"]
+    assert differ["school_id"].tolist() == ["NBL-1071"]
+    r = differ.iloc[0]
+    assert r["pcbs_loc_code"] == "11151311" and r["moe_locid"] == "151270" and r["moe_locname"] == "عقربا"
+    assert pcbs.school_locality("NBL-1071")["loc_code"] == "11151311"
+
+@needs_pcbs
 def test_real_every_school_has_a_locality():
     s = pd.read_csv(config.PCBS_SCHOOL_LOCALITY_PATH, dtype=str, keep_default_na=False)
     assert len(s) == 323 and s["school_id"].is_unique
