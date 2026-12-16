@@ -1,0 +1,116 @@
+{
+ "questions": "development set v2",
+ "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "model": "phi4-mini",
+ "model_info": {
+  "provider": "ollama",
+  "model": "phi4-mini",
+  "capabilities": [
+   "completion",
+   "tools"
+  ],
+  "family": "phi3",
+  "parameter_size": "3.8B",
+  "quantization_level": "Q4_K_M"
+ },
+ "agent_code": "3226090c797f",
+ "harness": "f1caea20c090",
+ "settings": {
+  "num_ctx": 12288,
+  "num_predict": 500,
+  "temperature": 0.0,
+  "think": false,
+  "num_gpu": 99
+ },
+ "start": {
+  "at": "2026-12-16T19:25:35+02:00",
+  "cold_start_s": 67.3,
+  "warm_prompt": {
+   "seconds": 63.24,
+   "load_s": 6.0,
+   "prompt_tokens": 5450,
+   "prompt_s": 55.71,
+   "output_tokens": 39,
+   "output_s": 1.44,
+   "done_reason": "stop"
+  },
+  "error": null,
+  "loaded": [
+   {
+    "model": "phi4-mini:latest",
+    "size_mib": 3988,
+    "vram_mib": 3988,
+    "gpu_share": 1.0,
+    "context": 12288,
+    "digest": "78fad5d182a7"
+   }
+  ],
+  "num_gpu_used": 99,
+  "before_loading": {
+   "vram_mib": 0,
+   "gpu_pct": 2,
+   "ram_free_mib": 5828,
+   "cpu_pct": null
+  }
+ },
+ "judged_with_questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "judged_with_harness": "f1caea20c090",
+ "cases": 6,
+ "unassisted": 0,
+ "unassisted_clean": 0,
+ "assisted_passed": 1,
+ "rescued_by_agent": [
+  "S5"
+ ],
+ "failed": [
+  "S1",
+  "S2",
+  "S3",
+  "S4",
+  "S6"
+ ],
+ "dimensions": {
+  "tool": "1.7/20",
+  "args": "0.0/20",
+  "grounded": "3.0/20",
+  "citations": "15.0/15",
+  "context": "0.0/10",
+  "arabic": "7.2/10",
+  "stability": "5.0/5"
+ },
+ "total_100": 31.8,
+ "first_try": {
+  "tool": 0.0,
+  "args": 0.0
+ },
+ "after_checks": {
+  "tool": 0.167,
+  "args": 0.0
+ },
+ "agent_help": {
+  "asked_again_for_a_tool": 6,
+  "tool_choice_from_labels": 6,
+  "agent_made_the_call": 2,
+  "asked_for_citations": 1,
+  "empty_reply": 0
+ },
+ "rejected_calls": 0,
+ "cases_with_repaired_arguments": 2,
+ "sentences": 27,
+ "sentences_removed": 16,
+ "errors": [],
+ "latency_s": {
+  "mean": 37.9,
+  "median": 11.6,
+  "p90": 146.3,
+  "max": 146.3,
+  "answers": 7
+ },
+ "generation_tokens_per_s": 24.6,
+ "machine": {
+  "vram_max_mib": 3905,
+  "ram_free_min_mib": 2565,
+  "gpu_pct_mean": 91,
+  "cpu_pct_mean": 16
+ }
+}

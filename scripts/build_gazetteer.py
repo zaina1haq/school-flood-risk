@@ -34,12 +34,22 @@ The location is the polygon's representative point (always inside it): `location
 (a radius is still required). The English name is the official PCBS name (`name_en_source`).
 GeoNames-linked localities keep their GeoNames point (`location_method = "geonames_point"`); PCBS
 and GeoNames records are never merged by name. Without the PCBS files the build runs as before.
+
+Camps, landmarks and Arabic aliases (16 Dec):
+- A refugee camp that PCBS publishes as a West Bank locality but that has no school in the MoE list was
+  missing (Balata, the two Askar camps, Ein Beit el-Ma, ...). It is added as kind "refugee_camp" with the
+  PCBS name and code and the representative point of its PCBS polygon (same method as F08). Its name
+  without the word "camp" is an alias, so "بلاطة" asks: the old village or the camp?
+- mcp_server/curated_places.json (tracked) holds Arabic aliases for GeoNames places that have only a
+  Latin name, and landmarks / university campuses from OpenStreetMap (ODbL). The build checks each
+  landmark point against the PCBS locality it must lie in and fails on a mismatch.
 """
 from __future__ import annotations
 
 import argparse
 import io
 import json
+import re
 import sys
 import zipfile
 from datetime import datetime
@@ -60,6 +70,8 @@ MOE_WB_PATH = config.DATA_RAW / "schools_moe2015" / "schools_WB.shp"
 LINK_MAX_M = 3000.0          # matching QA tolerance (not a hazard threshold); documented in MCP_TOOLS.md
 PCBS_LOCALITIES_PATH = config.DATA_PROCESSED / "pcbs" / "localities_pcbs.gpkg"        # Basmala, H7 (F08)
 PCBS_MOE_LINKS_PATH = config.DATA_PROCESSED / "pcbs" / "moe_localities_westbank.csv"
+CURATED_PATH = ROOT / "mcp_server" / "curated_places.json"      # verified aliases and landmarks (16 Dec)
+CAMP_AR, CAMP_EN = "مخيم", "Camp"
 
 # Standard Arabic governorate names + common spellings (COD-AB v1 has no Arabic names).
 GOVERNORATE_NAMES = {
@@ -91,7 +103,7 @@ COLUMNS = ["place_id", "kind", "geometry_type", "name_ar", "name_en", "aliases",
            "source_date", "pcbs_code", "locality_name", "adm2_pcode", "governorate_en", "governorate_ar",
            "lat", "lon", "x", "y", "in_study_area", "in_nablus_governorate", "fcode", "population",
            "school_id", "n_schools", "hidden", "linked_to", "link_status", "link_distance_m", "notes",
-           "location_method", "location_check", "name_en_source"]
+           "location_method", "location_check", "name_en_source", "name_ar_source"]
 
 
 def _read_zip_txt(path: Path, cols) -> pd.DataFrame:
@@ -173,6 +185,82 @@ def _pcbs_locations(unlocated: list, S: np.ndarray, gov: gpd.GeoDataFrame) -> tu
               "unlocated_by_geonames_rule": len(unlocated), **counts,
               "not_located": {k: v["check"] for k, v in out.items() if not v["ok"]}}
     return out, report
+
+
+def _camp_names(name_ar: str, name_en: str) -> tuple[str, str, list]:
+    """Clean PCBS camp name (its brackets are stored in visual order) and its aliases."""
+    ar = re.sub(r"[()]\s*([^()]+?)\s*[()]", r" (\1)", name_ar or "").strip()
+    ar = re.sub(r"\s+", " ", ar)
+    en = (name_en or "").strip()
+    base_ar, base_en = ar.split("(")[0].strip(), en.split("(")[0].strip()
+    short_ar = base_ar.removeprefix(CAMP_AR).strip()
+    short_en = base_en.removesuffix(CAMP_EN).strip()
+    return ar, en, _uniq([base_ar, base_en, short_ar, short_en])
+
+
+def _pcbs_camps(S: np.ndarray, gov: gpd.GeoDataFrame, gov_en: dict, gov_ar: dict) -> list[dict]:
+    """West Bank camps published by PCBS that no MoE locality code points to (see the docstring)."""
+    if not (PCBS_LOCALITIES_PATH.exists() and PCBS_MOE_LINKS_PATH.exists()):
+        return []
+    polys = gpd.read_file(PCBS_LOCALITIES_PATH, layer="localities")
+    linked = set(pd.read_csv(PCBS_MOE_LINKS_PATH, dtype=str).pcbs_loc_code.dropna())
+    camps = polys[polys.loc_code.str.startswith("1") & polys.name_ar.fillna("").str.startswith(CAMP_AR)
+                  & ~polys.loc_code.isin(linked)]
+    rows = []
+    for c in camps.itertuples():
+        if c.geometry is None or c.geometry.is_empty or not c.geometry.is_valid:
+            continue
+        pt = gpd.GeoDataFrame(geometry=[c.geometry.representative_point()], crs=config.CRS)
+        valid, pcode, nablus = _study_flags(pt, S, gov)
+        ll = pt.to_crs(4326).geometry.iloc[0]
+        ar, en, aliases = _camp_names(c.name_ar, c.name_en)
+        rows.append(dict(place_id=f"pcbs:{c.loc_code}", kind="refugee_camp", geometry_type="named_point", name_ar=ar,
+                         name_en=en, aliases=aliases, source="pcbs_localities", source_id=c.loc_code,
+                         source_date="PCBS locality polygons (hub), downloaded 2026-12-14", pcbs_code=c.loc_code,
+                         locality_name=ar, adm2_pcode=pcode[0], governorate_en=gov_en.get(pcode[0], ""),
+                         governorate_ar=gov_ar.get(pcode[0], ""), lat=ll.y, lon=ll.x, x=pt.geometry.iloc[0].x,
+                         y=pt.geometry.iloc[0].y, in_study_area=bool(valid[0]), in_nablus_governorate=bool(nablus[0]),
+                         hidden=False, link_status="pcbs_polygon", linked_to=f"pcbs:{c.loc_code}",
+                         location_method="pcbs_polygon_representative_point", name_en_source="PCBS locality polygons (hub)",
+                         name_ar_source="pcbs",
+                         notes=f"location = a representative point inside PCBS locality polygon {c.loc_code}; no school of the "
+                               "MoE 2015 list carries this locality code"))
+    return rows
+
+
+def _apply_curated(rows: list[dict], S: np.ndarray, gov: gpd.GeoDataFrame, gov_en: dict, gov_ar: dict) -> dict:
+    """Add the verified aliases and landmarks of curated_places.json to `rows` (checked, never guessed)."""
+    cur = json.loads(CURATED_PATH.read_text(encoding="utf-8"))
+    by_id = {r["place_id"]: r for r in rows}
+    for a in cur["aliases"]:
+        r = by_id.get(a["place_id"])
+        if r is None:
+            raise ValueError(f"curated alias: {a['place_id']} is not in the gazetteer")
+        if a.get("name_ar"):
+            if r.get("name_ar"):
+                raise ValueError(f"curated alias: {a['place_id']} already has an Arabic name ({r['name_ar']})")
+            r["name_ar"], r["name_ar_source"] = a["name_ar"], "osm"
+        r["aliases"] = _uniq(r["aliases"] + a["aliases"])
+        r["notes"] = f"{r['notes']}; curated alias: {a['evidence']}"
+    polys = (gpd.read_file(PCBS_LOCALITIES_PATH, layer="localities").set_index("loc_code")
+             if PCBS_LOCALITIES_PATH.exists() else None)
+    for p in cur["places"]:
+        pt = gpd.GeoDataFrame(geometry=gpd.points_from_xy([p["lon"]], [p["lat"]]), crs=4326).to_crs(config.CRS)
+        code, check = p["expected_pcbs_locality"], "PCBS polygons not present: location not cross-checked"
+        if polys is not None:
+            if not polys.at[code, "geometry"].contains(pt.geometry.iloc[0]):
+                raise ValueError(f"curated place {p['place_id']} is not inside PCBS locality {code}")
+            check = f"inside PCBS locality polygon {code} ({polys.at[code, 'name_ar']})"
+        valid, pcode, nablus = _study_flags(pt, S, gov)
+        rows.append(dict(place_id=p["place_id"], kind=p["kind"], geometry_type="named_point", name_ar=p["name_ar"],
+                         name_en=p["name_en"], aliases=_uniq(p["aliases"]), source="osm", source_id=p["osm"],
+                         source_date=f"OpenStreetMap, {cur['osm_snapshot_utc']}", adm2_pcode=pcode[0],
+                         governorate_en=gov_en.get(pcode[0], ""), governorate_ar=gov_ar.get(pcode[0], ""),
+                         lat=p["lat"], lon=p["lon"], x=pt.geometry.iloc[0].x, y=pt.geometry.iloc[0].y,
+                         in_study_area=bool(valid[0]), in_nablus_governorate=bool(nablus[0]), hidden=False,
+                         location_method=p["location_method"], location_check=check, name_ar_source="osm",
+                         notes=f"OSM {p['osm']}, tagged name: {p['osm_name']}; {cur['osm_credit']}"))
+    return {"file": CURATED_PATH.relative_to(ROOT).as_posix(), "aliases": len(cur["aliases"]), "places": len(cur["places"])}
 
 
 def build(snapshot: Path, out: Path) -> dict:
@@ -319,6 +407,9 @@ def build(snapshot: Path, out: Path) -> dict:
                               + "); governorate taken from its schools")
         rows.append(base)
     rows += list(gn_rows.values())
+    camps = _pcbs_camps(S, gov, gov_en, gov_ar)                    # 16 Dec: camps, aliases, landmarks
+    rows += camps
+    curated = _apply_curated(rows, S, gov, gov_en, gov_ar)
 
     df = pd.DataFrame(rows).reindex(columns=COLUMNS)
     default_method = {"governorate": "codab_polygon", "school": "moe_school_point", "populated_place": "geonames_point"}
@@ -358,6 +449,8 @@ def build(snapshot: Path, out: Path) -> dict:
             "nablus_locality_location_method": nab_loc.location_method.fillna("none").value_counts().to_dict(),
         },
         "pcbs_locations": pcbs_info,
+        "pcbs_camps_added": [c["source_id"] for c in camps],
+        "curated": curated,
     }
     out.with_suffix(".json").write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     return report

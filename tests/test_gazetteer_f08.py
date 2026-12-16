@@ -53,7 +53,9 @@ def test_every_pcbs_point_is_inside_its_polygon_and_has_a_school_inside(gaz):
     polys = gpd.read_file(PCBS, layer="localities").set_index("loc_code")
     assert polys.crs.to_epsg() == 28191 and polys.is_valid.all()
     schools = gpd.read_file(config.DATA_RAW / "schools_moe2015" / "schools_WB.shp").to_crs(config.CRS)
-    rows = gaz[gaz.location_method == "pcbs_polygon_representative_point"]
+    # MoE localities (the PCBS camps added on 16 Dec are checked in test_gazetteer_places.py)
+    rows = gaz[(gaz.kind == "locality") & (gaz.location_method == "pcbs_polygon_representative_point")]
+    assert len(rows) == 92
     for r in rows.itertuples():
         code = r.linked_to.removeprefix("pcbs:")
         assert code.endswith(r.source_id)                                   # code crosswalk (last 6 digits)
@@ -63,7 +65,9 @@ def test_every_pcbs_point_is_inside_its_polygon_and_has_a_school_inside(gaz):
 
 
 def test_names_are_not_invented(gaz):
-    rows = gaz[gaz.location_method == "pcbs_polygon_representative_point"]
+    # MoE localities (the PCBS camps added on 16 Dec are checked in test_gazetteer_places.py)
+    rows = gaz[(gaz.kind == "locality") & (gaz.location_method == "pcbs_polygon_representative_point")]
+    assert len(rows) == 92
     polys = gpd.read_file(PCBS, layer="localities").set_index("loc_code")
     # Arabic name = MoE source name, also when the source has none (9 localities: no name in the MoE list;
     # their official PCBS Arabic name is only a search alias, never presented as the MoE name)

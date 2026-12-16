@@ -172,6 +172,8 @@ SOURCES = {
                         "licence": "no licence stated by PCBS: cited for course use, not redistributed",
                         "date": "downloaded 2026-12-14",
                         "url": "https://geospatial-file-download-center-pcbs.hub.arcgis.com"},
+    "osm": {"name": "© OpenStreetMap contributors (landmarks, campuses and some Arabic place names)",
+            "licence": "ODbL 1.0", "date": "2026-12-16", "url": "https://www.openstreetmap.org/copyright"},
     "scs_cn": {"name": "SCS-CN runoff equation (NRCS NEH 630 Ch. 10), Ia = 0.2 S",
                "licence": "public method", "date": None, "url": None},
 }

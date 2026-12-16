@@ -127,7 +127,27 @@ Results are environment-dependent. Report them as collected / passed / failed / 
 
 ## 8. To be completed after Step 9.1 and UI integration (placeholders)
 
-- **8.1 AI agent:** LLM provider and credentials, how to start the agent, how it starts the MCP server with `client_env()`. *(Pending: provider not yet chosen.)*
+- **8.1 AI agent:** see section 9.
 - **8.2 Integrated UI (Basmala):** how to start the Streamlit app against the agent; H9 contract version. *(Pending: H9 agreement; Basmala's UI branch is separate and not merged.)*
 - **8.3 Acceptance testing:** the Arabic acceptance questions and how to run them. *(Pending: joint.)*
 - **8.4 Scheduling installation:** after approval. *(Pending.)*
+
+## 9. Local language model (Ollama) and the assistant
+
+Ollama is the required runtime (professor's oral requirement, 16 Dec 2026). Everything runs on this computer.
+
+1. **Install** (no administrator rights needed): `winget install --id Ollama.Ollama -e`. Tested version: 0.40.22.
+2. **Switch off the cloud functions:** create `%USERPROFILE%\.ollama\server.json` with `{"disable_ollama_cloud": true}` and restart Ollama. The server log must say `Ollama cloud disabled: true`.
+3. **Download the model:** `ollama pull qwen3.5:4b` (3.3 GB). Weights are stored in `%USERPROFILE%\.ollama\models`, outside OneDrive and Git. Never commit them.
+4. **Check:** `ollama list` shows the model; `ollama ps` shows how much of it runs on the GPU.
+5. **Start:** nothing to start by hand. Ollama runs in the background and the assistant starts the MCP server itself with `client_env()`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SFR_LLM_MODEL` | `qwen3.5:4b` | any installed local model with tool support |
+| `SFR_LLM_HOST` | `http://127.0.0.1:11434` | must be this computer |
+| `SFR_LLM_NUM_CTX` | `12288` | context; the tool list and instructions need about 6,500 tokens |
+| `SFR_LLM_NUM_GPU` | `99` | layers on the GPU; `auto` = Ollama decides; on a GPU memory error the assistant switches to `auto` by itself |
+| `SFR_LLM_TIMEOUT_S` | `300` | time limit of one model request |
+
+**Memory.** With qwen3.5:4b, the 4 GB graphics card is full and about 1 GB of 14 GB RAM stays free. Close other heavy programs before a demonstration. Keep the computer awake: a sleeping computer stops the answer.

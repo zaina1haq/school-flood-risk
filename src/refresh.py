@@ -66,6 +66,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 import time
 import uuid
 from datetime import datetime, timezone
@@ -167,15 +168,48 @@ def _atomic_json(path: Path, body: dict) -> None:
     os.replace(tmp, path)
 
 
+def _process_exists(pid: int) -> bool:
+    """False only when the operating system says that no process has this id; any doubt counts as running."""
+    if sys.platform == "win32":                    # os.kill(pid, 0) would END the process on Windows
+        import ctypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = ctypes.c_void_p
+        h = k.OpenProcess(0x00100000, False, int(pid))                    # SYNCHRONIZE
+        if not h:
+            return ctypes.get_last_error() != 87                          # 87 = no such process; 5 = exists, no access
+        try:
+            return k.WaitForSingleObject(ctypes.c_void_p(h), 0) != 0      # 0 = it has already ended
+        finally:
+            k.CloseHandle(ctypes.c_void_p(h))
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def _lock_owner_is_gone(lock: Path) -> bool:
+    """The lock names its process and that process no longer exists (killed, power loss). An unreadable lock proves nothing."""
+    try:
+        pid = json.loads(lock.read_text(encoding="utf-8")).get("pid")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return isinstance(pid, int) and pid > 0 and not _process_exists(pid)
+
+
 def _acquire_lock(lock: Path, now: float) -> str | None:
     """Create the lock file; returns a warning if a stale lock was replaced. Raises RefreshError if busy."""
     lock.parent.mkdir(parents=True, exist_ok=True)
     warning = None
     if lock.exists():
         age = now - lock.stat().st_mtime
-        if age < LOCK_STALE_S:
+        dead = _lock_owner_is_gone(lock)
+        if age < LOCK_STALE_S and not dead:
             raise RefreshError(f"another refresh is running (lock {lock.name}, {int(age)} s old)")
-        warning = f"stale lock ({int(age)} s old) replaced"
+        warning = (f"lock of a stopped refresh process ({int(age)} s old) replaced" if dead else
+                   f"stale lock ({int(age)} s old) replaced")
         lock.unlink()
     try:
         fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)

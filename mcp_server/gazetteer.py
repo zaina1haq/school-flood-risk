@@ -51,7 +51,8 @@ MIN_FUZZY_LEN = 4
 MIN_SKELETON_LEN = 3
 
 # Default ranking (approved: "prioritise Palestinian localities and schools"). Lower = earlier.
-KIND_RANK = {"governorate": 0, "locality": 1, "school": 2, "populated_place": 3}
+KIND_RANK = {"governorate": 0, "locality": 1, "refugee_camp": 1, "university": 1, "landmark": 1, "school": 2,
+             "populated_place": 3}
 FCODE_LAST = {"STLMT"}       # GeoNames "israeli settlement": kept, shown after other places
 TIER_RANK = {"exact": 0, "variant": 1, "prefix": 2, "word": 3, "fuzzy": 4}
 TIER_SCORE = {"exact": 1.0, "variant": 0.9, "prefix": 0.8, "word": 0.7}

@@ -1,0 +1,2 @@
+# The question files are identified by their SHA-256: keep LF line endings on every computer.
+benchmark/dev_questions*.json text eol=lf

@@ -1,0 +1,504 @@
+{
+ "summary": {
+  "questions": "development set",
+  "questions_sha256": "bcfa6cde01cd1c0c4f6af99d1b1749663cb5e707eb000db91856c5c472a626b4",
+  "date": "2026-12-16T18:16+02:00",
+  "model": "command-r7b-arabic",
+  "settings": {
+   "num_ctx": 12288,
+   "num_predict": 500,
+   "temperature": 0.0,
+   "think": false,
+   "num_gpu": null
+  },
+  "cases": 6,
+  "passed": 0,
+  "dimensions": {
+   "tool": 0.0,
+   "args": 0.0,
+   "grounded": 14.2,
+   "citations": 0.0,
+   "context": 5.0,
+   "arabic": 9.5,
+   "stability": 5.0
+  },
+  "total_100": 33.7,
+  "first_try": {
+   "tool": 0.0,
+   "args": 0.0
+  },
+  "after_checks": {
+   "tool": 0.0,
+   "args": 0.0
+  },
+  "unsupported_sentences_removed": 3,
+  "sentences": 12,
+  "rejected_calls": 0,
+  "errors": 0,
+  "cold_start_s": 127.9,
+  "warm_prompt": {
+   "seconds": 124.46,
+   "load_s": 13.32,
+   "prompt_tokens": 6934,
+   "prompt_s": 107.26,
+   "output_tokens": 15,
+   "output_s": 3.71,
+   "done_reason": "stop"
+  },
+  "warm_error": null,
+  "latency_s": {
+   "median": 26.1,
+   "p90": 69.6,
+   "max": 69.6
+  },
+  "memory": {
+   "gpu_used_mib": 2299,
+   "ram_free_mib": 772
+  }
+ },
+ "cases": [
+  {
+   "id": "S1",
+   "cat": "catalogue",
+   "questions": [
+    "شو طبقات البيانات الموجودة عندكم؟"
+   ],
+   "seconds": [
+    69.6
+   ],
+   "judge": {
+    "tool": 0.0,
+    "tool_first": 0.0,
+    "facts_model": 0.0,
+    "facts_answer": 0.0,
+    "clean": 0.5,
+    "grounded": 0.25,
+    "arabic": 0.7,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 2,
+    "sentences": 4,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "لم أتمكن من الحصول على نتيجة موثّقة لهذا السؤال، لذلك لا أقدّم إجابة بدون مصدر. جرّب صياغة أخرى أو حدّد المكان أو المدرسة.",
+   "options": [],
+   "trace": [],
+   "grounding": {
+    "model_text": "[STATE]\ncall = {\"tool_call_id\": \"0\", \"tool_name\": \"list_layers\", \"parameters\": {}}\n[/STATE]\n\n[STATE]",
+    "removed_sentences": [
+     {
+      "sentence": "call = {\"tool_call_id\": \"0\", \"tool_name\": \"list_layers\", \"parameters\": {}}",
+      "problems": [
+       "number 0 is not in the results"
+      ]
+     },
+     {
+      "sentence": "[STATE]\n[/STATE]\n\n[STATE]",
+      "problems": [
+       "no tool result behind the answer"
+      ]
+     }
+    ],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 13.25,
+      "load_s": 0.04,
+      "prompt_tokens": 6988,
+      "prompt_s": 2.75,
+      "output_tokens": 37,
+      "output_s": 10.21,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "seconds": 15.27,
+      "load_s": 0.02,
+      "prompt_tokens": 7087,
+      "prompt_s": 2.42,
+      "output_tokens": 44,
+      "output_s": 12.72,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "route": "list_layers",
+      "seconds": 20.74
+     },
+     {
+      "seconds": 20.26,
+      "load_s": 0.02,
+      "prompt_tokens": 7071,
+      "prompt_s": 2.53,
+      "output_tokens": 73,
+      "output_s": 17.05,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 0,
+    "total_s": 69.6
+   },
+   "error": null
+  },
+  {
+   "id": "S2",
+   "cat": "scenario",
+   "questions": [
+    "شو وضع المدرسة NBL-1145 لو نزل 80 ملم مطر؟"
+   ],
+   "seconds": [
+    38.0
+   ],
+   "judge": {
+    "tool": 0.0,
+    "tool_first": 0.0,
+    "args": 0.0,
+    "args_first": 0.0,
+    "clean": 0.5,
+    "grounded": 0.5,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 1,
+    "sentences": 2,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "clarify",
+   "text": "كيف يمكنني المساعدة؟",
+   "options": [],
+   "trace": [],
+   "grounding": {
+    "model_text": "أنا مساعد مشروع أكاديمي لفحص 323 مدرسة محافظة نابلس بحثًا عن التعرض للفيضانات. كيف يمكنني المساعدة؟",
+    "removed_sentences": [
+     {
+      "sentence": "أنا مساعد مشروع أكاديمي لفحص 323 مدرسة محافظة نابلس بحثًا عن التعرض للفيضانات.",
+      "problems": [
+       "number 323 is not in the results"
+      ]
+     }
+    ],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 25.1,
+      "load_s": 0.01,
+      "prompt_tokens": 7000,
+      "prompt_s": 2.92,
+      "output_tokens": 82,
+      "output_s": 22.11,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "seconds": 12.87,
+      "load_s": 0.02,
+      "prompt_tokens": 7087,
+      "prompt_s": 2.53,
+      "output_tokens": 38,
+      "output_s": 10.08,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 0,
+    "total_s": 38.0
+   },
+   "error": null
+  },
+  {
+   "id": "S3",
+   "cat": "ambiguity",
+   "questions": [
+    "المدارس حول بلاطة ضمن 500 متر"
+   ],
+   "seconds": [
+    22.8
+   ],
+   "judge": {
+    "tool": 0.0,
+    "tool_first": 0.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "context": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 2,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "clarify",
+   "text": "سأبحث عن المدارس حول بلاطة ضمن 500 متر. هل تريد أن أبحث عن المدارس التي تحتوي على بيانات الجريان المحسوب (الجريان المحسوب لليوم أو السيناريو) أم أنك تريد فقط معرفة القابلية للفيضان (FHI) للمدارس؟",
+   "options": [],
+   "trace": [],
+   "grounding": {
+    "model_text": "سأبحث عن المدارس حول بلاطة ضمن 500 متر. هل تريد أن أبحث عن المدارس التي تحتوي على بيانات الجريان المحسوب (الجريان المحسوب لليوم أو السيناريو) أم أنك تريد فقط معرفة القابلية للفيضان (FHI) للمدارس؟",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 22.78,
+      "load_s": 0.03,
+      "prompt_tokens": 6992,
+      "prompt_s": 2.33,
+      "output_tokens": 72,
+      "output_s": 20.29,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 0,
+    "total_s": 22.8
+   },
+   "error": null
+  },
+  {
+   "id": "S4",
+   "cat": "pcbs",
+   "questions": [
+    "كم عدد المدارس في محافظة نابلس حسب الإحصاء الفلسطيني؟"
+   ],
+   "seconds": [
+    9.5
+   ],
+   "judge": {
+    "tool": 0.0,
+    "tool_first": 0.0,
+    "args": 0.0,
+    "args_first": 0.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 2,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "clarify",
+   "text": "يمكنني إيجاد عدد المدارس حسب السلطة، المديرية، أو الهيئة. ما الذي تريد معرفته؟",
+   "options": [],
+   "trace": [],
+   "grounding": {
+    "model_text": "يمكنني إيجاد عدد المدارس حسب السلطة، المديرية، أو الهيئة. ما الذي تريد معرفته؟",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 9.45,
+      "load_s": 0.03,
+      "prompt_tokens": 6993,
+      "prompt_s": 2.42,
+      "output_tokens": 27,
+      "output_s": 6.85,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 0,
+    "total_s": 9.5
+   },
+   "error": null
+  },
+  {
+   "id": "S5",
+   "cat": "documents",
+   "questions": [
+    "كيف تم تحديد أوزان عوامل مؤشر خطر الفيضان؟"
+   ],
+   "seconds": [
+    45.5
+   ],
+   "judge": {
+    "tool": 0.0,
+    "tool_first": 0.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "citations": 0.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 1,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "clarify",
+   "text": "ما هي الطريقة المستخدمة لحساب أوزان عوامل مؤشر خطر الفيضان؟",
+   "options": [],
+   "trace": [],
+   "grounding": {
+    "model_text": "ما هي الطريقة المستخدمة لحساب أوزان عوامل مؤشر خطر الفيضان؟",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 10.42,
+      "load_s": 0.02,
+      "prompt_tokens": 6995,
+      "prompt_s": 2.53,
+      "output_tokens": 30,
+      "output_s": 7.79,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "seconds": 13.23,
+      "load_s": 0.02,
+      "prompt_tokens": 7087,
+      "prompt_s": 2.64,
+      "output_tokens": 41,
+      "output_s": 10.47,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "route": "search_documents",
+      "seconds": 12.71
+     },
+     {
+      "seconds": 9.13,
+      "load_s": 0.02,
+      "prompt_tokens": 7071,
+      "prompt_s": 2.67,
+      "output_tokens": 21,
+      "output_s": 5.29,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 0,
+    "total_s": 45.5
+   },
+   "error": null
+  },
+  {
+   "id": "S6",
+   "cat": "follow_up",
+   "questions": [
+    "المدارس حول مخيم بلاطة ضمن 500 متر",
+    "خليها 800 متر"
+   ],
+   "seconds": [
+    23.8,
+    26.1
+   ],
+   "judge": {
+    "tool": 0.0,
+    "tool_first": 0.0,
+    "args": 0.0,
+    "args_first": 0.0,
+    "facts_model": 0.0,
+    "facts_answer": 0.0,
+    "clean": 1.0,
+    "grounded": 0.5,
+    "context": 0.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 1,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "بالطبع، سأبحث عن المدارس حول مخيم بلاطة ضمن 800 متر.",
+   "options": [],
+   "trace": [],
+   "grounding": {
+    "model_text": "بالطبع، سأبحث عن المدارس حول مخيم بلاطة ضمن 800 متر.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 8.64,
+      "load_s": 0.02,
+      "prompt_tokens": 7082,
+      "prompt_s": 4.38,
+      "output_tokens": 20,
+      "output_s": 4.12,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "seconds": 7.45,
+      "load_s": 0.01,
+      "prompt_tokens": 7164,
+      "prompt_s": 2.35,
+      "output_tokens": 25,
+      "output_s": 5.02,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "route": "ask_user",
+      "seconds": 10.01
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 0,
+    "total_s": 26.1
+   },
+   "error": null
+  }
+ ]
+}

@@ -1,0 +1,90 @@
+[
+ {
+  "variant": "A as packaged",
+  "q": "شو وضع المدرسة NBL-1077 لو نزل 80 ملم مطر؟",
+  "want": "school_profile",
+  "text": "لمعرفة وضع المدرسة NBL-1077 في حالة هطول 80 ملم من الأمطار، يمكنني مساعدتك باستخدام الأداة المناسبة. يرجى تزويدي بمعلومات الموقع (مثل الإحداثيات أو الاسم أو رمز المكان) للمدرسة، وسأتمكن من تقديم معلومات حول حالتها في ظل هذه الظروف.",
+  "tool_calls": null,
+  "prompt_tokens": 2605,
+  "out": 79,
+  "tok_s": 5.3,
+  "total_s": 66.6
+ },
+ {
+  "variant": "A as packaged",
+  "q": "المدارس حول قبلان ضمن 1 كم",
+  "want": "schools_near",
+  "text": "لإيجاد المدارس حول موقع معين ضمن نطاق 1 كم، يرجى تزويدي بالإحداثيات (خط العرض وخط الطول) للموقع الذي ترغب في البحث حوله. يمكنك تقديم هذه المعلومات إما كإحداثيات جغرافية (خط العرض وخط الطول) أو كاسم مكان أو معرف مكان من قاعدة بياناتي.\n\nبمجرد حصولي على هذه المعلومات، يمكنني استخدام أداة \"schools_near\" للعثور على المدارس القريبة ضمن النطاق المحدد. سأقدم لك قائمة بالمدارس مع معلومات مثل تصنيفها ومعدلات الجريان النموذجي (إذا كان وضع المطر هو \"السيناريو\" أو \"التوقع\").\n\nهل يمكنك تزويدي بالإحداثيات أو اسم المكان الذي ترغب في البحث حوله؟",
+  "tool_calls": null,
+  "prompt_tokens": 2595,
+  "out": 181,
+  "tok_s": 5.0,
+  "total_s": 44.2
+ },
+ {
+  "variant": "A as packaged",
+  "q": "كم عدد المدارس الخاصة في محافظة نابلس حسب الإحصاء؟",
+  "want": "pcbs_indicator",
+  "text": "للحصول على إجابة دقيقة، أحتاج إلى معرفة ما إذا كنت تبحث عن عدد المدارس الخاصة في محافظة نابلس حسب إحصاء معين. هل يمكنك تزويدي بسنة أو فترة زمنية محددة للإحصاء؟",
+  "tool_calls": null,
+  "prompt_tokens": 2597,
+  "out": 58,
+  "tok_s": 5.6,
+  "total_s": 18.5
+ },
+ {
+  "variant": "A as packaged",
+  "q": "كيف تم تحديد أوزان عوامل مؤشر خطر الفيضان؟",
+  "want": "search_documents",
+  "text": "لمعرفة كيف تم تحديد أوزان عوامل مؤشر خطر الفيضان، يمكنك استخدام الأداة \"search_documents\" مع السؤال التالي: \"كيف تم تحديد أوزان عوامل مؤشر خطر الفيضان؟\".",
+  "tool_calls": null,
+  "prompt_tokens": 2600,
+  "out": 53,
+  "tok_s": 5.1,
+  "total_s": 18.7
+ },
+ {
+  "variant": "B trained format",
+  "q": "شو وضع المدرسة NBL-1077 لو نزل 80 ملم مطر؟",
+  "want": "school_profile",
+  "text": "I'll use the school_profile tool to find out the flood status of NBL-1077 in the case of 80mm of rain.[{\"tool_call\": {\"tool_name\": \"school_profile\", \"parameters\": {\"school\": \"NBL-1077\", \"rain_mode\": \"scenario\", \"scenario_mm\": 80.0}}}\n]",
+  "tool_calls": null,
+  "prompt_tokens": 1869,
+  "out": 89,
+  "tok_s": 5.5,
+  "total_s": 42.0
+ },
+ {
+  "variant": "B trained format",
+  "q": "المدارس حول قبلان ضمن 1 كم",
+  "want": "schools_near",
+  "text": "I will use the schools_near tool to find schools within 1km of Qabelan.[{\"tool_call\": {\"tool_name\": \"schools_near\", \"parameters\": {\"location\": {\"place_id\": \"sch:12111217\"}, \"radius_m\": 1000.0}}}\n]",
+  "tool_calls": null,
+  "prompt_tokens": 1859,
+  "out": 79,
+  "tok_s": 5.5,
+  "total_s": 22.3
+ },
+ {
+  "variant": "B trained format",
+  "q": "كم عدد المدارس الخاصة في محافظة نابلس حسب الإحصاء؟",
+  "want": "pcbs_indicator",
+  "text": "I will use the pcbs_indicator tool to find the number of private schools in Nablus Governorate.[{\"tool_call\": {\"tool_name\": \"pcbs_indicator\", \"parameters\": {\"indicator\": \"schools_all_authorities\", \"geography\": \"Nablus Governorate\"}}]",
+  "tool_calls": null,
+  "prompt_tokens": 1861,
+  "out": 69,
+  "tok_s": 5.2,
+  "total_s": 21.0
+ },
+ {
+  "variant": "B trained format",
+  "q": "كيف تم تحديد أوزان عوامل مؤشر خطر الفيضان؟",
+  "want": "search_documents",
+  "text": "I will search for \"How are the weights of the flood hazard index factors computed with AHP\".[{\"tool_call\": {\"tool_name\": \"search_documents\", \"parameters\": {\"query\": \"How are the weights of the flood hazard index factors computed with AHP\"}}]",
+  "tool_calls": null,
+  "prompt_tokens": 1864,
+  "out": 64,
+  "tok_s": 5.4,
+  "total_s": 19.6
+ }
+]

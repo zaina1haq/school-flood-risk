@@ -122,7 +122,8 @@ def ix():
 def test_gazetteer_contents_and_report(ix):
     P = ix.places
     counts = P.kind.value_counts().to_dict()
-    assert counts == {"school": 2359, "populated_place": 1272, "locality": 422, "governorate": 17}
+    assert counts == {"school": 2359, "populated_place": 1272, "locality": 422, "governorate": 17,
+                      "refugee_camp": 6, "university": 2, "landmark": 1}     # camps and landmarks added 16 Dec
     assert P.place_id.is_unique
     assert ix.meta["counts"]["geonames_P"] == 1272 and ix.meta["geonames_manifest"]["licence"].startswith("CC BY 4.0")
     # never invented: an unlocated locality has no coordinates; every locality keeps its MoE code

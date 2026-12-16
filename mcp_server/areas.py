@@ -229,7 +229,7 @@ def _place_area(p, radius, descriptor_extra=None) -> Area:
         notes.append("centre = centre of the school's 100 m cell (as I2, decision A3)")
     else:
         x, y = float(p["x"]), float(p["y"])
-        notes.append("centre = the named point (GeoNames / Ministry list); it is not a boundary")
+        notes.append("centre = the named point of the gazetteer; it is not a boundary")
     return _circle_area(x, y, r, f"{r:g} m around {name_en}", f"{r:g} م حول {name_ar}", desc, rec, notes)
 
 

@@ -1,0 +1,159 @@
+{
+ "questions": "development set v2",
+ "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "model": "ministral-3:3b",
+ "model_info": {
+  "provider": "ollama",
+  "model": "ministral-3:3b",
+  "capabilities": [
+   "completion",
+   "vision",
+   "tools"
+  ],
+  "family": "mistral3",
+  "parameter_size": "3.8B",
+  "quantization_level": "Q4_K_M"
+ },
+ "agent_code": "3226090c797f",
+ "harness": "f1caea20c090",
+ "settings": {
+  "num_ctx": 12288,
+  "num_predict": 500,
+  "temperature": 0.0,
+  "think": false,
+  "num_gpu": 99
+ },
+ "start": {
+  "at": "2026-12-16T19:32:05+02:00",
+  "cold_start_s": 56.0,
+  "warm_prompt": {
+   "seconds": 52.11,
+   "load_s": 8.82,
+   "prompt_tokens": 6010,
+   "prompt_s": 42.46,
+   "output_tokens": 27,
+   "output_s": 0.72,
+   "done_reason": "stop"
+  },
+  "error": null,
+  "loaded": [
+   {
+    "model": "ministral-3:3b",
+    "size_mib": 3632,
+    "vram_mib": 3632,
+    "gpu_share": 1.0,
+    "context": 12288,
+    "digest": "f04aa1c738f6"
+   }
+  ],
+  "num_gpu_used": 99,
+  "before_loading": {
+   "vram_mib": 0,
+   "gpu_pct": 0,
+   "ram_free_mib": 6036,
+   "cpu_pct": null
+  }
+ },
+ "judged_with_questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "judged_with_harness": "f1caea20c090",
+ "cases": 53,
+ "unassisted": 7,
+ "unassisted_clean": 6,
+ "assisted_passed": 13,
+ "rescued_by_agent": [
+  "D19",
+  "D21",
+  "E07",
+  "E13",
+  "K07",
+  "K08"
+ ],
+ "failed": [
+  "S1",
+  "S4",
+  "S5",
+  "S6",
+  "D07",
+  "D08",
+  "D09",
+  "D10",
+  "D12",
+  "D13",
+  "D14",
+  "D15",
+  "D16",
+  "D17",
+  "D18",
+  "D20",
+  "D22",
+  "D23",
+  "D24",
+  "E02",
+  "E04",
+  "E06",
+  "E08",
+  "E09",
+  "E10",
+  "E11",
+  "E12",
+  "E14",
+  "E16",
+  "E17",
+  "E18",
+  "E19",
+  "E20",
+  "E21",
+  "K01",
+  "K02",
+  "K03",
+  "K04",
+  "K05",
+  "K06"
+ ],
+ "dimensions": {
+  "tool": "7.1/20",
+  "args": "6.1/20",
+  "grounded": "12.5/20",
+  "citations": "6.4/15",
+  "context": "2.2/10",
+  "arabic": "8.7/10",
+  "stability": "5.0/5"
+ },
+ "total_100": 48.0,
+ "first_try": {
+  "tool": 0.274,
+  "args": 0.286
+ },
+ "after_checks": {
+  "tool": 0.434,
+  "args": 0.321
+ },
+ "agent_help": {
+  "asked_again_for_a_tool": 33,
+  "tool_choice_from_labels": 23,
+  "agent_made_the_call": 6,
+  "asked_for_citations": 2,
+  "empty_reply": 0
+ },
+ "rejected_calls": 19,
+ "cases_with_repaired_arguments": 7,
+ "sentences": 244,
+ "sentences_removed": 71,
+ "errors": [
+  "E13"
+ ],
+ "latency_s": {
+  "mean": 46.1,
+  "median": 44.95,
+  "p90": 98.2,
+  "max": 142.8,
+  "answers": 58
+ },
+ "generation_tokens_per_s": 34.6,
+ "machine": {
+  "vram_max_mib": 3905,
+  "ram_free_min_mib": 237,
+  "gpu_pct_mean": 92,
+  "cpu_pct_mean": 26
+ }
+}

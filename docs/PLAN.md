@@ -60,7 +60,7 @@ Sources read in full: `Palestine_GIS_MCP_RAG_PCBS_Project_EN.pdf` (6 pages, "the
 | ID | Question | Resolution |
 |---|---|---|
 | C1 | Does our domain satisfy the brief? | Yes: the Ramallah questions are examples; our topic was suggested by the professor. |
-| C2 | Which LLM? | Free choice; paid API acceptable; decided at Step 9.1. Does not block Phases 0–8. |
+| C2 | Which LLM? | **Local model with Ollama (professor's oral requirement, 16 Dec 2026; replaces "free choice, paid API acceptable").** Choice and measurements: `docs/MODEL_EVALUATION.md`. |
 | C3 | Discussion date | **Sunday 20 Dec 2026**, booked. |
 
 ---
@@ -111,7 +111,7 @@ Phase 0 Foundation ─► Phase 1 Base data ─► Phase 2 Runoff module ─► 
 
 **0.3 Project skeleton and dependencies** — Owner: Z · Hours: Z 1, B 0.25 (reinstall) · Priority: E
 - Objective: shared code location and all libraries known up front.
-- Tasks: `src/__init__.py`, `src/config.py` (paths, `CRS="EPSG:28191"`, FHI breaks/labels, window 24 h, coverage thresholds, dunum = 1,000 m²); `tests/conftest.py`; add to `requirements.txt` (installed after approval): `scipy`, `pytest`, `mcp`, `streamlit`, `streamlit-folium`, `folium`, `sentence-transformers` (multilingual embeddings), `pypdf` or `pymupdf`, `pyyaml`, plus the chosen LLM SDK (C2).
+- Tasks: `src/__init__.py`, `src/config.py` (paths, `CRS="EPSG:28191"`, FHI breaks/labels, window 24 h, coverage thresholds, dunum = 1,000 m²); `tests/conftest.py`; add to `requirements.txt` (installed after approval): `scipy`, `pytest`, `mcp`, `streamlit`, `streamlit-folium`, `folium`, `sentence-transformers` (multilingual embeddings), `pypdf` or `pymupdf`, `pyyaml`, no LLM SDK (Ollama is called over local HTTP, C2).
 - Files: new `src/config.py`, `tests/conftest.py`; modify `requirements.txt`.
 - Outputs: package skeleton; updated requirements.
 - Outcome: both machines can run every later step without surprises.
@@ -278,9 +278,9 @@ Phase 0 Foundation ─► Phase 1 Base data ─► Phase 2 Runoff module ─► 
 
 **9.1 Agent loop (LLM ↔ MCP)** — Owner: Z · Hours: 7 · Priority: E
 - Objective: turn Arabic questions into tool calls and short Arabic answers.
-- Inputs: MCP server; LLM chosen at this step (free choice, paid API acceptable; recommendation given when we reach it).
+- Inputs: MCP server; local LLM through Ollama (professor's oral requirement, 16 Dec 2026), chosen by measurement (`docs/MODEL_EVALUATION.md`).
 - Tasks: `assistant/agent.py`: MCP client (stdio) + LLM with tool calling; system prompt rules: answer in Arabic, state units/CRS/sources/dates, use "screening / runoff generated within" wording, **ask one focused question when the place or distance method is ambiguous**, report limitations and missing data; keeps the study area and parameters across follow-ups; returns `{answer_text, map_layers (GeoJSON), table, tool_trace}`. Interface contract agreed with Basmala on Mon.
-- Files: new `assistant/agent.py`, `assistant/prompts.py`, `tests/test_agent_smoke.py`.
+- Files: new `assistant/` (see `docs/AGENT_ARCHITECTURE.md`), `tests/test_assistant_units.py`, `tests/test_assistant_agent.py`, `benchmark/`.
 - Outcome: natural-language access to the analysis with traceable tool use.
 - Validation/completion: [ ] 5 smoke queries choose the expected tools [ ] ambiguous query → clarifying question [ ] follow-up keeps the study area.
 

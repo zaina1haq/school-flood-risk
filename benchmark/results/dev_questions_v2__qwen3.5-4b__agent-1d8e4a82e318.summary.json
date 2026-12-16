@@ -1,0 +1,107 @@
+{
+ "questions": "development set v2",
+ "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "model": "qwen3.5:4b",
+ "model_info": {
+  "provider": "ollama",
+  "model": "qwen3.5:4b",
+  "capabilities": [
+   "completion",
+   "vision",
+   "tools",
+   "thinking"
+  ],
+  "family": "qwen35",
+  "parameter_size": "4.2B",
+  "quantization_level": "Q4_K_M"
+ },
+ "agent_code": "1d8e4a82e318",
+ "harness": "f1caea20c090",
+ "settings": {
+  "num_ctx": 12288,
+  "num_predict": 500,
+  "temperature": 0.0,
+  "think": false,
+  "num_gpu": 99
+ },
+ "start": {
+  "at": "2026-12-16T21:58:50+02:00",
+  "cold_start_s": 5.4,
+  "warm_prompt": {
+   "seconds": 2.12,
+   "load_s": 0.01,
+   "prompt_tokens": 6701,
+   "prompt_s": 0.8,
+   "output_tokens": 46,
+   "output_s": 1.26,
+   "done_reason": "stop"
+  },
+  "error": null,
+  "loaded": [
+   {
+    "model": "qwen3.5:4b",
+    "size_mib": 3259,
+    "vram_mib": 3259,
+    "gpu_share": 1.0,
+    "context": 12288,
+    "digest": "d8b0f5e9760c"
+   }
+  ],
+  "num_gpu_used": 99,
+  "before_loading": {
+   "vram_mib": 3917,
+   "gpu_pct": 0,
+   "ram_free_mib": 1512,
+   "cpu_pct": null
+  }
+ },
+ "cases": 4,
+ "unassisted": 4,
+ "unassisted_clean": 4,
+ "assisted_passed": 4,
+ "rescued_by_agent": [],
+ "failed": [],
+ "dimensions": {
+  "tool": "20.0/20",
+  "args": "20.0/20",
+  "grounded": "20.0/20",
+  "context": "10.0/10",
+  "arabic": "10.0/10",
+  "stability": "5.0/5"
+ },
+ "total_100": 100.0,
+ "first_try": {
+  "tool": 1.0,
+  "args": 1.0
+ },
+ "after_checks": {
+  "tool": 1.0,
+  "args": 1.0
+ },
+ "agent_help": {
+  "asked_again_for_a_tool": 0,
+  "tool_choice_from_labels": 0,
+  "agent_made_the_call": 0,
+  "asked_for_citations": 0,
+  "empty_reply": 0
+ },
+ "rejected_calls": 0,
+ "cases_with_repaired_arguments": 0,
+ "sentences": 16,
+ "sentences_removed": 0,
+ "errors": [],
+ "latency_s": {
+  "mean": 17.3,
+  "median": 16.0,
+  "p90": 27.2,
+  "max": 27.2,
+  "answers": 6
+ },
+ "generation_tokens_per_s": 35.5,
+ "machine": {
+  "vram_max_mib": 3917,
+  "ram_free_min_mib": 979,
+  "gpu_pct_mean": 92,
+  "cpu_pct_mean": 22
+ }
+}
