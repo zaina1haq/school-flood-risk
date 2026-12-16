@@ -1,0 +1,133 @@
+# Setup guide: running the backend on a new machine (AUD2-F11)
+
+Written 15 Dec 2026, after the independent-audit follow-up (Checkpoint 2). It covers the parts of the project that **already exist**:
+- the data pipeline;
+- the RAG index;
+- the 13-tool MCP server;
+- the forecast refresh;
+- the regression tests.
+
+The AI agent (Step 9.1) and the integrated UI do **not** exist yet on this branch; their sections at the end are placeholders. All commands run from the project folder. Windows commands are shown; on Linux/macOS use `.venv/bin/python` instead of `.venv\Scripts\python`.
+
+## 1. Python and the virtual environment
+
+- Python **3.13** (tested with 3.13.1 on Windows 11).
+- Create the environment and install the pinned dependencies:
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+`requirements.txt` pins every package, including `mcp==2.3.0`, `fastembed==0.9.1`, `platformdirs==4.14.9`, `openpyxl==3.1.5` and the GIS stack (rasterio, geopandas, pyproj). Do not upgrade packages individually: the tests are calibrated on these versions.
+
+## 2. Data layout and the private data handoff
+
+Data is **not in Git**. It comes from two places:
+
+| Part | Where it comes from | Goes to |
+| --- | --- | --- |
+| FHI and S rasters (`wb_fhi.tif`, `wb_S.tif`), COD-AB boundaries | the project's raw data (Zaina) | `data/raw/wb_FHI/`, `data/raw/boundaries/` |
+| Schools, PCBS raw files, processed school/PCBS layers, RAG corpus and index | the handoff ZIP `school-flood-risk-data_H6-H7-H8.zip` (Basmala, private; not committed) | unzip at the project root: it creates `data/raw/...`, `data/processed/...`, `rag/corpus/`, `rag/index/` |
+| Forecast archive, rain/runoff bundles, pointer | produced on the machine by the refresh (§6) | `data/external/openmeteo/`, `data/processed/rain/`, `data/processed/runoff/` |
+
+- The ZIP contains `README_DATA.md` and `DATA_MANIFEST.csv`; check the files against the manifest after unzipping.
+- `data/README.md` describes every folder.
+- **Never commit** anything from the following:
+  - `data/`;
+  - `rag/corpus/` PDFs or `rag/index/`;
+  - model caches;
+  - the ZIP;
+  - course PDFs;
+  - generated scheduling XML.
+
+  `.gitignore` already excludes them.
+
+**Missing data behaviour:** tools whose data is absent answer with the structured error `data_unavailable` (a project-relative path, never a home path). They never answer "no flood". Tests that need missing rasters are skipped with the reason "data missing" (marker `data`).
+
+## 3. Derived layers (only when rebuilding from raw data)
+
+The handoff ZIP already contains the processed outputs. Rebuild only if the raw inputs changed:
+
+```
+.venv\Scripts\python scripts\make_fhi_class_raster.py        # FHI classes 1-5 for QGIS (breaks 3.77/4.63/5.13/5.65)
+.venv\Scripts\python scripts\download_pcbs_hub.py            # PCBS hub layers (internet)
+.venv\Scripts\python scripts\import_pcbs.py                  # PCBS indicators + geography crosswalk
+.venv\Scripts\python scripts\build_gazetteer.py              # local gazetteer for search_places
+```
+
+PCBS geography is used as published (no redefinition). The PCBS import and the gazetteer are Basmala's and Zaina's respectively; see `docs/DATA_SOURCES.md`.
+
+## 4. RAG corpus, index and the embedding model
+
+1. **Corpus and index.** They come with the handoff ZIP. To rebuild them (Basmala's procedure; thresholds unchanged):
+
+   ```
+   .venv\Scripts\python scripts\download_rag_corpus.py
+   .venv\Scripts\python scripts\build_rag_index.py
+   ```
+
+2. **Embedding model (once per machine, internet needed once):**
+
+   ```
+   .venv\Scripts\python scripts\provision_rag_model.py           # downloads if missing, then checks offline
+   .venv\Scripts\python scripts\provision_rag_model.py --check   # offline check only; exit 0 = OK
+   ```
+
+3. **Where the model lives (`src/model_cache.py`).** The first match wins:
+   1. `SFR_MODEL_CACHE`;
+   2. `FASTEMBED_CACHE_PATH`;
+   3. the platform user cache folder (`%LOCALAPPDATA%\fastembed_cache` on Windows).
+
+   To use one shared folder, set `SFR_MODEL_CACHE` permanently for the user before provisioning.
+
+4. **Offline operation.** Document search never downloads during a request (`local_files_only`). A missing model gives `data_unavailable` with the provisioning hint; the other 12 tools are unaffected.
+
+## 5. MCP server
+
+```
+.venv\Scripts\python -m mcp_server.server        # stdio transport, 13 read-only tools
+```
+
+**Client contract (required for any MCP client, including the future agent):** pass `env=src.model_cache.client_env()` to the stdio client. This forwards `SFR_MODEL_CACHE` = the folder resolved by the client process, plus `HF_HUB_OFFLINE=1`.
+
+The MCP stdio client gives the server only a reduced environment. A server started without the forwarded folder falls back to *its own* platform default. That default may be different or empty for another account, a sandbox or a service, which is exactly what the independent audit observed.
+
+For an interactive check, use the MCP Inspector (`npx @modelcontextprotocol/inspector .venv\Scripts\python -m mcp_server.server`). Set `SFR_MODEL_CACHE` in its environment panel.
+
+## 6. Forecast refresh
+
+```
+.venv\Scripts\python scripts\refresh_forecast.py               # needs internet (Open-Meteo, ECMWF IFS)
+```
+
+- **Behaviour.** It publishes tomorrow's (Asia/Hebron) forecast bundle transactionally, or reports why not. Exit codes are listed in the script header.
+- **Damaged bundles.** They are repaired from the archived download or quarantined, and never served (see `docs/FORECAST_REFRESH.md`).
+- **Offline.** The refresh reports `kept_existing` or `no_forecast_available`. An archived run is never presented as tomorrow's forecast.
+
+**Scheduling: NOT INSTALLED.** `scripts\scheduling\install_refresh_task.ps1` only prints a proposed hourly Windows task unless it is run with `-Install`. Installing it needs Zaina's separate approval, after the recovery corrections are verified. Until then, run the refresh manually before a demo.
+
+## 7. Regression tests
+
+```
+.venv\Scripts\python -m pytest -q
+```
+
+**Prerequisites for a full pass:**
+- the private data of §2;
+- the RAG index;
+- the embedding model provisioned in the folder this process resolves (§4).
+
+Without the model, the in-process RAG tests fail. This is deliberate: retrieval cannot be verified without the model.
+
+**Deployment-only check:** the test marked `deployment` checks that a client forwarding *nothing* still works. It runs only when the model is at the platform default of the account running the tests. Otherwise it is skipped with an explicit "DEPLOYMENT PREREQUISITE ABSENT" reason, which must be reported. It is not part of the client contract.
+
+Results are environment-dependent. Report them as collected / passed / failed / skipped / warnings, together with the environment.
+
+## 8. To be completed after Step 9.1 and UI integration (placeholders)
+
+- **8.1 AI agent:** LLM provider and credentials, how to start the agent, how it starts the MCP server with `client_env()`. *(Pending: provider not yet chosen.)*
+- **8.2 Integrated UI (Basmala):** how to start the Streamlit app against the agent; H9 contract version. *(Pending: H9 agreement; Basmala's UI branch is separate and not merged.)*
+- **8.3 Acceptance testing:** the Arabic acceptance questions and how to run them. *(Pending: joint.)*
+- **8.4 Scheduling installation:** after approval. *(Pending.)*

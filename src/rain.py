@@ -107,13 +107,13 @@ def _get_json(session, url, params=None, tries=4, sleep=time.sleep):
     raise RuntimeError(f"Open-Meteo unavailable after {tries} tries: {url}")
 
 
-def model_run_info(session=None) -> dict:
+def model_run_info(session=None, sleep=time.sleep) -> dict:
     """Latest ECMWF IFS run on Open-Meteo.
 
     Read from the model's meta.json: the same file the official "Model Updates" page
     (https://open-meteo.com/en/docs/model-updates) loads to show each model's update times.
     """
-    meta = _get_json(session or requests.Session(), config.RAIN_META_URL)
+    meta = _get_json(session or requests.Session(), config.RAIN_META_URL, sleep=sleep)
     return {"init_utc": _fmt(_utc(meta["last_run_initialisation_time"])),
             "available_utc": _fmt(_utc(meta["last_run_availability_time"])),
             "update_interval_h": int(meta.get("update_interval_seconds", 21600)) // 3600,
@@ -133,14 +133,16 @@ def tomorrow_local(request_time: datetime) -> date:
     return request_time.astimezone(LOCAL_TZ).date() + timedelta(days=1)
 
 
-def local_day_window(day: date) -> tuple[datetime, datetime]:
+def local_day_window(day: date, tz=None) -> tuple[datetime, datetime]:
     """(start, end] in UTC of the local calendar day `day`: local 00:00 to the next local 00:00.
 
-    The official tz rules give 23 h or 25 h on daylight-saving change days.
+    The official tz rules give 23 h or 25 h on daylight-saving change days. `tz` defaults to the
+    project time zone (Asia/Hebron); `src.forecast_bundle` passes the zone a bundle declares (AUD3-F01).
     """
+    tz = tz or LOCAL_TZ
     midnight = datetime.min.time()
-    start = datetime.combine(day, midnight, tzinfo=LOCAL_TZ).astimezone(timezone.utc)
-    end = datetime.combine(day + timedelta(days=1), midnight, tzinfo=LOCAL_TZ).astimezone(timezone.utc)
+    start = datetime.combine(day, midnight, tzinfo=tz).astimezone(timezone.utc)
+    end = datetime.combine(day + timedelta(days=1), midnight, tzinfo=tz).astimezone(timezone.utc)
     return start, end
 
 
@@ -231,14 +233,48 @@ def fetch_run(lattice: pd.DataFrame, day: date | None = None, archive=config.RAI
 
 # --- 3. Rebuild from the archive (offline) -----------------------------------
 
+def window_problem(times, values, start: datetime, end: datetime) -> str | None:
+    """Why the hourly series cannot give the window total, or None if it can (finding F03, 15 Dec).
+
+    The window (start, end] uses the stamps start+1h, start+2h, ..., end (precipitation stamped T
+    is the total of the PRECEDING hour, T-1h..T). Because start and end are the UTC times of two
+    local midnights, the expected list has 23, 24 or 25 stamps on daylight-saving days by itself.
+    The series must contain EXACTLY these stamps, each once, with a finite value >= 0. Counting
+    stamps is not enough: a duplicated stamp could hide a missing hour.
+    """
+    if len(times) != len(values):
+        return "times and values differ in length"
+    try:
+        t = pd.to_datetime(pd.Series(list(times)), format="%Y-%m-%dT%H:%M")
+    except (ValueError, TypeError):
+        return "a time stamp cannot be read"
+    if t.isna().any():
+        return "a time stamp is missing"
+    t = t.dt.tz_localize("UTC")
+    if t.duplicated().any():
+        return "duplicate time stamps"
+    expected = pd.date_range(start + timedelta(hours=1), end, freq="h")
+    sel = ((t > start) & (t <= end)).to_numpy()
+    got = pd.DatetimeIndex(t[sel]).sort_values()
+    if len(got) != len(expected) or not (got == expected).all():
+        missing = len(expected.difference(got))
+        extra = len(got.difference(expected))
+        return f"window stamps differ from the expected hourly stamps ({missing} missing, {extra} unexpected)"
+    v = pd.to_numeric(pd.Series(list(values), dtype="object"), errors="coerce").to_numpy(dtype="float64")[sel]
+    if not np.isfinite(v).all():
+        return "missing or non-numeric value in the window"
+    if (v < 0).any():
+        return "negative precipitation in the window"
+    return None
+
+
 def window_sum(times, values, start: datetime, end: datetime) -> float:
-    """Sum of hourly values stamped in (start, end]. NaN if any hour is missing."""
-    t = pd.to_datetime(pd.Series(times)).dt.tz_localize("UTC")
-    v = pd.to_numeric(pd.Series(values, dtype="object"), errors="coerce")
-    sel = (t > start) & (t <= end)
-    expected = int((end - start) / timedelta(hours=1))
-    if sel.sum() != expected or v[sel].isna().any():
+    """Sum of hourly values stamped in (start, end]. NaN unless the series passes `window_problem`."""
+    if window_problem(times, values, start, end) is not None:
         return float("nan")
+    t = pd.to_datetime(pd.Series(list(times)), format="%Y-%m-%dT%H:%M").dt.tz_localize("UTC")
+    sel = ((t > start) & (t <= end)).to_numpy()
+    v = pd.to_numeric(pd.Series(list(values), dtype="object"), errors="coerce").to_numpy(dtype="float64")
     return float(v[sel].sum())
 
 
@@ -286,11 +322,13 @@ def assign_nearest(points: pd.DataFrame, S):
     return ids, dist
 
 
-def build_rain(run_dir, S, out_dir=config.RAIN_OUT) -> dict:
+def build_rain(run_dir, S, out_dir=config.RAIN_OUT, extra_tags: dict | None = None) -> dict:
     """Offline: archived run -> R raster, point-ID raster, points CSV, metadata.
 
     Refuses to overwrite an existing output that came from a DIFFERENT archived run
     (rebuilding the same run gives identical files, so that is allowed).
+    `extra_tags` (15 Dec, AUD2-F05) adds provenance fields such as `bundle_schema` and `archive_run`
+    to the metadata of R and of the point-ID raster; values and method are unchanged.
     """
     points, manifest = load_points(run_dir)
     ids, dist = assign_nearest(points, S)
@@ -309,17 +347,20 @@ def build_rain(run_dir, S, out_dir=config.RAIN_OUT) -> dict:
     if old.exists() and json.loads(old.read_text(encoding="utf-8")).get("run_id") != manifest["run_id"]:
         raise FileExistsError(f"{old.name} was built from another archived run; not overwritten")
     used = np.unique(ids[ok]).astype(int)
+    vals = R[np.isfinite(R)]      # AUD2-F12: statistics only of valid cells (a partial download may leave none)
     tags = {"run_id": manifest["run_id"], "model": manifest["model"],
             "init_utc": manifest["init_utc"], "window_start_utc": manifest["window_start_utc"],
             "window_end_utc": manifest["window_end_utc"], "window_hours": manifest["window_hours"],
             **{k: manifest[k] for k in ("window_local_date", "timezone", "window_start_local",
                                         "window_end_local") if k in manifest},
             "attribution": manifest["attribution"], "S_source": config.S_PATH.name,
-            "method": "nearest model grid point, values preserved (T8)"}
+            "method": "nearest model grid point, values preserved (T8)", **(extra_tags or {})}
     summary = {"n_model_points": int(len(points)), "n_points_used": int(len(used)),
                "max_assign_distance_km": round(float(dist.max()) / 1000, 2),
-               "R_min_mm": float(np.nanmin(R)), "R_mean_mm": round(float(np.nanmean(R)), 3),
-               "R_max_mm": float(np.nanmax(R)), "valid_cells": int(ok.sum()),
+               "R_min_mm": float(vals.min()) if vals.size else None,
+               "R_mean_mm": round(float(vals.mean()), 3) if vals.size else None,
+               "R_max_mm": float(vals.max()) if vals.size else None, "valid_cells": int(ok.sum()),
+               "valid_rain_cells": int(vals.size),
                "points_with_missing_hours": int(points.R_mm.isna().sum())}
     write_raster(out_dir / f"{stem}.tif", R, {**tags, "variable": "R forecast rainfall", **summary})
     write_raster(out_dir / f"{stem}_pointid.tif", ids,

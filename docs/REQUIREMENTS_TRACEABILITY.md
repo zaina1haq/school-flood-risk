@@ -1,0 +1,113 @@
+# Requirements traceability matrix
+
+**Created:** 2026-12-14 (Asia/Hebron) · **Approved by Zaina:** 2026-12-14 (revised plan, decisions G1, G2, geographic search, settlements, Step 8.2)
+**Sources:** the course brief `docs/course/Palestine_GIS_MCP_RAG_PCBS_Project_EN.pdf` ("the brief"), `docs/course/Integrated_GIS_Planning_Questions_EN.pdf` ("the integrated questions"), `docs/PLAN.md` (M1–M9), `docs/TEAM_DECISIONS_2026-12-11.md`, `docs/METHODOLOGY.md`, `docs/PROGRESS_REVIEW.md`, `docs/QGIS_VALIDATION.md`, `src/`.
+
+**How to read this file**
+- **Type:** **M** = mandatory (brief: implementation requirements, acceptance testing, deliverables) · **R** = required in practice (the acceptance tests check it) · **I** = illustrative example from the Ramallah land-use pilot · **O** = optional.
+- **Status:** ✅ done · ◐ partly done · ☐ not started. ⚠ = the adaptation is uncertain and is explained in the gap table.
+- **Owner:** Z = Zaina, B = Basmala.
+- The status column is updated at the end of each phase (last update: see the bottom of the file).
+
+## 1. Core system (brief: overview, implementation requirements 1–5)
+
+| ID | Requirement (brief, shortened) | Our adaptation | Status | Owner | Stage | Component | Acceptance / evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| M2a | Read-only MCP server | Read-only server that wraps the validated `src/` functions; tools never write data | ✅ 13 tools, read-only: Part A 14 Dec, Part B 15 Dec (real client in-process + stdio, Inspector CLI; graphical Inspector not opened) | Z | 8.1 A/B | `mcp_server/`, `docs/MCP_PART_B.md` | tools callable through a real MCP client and in MCP Inspector |
+| M2b | Tools for layer discovery | `list_layers`, `describe_layer` over the catalogue | ✅ 15 Dec (15 layers incl. gazetteer; local availability; forecast runs with freshness) | Z (tool), B (catalogue) | 7.2 → 8.1 B | catalogue + 2 tools | every layer a tool uses is listed with source, coverage, fields, date, CRS, licence |
+| M2c | Study-area selection by place name, point, drawn boundary | `search_places` (local gazetteer) + `resolve_study_area` | ✅ (14 Dec) | Z | 8.1 A | `mcp_server/gazetteer.py`, `areas.py` | Arabic/English names, points and polygons resolve; ambiguous → candidates; outside coverage → flagged; a named point is never turned into an area without an explicit radius |
+| M2d | Point / feature queries | `point_query` (any cell); `school_profile` (one school, Part B) | ✅ `point_query` (14 Dec); `school_profile` (15 Dec, two-part card T13) | Z | A / B | tools | NBL-1145 values = QGIS §3/§4/§8 |
+| M2e | Distance searches | `schools_near`: straight-line distances in EPSG:28191 | ✅ (14 Dec) | Z | A | tool | distances ± 1 m against an independent calculation |
+| M2f | Polygon intersections | (1) FHI / runoff cells inside a study area (`area_by_class`); (2) schools inside an area (`schools_in_area`, Part B); (3) governorates touched by an area (`resolve_study_area`); (4) area within / beyond X m of schools (G1, `area_by_class`) | ✅ (1) (3) (4) 14 Dec; (2) `schools_in_area` 15 Dec | Z | A (1, 3, 4) / B (2) | tools | Nablus 60,507 cells = QGIS §7; school counts = QGIS select by location |
+| M2g | Area calculation | m², dunums, km², % of the area with data, area without data / outside the grid | ✅ (14 Dec; denominators named and area outside the grid added 15 Dec, F05) | Z | A | `area_by_class`, `runoff_scenario`, `resolve_study_area` | Nablus class cells 0 / 1,505 / 14,380 / 34,777 / 9,845; edge square 9 km² drawn, 4.98 km² outside the grid |
+| M2h | Aggregation | group schools by directorate, FHI class, `runoff_status`; by locality only where a locality code exists (⚠ G4) | ✅ 15 Dec (`group_by` fhi_class / runoff_status / directorate / authority / locality = PCBS polygon) | Z | B | `aggregate` | counts = screening table; classes 189 / 100 / 33 / 1 (tested) |
+| M2i | Document retrieval | `search_documents` (RAG) | ✅ 15 Dec (citations; no-match → `no_results`); model cache resolved explicitly, offline in the stdio subprocess (AUD2-F01, 15 Dec) | B (index), Z (tool) | 7.1 → B | `src/rag.py` | right document and page in the top 3 for 8 of 10 test questions |
+| M2j | Structured results with units, sources, geometries | one response format: `simple` + `technical` blocks, units, field descriptions (English + Arabic), sources, CRS, forecast freshness, limitations, disclaimer, GeoJSON (WGS84) | ✅ for the 6 Part A tools | Z | A (defined), all tools | `mcp_server/responses.py`, `glossary.py` | a test checks the format of every tool result |
+| M1a | Layer catalogue (name, source, coverage, fields, version/date, query capability) | `catalogue/layers.yaml` | ☐ | B | 7.2 | YAML | loads in a test; covers all layers |
+| M1b | Documents indexed with document and page per passage | RAG passages carry document, page, section | ☐ | B | 7.1 | index | page numbers checked against the PDFs |
+| M3a | Arabic chat-and-map interface | Streamlit, right-to-left Arabic, Leaflet map | ☐ | B | 9.2 | `app/` | runs; Arabic layout |
+| M3b | Written queries **and** map selections | type a place (local autocomplete from `search_places`), click a point, draw a polygon | ☐ (tool side ready in Part A) | B (UI), Z (agent, tools) | 8.1 A, 9.1–9.2 | UI + tools | the selection reaches the tools |
+| M3c | Short answer + interactive map + table when requested | agent returns `{text, layers, table, trace}` (H9 contract) | ☐ | Z / B | 9.x | agent, UI | all three parts shown |
+| M3d | Ask a focused question when the place or distance method is ambiguous | tools return `ambiguous_place` (with candidates), `needs_radius`, `invalid_input`; the agent turns them into one question | ◐ tool signals ✅ (14 Dec); agent ☐ | Z | A (signals), 9.1 (asking) | tools, agent | acceptance cases pass |
+| M4 | Start-set capabilities (land-use lookup, areas and %, nearby schools, areas beyond a school buffer, explaining designations) | FHI + runoff at a point; class areas and %; schools near a site; FHI / runoff area within / beyond X m of schools (G1); explaining classes and methods with citations (RAG) | ◐ tools ✅; explanations with citations (RAG) ☐ | Z / B | A, B, 7.1 | tools | each capability covered by at least one acceptance query |
+| M5 | PCBS indicator tool (indicator, geography, period → value, unit, link, data type; match by code or verified crosswalk; flag incompatible geographies) | tidy PCBS table + `crosswalk_geography.csv`; returns published geography and period; drawn areas → "published at governorate / locality level"; governorate enrolment is **never distributed among schools** | ✅ 15 Dec (`pcbs_indicator`; `incompatible_geography`; official PCBS citations) | B (data), Z (tool) | 6.1 → 8.1 B | `src/pcbs.py`, `pcbs_indicator` | 5 values checked against PCBS; incompatible-geography test |
+| M6 | RAG over a small document collection with document and page citations | Shadeed 2010 / 2019 / 2023, NRCS NEH 630 Ch. 10, methodology; school flood-safety guidance if an authoritative document is found (⚠ G9) | ☐ | B | 7.1 | `rag/` | citations verified; off-topic → "no matching passage" |
+| M9 | OSM: dated extract, credit in the interface, one facility per school | OSM snapshot of 2 Dec, de-duplicated (231 schools), comparison only (T6) | ✅ data, ☐ credit | B | 9.2 | UI footer | credit visible |
+| R-F | Follow-ups keep study area, distance, layers | stateless tools echo their normalised inputs (`query` block); the agent keeps the context | ◐ echo ✅ (`area_normalized`, `location_normalized`); agent ☐ | Z | A, 9.1 | agent state | "change to 800 m" re-runs with the same area |
+| R-D | One pilot area; confirm access, coverage, fields, version and reuse before use | Nablus Governorate; every layer in `DATA_SOURCES.md` | ✅ | Both | done | docs | ✅ |
+| R-G | Report published geography, period, units, data type; explain when a smaller area needs finer data; show totals beside buffer results | PCBS tool and agent rules | ☐ | B / Z | 6.1, 9.1 | PCBS tool, prompts | PCBS acceptance queries |
+| R-C | Suitable CRS for distances and areas; state the units | EPSG:28191 everywhere; units in every result | ✅ (core and Part A tools) | Z | A | everywhere | QGIS-matched values |
+| R-T | Forecast must be tomorrow's, updated automatically (team requirement, 14 Dec) | Part A: forecast pointer, run discovery, freshness, cache reload, archived/missing handling; shared R / Q bundle validator (15 Dec, F01); Step 8.2: automatic `refresh()` | ✅ Part A (pointer, discovery, freshness, cache reload, archived / missing; R and Q of different days or runs refused, 15 Dec); 8.2 `refresh()` ✅ 15 Dec (staging, checks, cache, lock; real refresh published the 16 Dec forecast on 15 Dec); stabilization 15 Dec: completion manifest = commit point, rollback + quarantine recovery, mandatory provenance `bundle_schema 2`, pointer contract, freshness facts (model run, published time, age, provider check, last refresh) ✅; scheduling on a machine ☐ (proposal ready, not installed) | Z | A (prepared), 8.2 | `mcp_server/data.py`, `src/refresh.py`, `scripts/refresh_forecast.py` | an archived forecast is never returned as tomorrow's |
+| R-U | Usable by non-technical users (team requirement, 13–14 Dec) | `simple` / `technical` blocks, bilingual glossary, plain field descriptions, consistent errors | ◐ tools ✅ (simple / technical, glossary, bilingual errors); UI ☐ | Z (tools), B (UI) | A, 9.x | `responses.py`, `glossary.py` | acceptance rubric "limitation clarity" |
+
+## 2. Acceptance testing and deliverables
+
+| ID | Requirement | Adaptation | Status | Owner | Stage | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| M7a | 20–30 Arabic queries: direct, follow-up, incomplete data | 25–30 queries in the categories of §4 | ☐ | B (queries, PCBS, citations), Z (spatial) | 10.1 | `tests/acceptance/queries_ar.csv` |
+| M7b | Compare features, areas, distances with QGIS references | QGIS project ✅ (13 Dec); reference exports ☐ | ◐ | Z | 10.1 | `tests/acceptance/reference/` |
+| M7c | Verify citations; check PCBS lookups, joins, rates | page checks; PCBS values | ☐ | B | 10.1 | checklist |
+| M7d | Measure tool selection, spatial accuracy, citation accuracy, clarity of limitations | `run_acceptance.py` scores | ☐ | Both | 10.2 | `verification_results.csv`, `ACCEPTANCE_REPORT.md` |
+| M7e | Mandatory edge cases: site outside coverage, search with no mapped results, unavailable data service, designation with no matching passage | point in Jericho/Gaza; nothing within the distance; Open-Meteo down → archived run labelled, never as tomorrow's; off-topic question | ◐ tool signals ✅ (`outside_coverage`, `no_results`, `no_forecast`); acceptance cases ☐ | Both | 10.x | 4 passing cases |
+| M8-1 | MCP server and tool source | — | ✅ Part A + Part B (13 tools) | Z | 8.1 | repository + `docs/MCP_TOOLS.md` |
+| M8-2 | RAG document index | — | ☐ | B | 7.1 | `rag/index/` |
+| M8-3 | PCBS data import + geography crosswalk | — | ☐ | B | 6.1 | import script, `crosswalk_geography.csv` |
+| M8-4 | Working chat-and-map prototype | — | ☐ | Z + B | 9.x | demo |
+| M8-5 | Setup guide documenting data sources and inputs | README + `DATA_SOURCES.md` | ◐ | Z (+B) | 11.1 | README |
+| M8-6 | Test set with verification results | — | ☐ | Both | 10.x | CSV + report |
+
+## 3. Illustrative and optional items of the brief
+
+| Brief item | Type | Our equivalent or decision |
+| --- | --- | --- |
+| Q1 land use at a point | I | `point_query` (FHI class + modelled runoff) |
+| Q2–Q4 categories in a boundary; area and %; a site spanning several designations | I | `area_by_class` with class polygons for the map (G2) |
+| Q5 three largest green-space polygons | I/O | largest connected patches of one class come with the G2 polygons (optional output) |
+| Q6 parcels, Q7 road corridors, Q11–Q14 roads and buildings, Q13 routing, Q16 footprints | O | not in scope (no data; T15 excludes routing) → future work |
+| Q8 schools within 500 m | I → core | `schools_near` |
+| Q9–Q10 clinics, parks | O | not in scope |
+| Q15 / Q17 areas beyond school buffers | I | G1 in `area_by_class` (within / beyond X m of schools) |
+| Q18–Q19 meaning of a designation | I → core | meaning of an FHI class, the runoff method and limitations, with citations (RAG) |
+| Q20 neighbourhood summary → zoom to features | I ⚠ | governorate → directorate → school list → school card (no neighbourhood boundaries; locality polygons only if the PCBS layer is verified, G5) |
+| Q21–Q25 PCBS population, growth, age, housing, schools per 1,000 residents | I | locality projections for Nablus localities, enrolment by governorate; schools per 1,000 only for localities with a verified PCBS code (⚠ G4) |
+| Q26 governorate enrolment + a separate school map | I → core | exactly this; the indicator describes the governorate as a whole |
+| Integrated questions 1–6 (siting, walking, clinics, green space, housing, site comparison) | I | domain equivalents, e.g. "Very-high FHI schools in Nablus, tomorrow's modelled runoff, governorate enrolment (PCBS) and what the literature says (RAG)" |
+
+## 4. Acceptance query categories (plan for 10.1)
+
+direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second school") · ambiguous places 2 · incomplete data / NoData 2 · outside coverage 1 · no mapped results 1 · service unavailable 1 · no matching document passage 1 · PCBS lookup / join / rate ≈ 3 · integrated GIS + PCBS + RAG ≈ 2 · scenario mode 1. Scores: tool selection, spatial accuracy (± 1 m, ± 0.5 %), citation accuracy, limitation clarity.
+
+## 5. Gaps found on 14 Dec and how they are handled
+
+| # | Gap | Decision (14 Dec) |
+| --- | --- | --- |
+| G1 | "Areas beyond a school buffer" (start-set item) had no equivalent | **Approved:** `area_by_class` reports FHI / runoff area within and beyond X m of schools; overlapping buffers are merged (each cell counted once); cell-centre rule kept |
+| G2 | Maps need geometries, `area_by_class` returned only numbers | **Approved:** optional class polygons (dissolved cells) with a size limit |
+| G3 | No geocoding / locality search | **Approved:** `search_places` in Part A, local-first, no online geocoder |
+| G4 ⚠ | Aggregation by locality: 230 of 323 schools have no locality code; no locality boundaries | aggregate by directorate, FHI class, `runoff_status`; by locality only where coded or with verified PCBS polygons; no guessed assignment |
+| G5 ⚠ | Summary → drill-down needs locality boundaries | depends on verifying the PCBS locality layer (Basmala); fallback governorate → directorate → schools |
+| G6 | No automatic forecast refresh | **Approved:** Step 8.2 (essential); Part A prepares pointer, freshness, cache reload |
+| G7 | School assessment card not specified | `school_profile` in Part B returns the two-part assessment (T13) |
+| G8 | Comparison of schools / areas | agent calls the tools per item and builds a side-by-side table; never a combined score (T10) |
+| G9 ⚠ | No school flood-safety document in the RAG corpus | Basmala adds one if an authoritative document is found; otherwise "no matching passage" |
+| G10 | Simple / technical format, glossary, agent ↔ UI contract not written down | `docs/MCP_TOOLS.md` (Part A) |
+| G11 | Course briefs not filed; plan counted 11 tools | briefs in `docs/course/`; 13 tools (with `search_places`; `list_layers` and `describe_layer` are two tools — "12" corrected 15 Dec, finding F10.10) |
+
+## Status of Part A components (updated 2026-12-14, end of Part A)
+
+| Gap / item | Status | Evidence |
+| --- | --- | --- |
+| G1 within / beyond X m of schools | ✅ in `area_by_class` **and** `runoff_scenario` | union = independent exact-circle method; within + beyond = whole (`tests/test_mcp_area_tools.py`) |
+| G2 class polygons with a size limit | ✅ (50,000 vertices; whole West Bank → `too_large`) | polygons cover exactly the counted cells |
+| G3 local geographic search | ✅ `search_places` (4,070 places) | `tests/test_mcp_search.py` |
+| G6 forecast refresh | ✅ Part A preparation; `refresh()` (8.2) 15 Dec; transactional publication + recovery and freshness facts (stabilization, 15 Dec); scheduling ☐ (proposal `scripts/scheduling/install_refresh_task.ps1`, not installed) | `tests/test_mcp_data.py`, `tests/test_refresh.py`, `tests/test_pre_agent_stabilization.py`, `docs/FORECAST_REFRESH.md` |
+| Pre-agent stabilization (15 Dec): AUD2-F01–F06, F12, F13 | ✅ implemented, verified and committed (`11d887a`); AUD2-F07–F10 documented for Basmala; 600 / 600 tests (provisioned environment) | `docs/PRE_AGENT_STABILIZATION.md` |
+| Independent-audit follow-up (15 Dec): AUD2-F01 tests, AUD3-F01–F04, archived-run warning, AUD2-F11 | ✅ exact local day window, strict completion manifest, recovery of damaged published bundles, H9 `no_forecast` mapping, MCP client cache contract, setup guide; 656 / 656 tests (provisioned environment) | `docs/PRE_AGENT_STABILIZATION.md` §8, `docs/SETUP_GUIDE.md`, `tests/test_audit_followup.py` |
+| G10 response format, glossary, contract | ✅ `docs/MCP_TOOLS.md` | — |
+| G11 briefs filed, 13 tools | ✅ | `docs/course/`, `docs/PLAN.md` |
+| Stage 4 corrections (15 Dec): F01–F07, F09, F10 | ✅ committed `d6399e0`; F08 ✅ completed 15 Dec (PCBS polygon locations; 416 / 422, Nablus 26 / 26) | `docs/MCP_PART_A_FIXES.md`, `docs/STAGE5_VALIDATION_2026-12-16.md`, `tests/test_forecast_bundle.py`, `tests/test_mcp_stage4_fixes.py`, `tests/test_gazetteer_f08.py` |
+| B5 data verification + Stage 5 regression (15 Dec) | ✅ archive checksums, PCBS / RAG / GIS checks, 453 / 453 tests, real stdio server via MCP Inspector CLI (graphical Inspector not opened) | `docs/STAGE5_VALIDATION_2026-12-16.md` |
+| G4, G7 | ✅ Part B 15 Dec (`aggregate` by PCBS locality polygon; `school_profile` card) | `docs/MCP_PART_B.md` |
+| G5, G8, G9 | ☐ (Basmala / later) | — |
+
+Details: `docs/MCP_PART_A_REVIEW.md` §14. Tests: 303 passed (14 Dec).

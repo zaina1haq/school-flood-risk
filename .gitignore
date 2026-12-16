@@ -238,3 +238,9 @@ START_HERE.md
 rag/corpus/*.pdf
 rag/index/*
 !rag/index/.gitkeep
+
+# Pre-agent stabilization (16 Dec, AUD2-F13): generated live forecast outputs are not tracked.
+# The 12 Dec screening table stays tracked as an acceptance fixture (tests read it).
+results/school_screening_nablus_ecmwf_ifs_*.csv
+!results/school_screening_nablus_ecmwf_ifs_2026121106_for20261212.csv
+scripts/scheduling/*.generated.xml

@@ -236,7 +236,7 @@ Phase 0 Foundation ─► Phase 1 Base data ─► Phase 2 Runoff module ─► 
 
 ### Phase 8 — MCP server (M2, M8-1)
 
-**8.1 Read-only MCP server with 11 tools** — Owner: Z · Hours: 16 · Priority: E
+**8.1 Read-only MCP server with 11 tools (12 since 14 Dec, see the revision below)** — Owner: Z · Hours: 16 (22 since 14 Dec: Part A 13 + Part B 9) · Priority: E
 - Objective: expose the analysis through MCP exactly in the brief's tool categories.
 - Inputs: `src/*` modules, catalogue (7.2), screening table (H6), PCBS (6.1), RAG (7.1). Depends on Phases 4–7 (tools can be built on TEST data first).
 - Tasks — tools (all distances/areas in EPSG:28191; every result has `units`, `sources`, `crs`, `limitations`, and GeoJSON geometry where relevant):
@@ -257,9 +257,22 @@ Phase 0 Foundation ─► Phase 1 Base data ─► Phase 2 Runoff module ─► 
 
 - Unit tests call each tool function directly; check with MCP Inspector.
 - Files: new `mcp_server/server.py`, `mcp_server/tools/*.py`, `tests/test_mcp_tools.py`, `docs/MCP_TOOLS.md` (schemas + examples).
+
+**Revision of 14 Dec (approved by Zaina; details in `docs/REQUIREMENTS_TRACEABILITY.md`):** 13 tools, split in two parts (the table above has 12 rows because `list_layers` and `describe_layer` share one row; count corrected 15 Dec, finding F10.10).
+- **Part A (Z, ≈ 13 h):** `search_places` (new: local gazetteer of governorates, localities and schools, Arabic + English, no online geocoder), `resolve_study_area`, `point_query`, `runoff_scenario`, `area_by_class` (+ G1: area within / beyond X m of schools; + G2: class polygons for the map), `schools_near`. Also: one response format (`simple` / `technical`, units, bilingual field descriptions, sources, freshness, limitations, disclaimer), forecast pointer + cache reload (prepares 8.2), `docs/MCP_TOOLS.md`. Log: `docs/MCP_PART_A_IMPLEMENTATION_LOG.md`; review: `docs/MCP_PART_A_REVIEW.md`. **Corrections of 15 Dec (Stage 4, independent review findings F01–F10):** `docs/MCP_PART_A_FIXES.md` (shared forecast-bundle validator `src/forecast_bundle.py`, also used by `screening_for_run`; exact rain-window stamps; layer-specific coverage; named denominators; all / displayed school summaries; `< 0.001 mm` display; search counts; `internal_error`; F08 data part deferred until the PCBS files are received).
+- **Part B (Z, ≈ 9 h, after H7 / H8 / catalogue):** `school_profile` (two-part assessment card, T13), `schools_in_area` (T14 sorting), `aggregate`, `list_layers` / `describe_layer`, `pcbs_indicator`, `search_documents`.
+- Rainfall input of every runoff tool: `forecast` or a hypothetical `scenario_mm` (0–500 mm: input check only, not a hazard threshold). Static FHI and modelled runoff stay in separate result blocks (T10).
+
 - Outputs: MCP server source, tests, tool documentation.
 - Outcome: every required GIS operation is available to any MCP client — deliverable 1.
-- Validation/completion: [ ] 11 tools callable in Inspector [ ] structured results with units and sources [ ] errors readable (unknown place, outside coverage, no results, service down) [ ] tests green.
+- Validation/completion: [ ] 13 tools callable in Inspector (**Part A: 6 of 6 ✅, 14 Dec**: real MCP client in-process and over stdio, and MCP Inspector 2.19.0 CLI) [x] structured results with units and sources (Part A) [x] errors readable: unknown place, ambiguous place, needs radius, outside coverage, no data, no forecast, no results, too large, data unavailable, internal error (Part A; "service down" is Step 8.2) [x] tests green (303 passed, 14 Dec; 15 Dec after the Stage 4 corrections on `integration-2026-12-15`: 444 collected, 428 passed, 0 failed, 16 skipped — 10 PCBS and 6 RAG tests skipped because their data files have not been received; the baseline stays provisional until they run).
+- **Status 14 Dec:** Part A done (see `docs/MCP_PART_A_REVIEW.md`); Part B not started.
+- **Status 15 Dec:** Part B done: 13 tools callable through a real MCP client (in-process and stdio) and the MCP Inspector CLI (graphical Inspector not opened); 512 tests passed (`docs/MCP_PART_B.md`). Step 8.2 refresh implemented (`docs/FORECAST_REFRESH.md`).
+
+**8.2 Automatic forecast refresh** — Owner: Z · Hours: 4 · Priority: E (added 14 Dec; essential: the website must not depend on running notebooks)
+- `refresh()` (command line, scheduler or app): tomorrow (Asia/Hebron) → latest ECMWF IFS run → skip if already processed → `fetch_run` → `build_rain` → runoff → Basmala's `screening_table` → checks → atomic update of `data/processed/forecast_latest.json`; on failure keep the previous pointer and write a status file; lock against overlapping runs.
+- Depends on: Part A (pointer reading), Basmala's final screening-table columns (`runoff_status`, `window_local_date`, `coverage_250/500`). Scheduler type (Windows Task Scheduler vs. in-app background refresh) decided when the website's hosting is known.
+- Completion: [ ] skip when up to date [ ] API failure keeps the old pointer [ ] incomplete run rejected [ ] one live run for tomorrow [ ] an archived forecast is never returned as tomorrow's.
 
 ### Phase 9 — Assistant and Arabic chat-and-map interface (M3, M8-4)
 

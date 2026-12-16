@@ -65,6 +65,15 @@ RAIN_MAX_LOCATIONS_PER_MIN = 500  # stay under the free limit of 600 calls/min, 
 RAIN_ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0), model ECMWF IFS HRES 9 km"
 RAIN_ARCHIVE = DATA_EXTERNAL / "openmeteo"     # raw JSON + manifest per run
 RAIN_OUT = DATA_PROCESSED / "rain"             # R rasters
+RUNOFF_OUT = DATA_PROCESSED / "runoff"         # Q rasters (forecast runs and TEST scenarios)
+# Pointer to the forecast run the tools should use (written atomically by Step 8.2 `refresh()`;
+# until then the MCP server discovers runs from the metadata files in RAIN_OUT / RUNOFF_OUT).
+FORECAST_POINTER = DATA_PROCESSED / "forecast_latest.json"
+FORECAST_STATUS_NAME = "forecast_refresh_status.json"   # next to the pointer (AUD2-F03): last attempt / success
+
+# --- Geographic search (MCP Part A, `search_places`) -------------------------
+GEONAMES_SNAPSHOT_DIR = DATA_EXTERNAL / "geonames"        # dated GeoNames PS.zip files (CC BY 4.0)
+GAZETTEER_PATH = DATA_PROCESSED / "gazetteer" / "gazetteer.csv"   # built by scripts/build_gazetteer.py
 
 # --- School neighbourhoods I2 (T3, A3, A4) --------------------------------
 I2_RADII_M = (250, 500)

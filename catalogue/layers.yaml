@@ -225,6 +225,28 @@ layers:
     query: [lookup]
     limits: "Values only at their published geography and period; a drawn area is answered as incompatible (src/pcbs.py)."
 
+  - id: gazetteer
+    name_en: Place gazetteer (governorates, localities, schools, populated places)
+    name_ar: دليل أسماء الأماكن
+    kind: table (points and polygons by reference)
+    path: data/processed/gazetteer/gazetteer.csv
+    source: "Built by scripts/build_gazetteer.py from OCHA COD-AB (governorates), Ministry of Education 2015 (schools, localities with PCBS codes), GeoNames (populated places) and the PCBS locality polygons (F08: representative points)"
+    licence: "derived; GeoNames CC BY 4.0; MoE list via HDX; PCBS hub: no licence stated (cited, not redistributed)"
+    coverage: "4,070 places: 17 governorates, 422 MoE localities (416 located: 324 GeoNames points, 92 points inside the PCBS polygon; 6 without a location), 2,359 schools, 1,272 GeoNames places"
+    crs: "EPSG:4326 (lat, lon) and EPSG:28191 (x, y) columns"
+    resolution_m: point
+    fields:
+      place_id: "gov:<COD-AB pcode> / loc:<MoE 6-digit code> / sch:<MoE school code> / gn:<GeoNames id>"
+      kind: "governorate, locality, school, populated_place"
+      geometry_type: "polygon (governorate), named_point, unlocated"
+      location_method: "geonames_point, pcbs_polygon_representative_point (inside the boundary, not the town centre), moe_school_point, codab_polygon"
+      location_check: "for PCBS points: how many of the locality's own schools lie inside its polygon"
+      aliases: "Arabic and English spellings used for search"
+    date: "built 2026-12-16 (F08); build report data/processed/gazetteer/gazetteer.json"
+    static: true
+    query: [lookup, search]
+    limits: "Named places are points, not boundaries: area questions need a distance. No online geocoder; names are matched after normalisation and ambiguous names are returned as candidates."
+
   - id: documents
     name_en: Document index (RAG)
     name_ar: فهرس الوثائق
