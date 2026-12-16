@@ -1,342 +1,605 @@
-"""Mock assistant for building and testing the interface (Step 9.2) before the real one (9.1) is connected.
+"""Test assistant for the interface (Step 9.2) until the real agent (Step 9.1) is connected.
 
-It follows app/contract.py exactly and answers a few kinds of Arabic questions with the project's REAL data,
-using simple keyword rules instead of a language model:
-- a point on the map          -> FHI class, S, Ia at the cell + schools within the radius (default 500 m)
-- a polygon on the map        -> schools inside with FHI class and runoff status + FHI class areas
-- a locality name in the text -> the PCBS locality polygon as the study area (same as a polygon)
-- a school id or "مدرسة" + a selected school -> school profile
-- "سكان" / "عدد المدارس"       -> PCBS indicator (src/pcbs.py)
-- "ما هو / ماذا يعني / لماذا / كيف" -> document passages with page (src/rag.py)
-- "غيّر إلى 800 م" after a point -> same point, new radius (context)
-Anything else gets one clarifying question. It is clearly labelled as a mock in every response.
+It follows the H9 contract (app/contract.py, docs/INTERFACE_CONTRACT.md) and gets every number from the
+project's 13 read-only MCP tools (mcp_server), called in-process. It has no language model: fixed rules turn a
+question and a map selection into tool calls. It never selects forecast files, never picks a radius or a rain
+amount for the user, and never combines the FHI class with runoff. Every answer says that it is this test
+assistant.
+
+The real agent starts the server over stdio with env=src.model_cache.client_env(); in-process calls need no
+client environment.
 """
 from __future__ import annotations
 
+import json
 import re
 import time
-from functools import lru_cache
-
-import numpy as np
-import pandas as pd
 
 from src import config  # noqa: F401  (first: PROJ paths)
 
-import geopandas as gpd  # noqa: E402
-from shapely.geometry import Point, mapping, shape  # noqa: E402
+from mcp_server import server as mcp  # noqa: E402
 
-from app.contract import empty_response  # noqa: E402
-from src.fhi import fhi_label  # noqa: E402
-from src.grid import read_raster  # noqa: E402
+from app.contract import MAX_OPTIONS, MAX_TABLE_ROWS, empty_response  # noqa: E402
 
-MOCK_NOTE = "⚙️ وضع تجريبي: هذه الإجابة من مساعد تجريبي (mock) لاختبار الواجهة، وليست من المساعد النهائي."
-DEFAULT_RADIUS_M = 500
-FHI_AR = {0: "لا توجد بيانات", 1: "منخفض جداً", 2: "منخفض", 3: "متوسط", 4: "مرتفع", 5: "مرتفع جداً"}
-STATUS_AR = {"runoff_at_school": "جريان عند المدرسة", "runoff_nearby": "جريان قريب (ضمن 500 م)",
-             "no_modelled_runoff": "لا جريان في النموذج", "insufficient_data": "بيانات غير كافية"}
-NOT_GUARANTEE = "عدم وجود جريان في النموذج ليس ضماناً للسلامة: لا يوجد توجيه للمياه، والمطر يومي بدون شدة، والتوقع تشغيل واحد بدقة 9 كم."
-SOURCES = {
-    "schools": {"title": "MoE/UNICEF West Bank schools 2015 (HDX)", "url": "https://data.humdata.org/dataset/0306a338-951c-45ec-a9b1-184a0f099d05", "date": "2015"},
-    "fhi": {"title": "Flood Hazard Index, Shadeed (2019)", "url": "https://journals.najah.edu//media/journals/full_texts/1_ErPaXt6.pdf", "date": "2019"},
-    "s": {"title": "Retention S (SCS-CN), Shadeed & Almasri (2010)", "url": "", "date": "2010"},
-    "forecast": {"title": "Open-Meteo, ECMWF IFS HRES 9 km (CC BY 4.0)", "url": "https://open-meteo.com", "date": ""},
-    "localities": {"title": "PCBS, Localities Palestine (Spatial Data Download Hub)", "url": "https://geospatial-file-download-center-pcbs.hub.arcgis.com", "date": "2023-09-05"},
-}
+MOCK_NOTE = ("⚙️ مساعد تجريبي (قواعد ثابتة، بدون نموذج لغوي) يستدعي أدوات MCP الحقيقية — للاختبار فقط "
+             "إلى أن يُربط المساعد النهائي.")
+TOOLS = {name: getattr(mcp, name) for name in mcp.TOOL_NAMES}
 
-
-# ------------------------------------------------------------------ data (read once)
-
-@lru_cache(maxsize=1)
-def _rasters():
-    F, prof = read_raster(config.FHI_PATH)
-    S, _ = read_raster(config.S_PATH)
-    return F, S, prof["transform"]
+# Sentences the contract makes mandatory (H9 §5 item 5).
+NO_RUNOFF_NOT_SAFE = "عدم وجود جريان في النموذج ليس ضماناً للسلامة"
+SCENARIO_LABEL = "سيناريو افتراضي — ليس توقعاً"
+STATUS_AR = {"runoff_at_school": "جريان محسوب عند المدرسة", "runoff_nearby": "جريان محسوب قريباً (ضمن 500 م)",
+             "no_modelled_runoff": "لا جريان محسوب (ليس ضماناً للسلامة)", "insufficient_data": "بيانات غير كافية"}
+CLASS_AR = {"Very low": "منخفضة جداً", "Low": "منخفضة", "Medium": "متوسطة", "High": "مرتفعة", "Very high": "مرتفعة جداً"}
+GROUP_BY = {"fhi_class": ("الفئة", "فئة", "القابلية"), "runoff_status": ("حالة الجريان", "الجريان"),
+            "directorate": ("المديرية", "مديرية"), "authority": ("الجهة", "السلطة", "الإشراف", "الاشراف"),
+            "locality": ("التجمع", "التجمعات", "البلدة", "القرية")}
+RADIUS_OPTIONS = ["ضمن 250 م", "ضمن 500 م", "ضمن 1 كم"]
+STOP = set("""المدارس مدارس مدرسة المدرسة في حول ضمن قرب بالقرب من عند على شو ما ماذا هي هو الوضع وضع خطر فيضان الفيضان
+جريان الجريان بكرة بكرا غدا غداً غدًا سيناريو افتراضي مطر المطر مم ملم ملليمتر متر م كم كيلو كيلومتر عدد حسب لكل توزيع
+أعطني اعطني اعرض اظهر أظهر بدي ابغى وين هل كيف مساحة مساحات فئات القابلية حجم المنطقة هنا غير غيّر إلى الى خلي اجعل
+بدل بدّل آخر اخر توقع التوقع مؤرشف المؤرشف سكان السكان تعداد ضمن لو
+the schools school in near around within of at show me what is are""".split())
+NO_RAIN_TOOLS = ("search_documents", "pcbs_indicator", "list_layers", "describe_layer", "search_places",
+                 "resolve_study_area", "area_by_class")
 
 
-@lru_cache(maxsize=1)
-def _schools() -> gpd.GeoDataFrame:
-    return gpd.read_file(config.SCHOOLS_PRIMARY_PATH, layer="schools").to_crs(config.CRS)
+# ------------------------------------------------------------------ tool calls and trace
+
+def _safe_args(args: dict) -> dict:
+    out = {}
+    for k, v in args.items():
+        if k == "area" and isinstance(v, dict) and v.get("type") == "polygon":
+            out[k] = {"type": "polygon", "geojson": "<polygon from the map>", "crs": v.get("crs")}
+        else:
+            out[k] = v
+    return out
 
 
-@lru_cache(maxsize=1)
-def _screening() -> tuple[pd.DataFrame, str, str]:
-    """Latest forecast screening table (by forecast day) and its run name and day."""
-    runs = sorted(config.RESULTS.glob("school_screening_nablus_ecmwf_ifs_*.csv"))
-    if not runs:
-        return pd.DataFrame(), "", ""
-    tabs = [(pd.read_csv(p, encoding="utf-8-sig", dtype={"window_local_date": str}), p) for p in runs]
-    t, p = max(tabs, key=lambda tp: (str(tp[0]["window_local_date"].iloc[0]), tp[1].name))
-    return t, str(t["run"].iloc[0]), str(t["window_local_date"].iloc[0])
+def _summary(r: dict) -> str:
+    if not r.get("ok"):
+        return f"{r['error']['code']}: {r['error'].get('message_en', '')}"[:200]
+    s = r.get("simple") or {}
+    bits = [f"{k}={s[k]}" for k in ("resolution", "n_schools", "n_passages", "value", "area_km2") if k in s]
+    g = s.get("group") or {}
+    if "schools_found" in g:
+        bits.append(f"schools_found={g['schools_found']}, shown={g['schools_shown']}")
+    if r.get("warnings"):
+        bits.append("warnings: " + ", ".join(r["warnings"]))
+    return "; ".join(bits) or "ok"
 
 
-@lru_cache(maxsize=1)
-def _localities() -> gpd.GeoDataFrame | None:
-    p = config.PCBS_LOCALITIES_PATH
-    return gpd.read_file(p, layer="localities") if p.exists() else None
+def call(trace: list, tool: str, **args) -> dict:
+    t0 = time.time()
+    r = TOOLS[tool](**args)
+    trace.append({"tool": tool, "arguments": _safe_args(args), "status": "ok" if r.get("ok") else r["error"]["code"],
+                  "result_summary": _summary(r), "duration_ms": int((time.time() - t0) * 1000)})
+    return r
 
 
-def _cell(x: float, y: float):
-    r = int(np.floor((config.GRID_TOP - y) / config.CELL_SIZE))
-    c = int(np.floor((x - config.GRID_LEFT) / config.CELL_SIZE))
-    return (r, c) if 0 <= r < config.GRID_HEIGHT and 0 <= c < config.GRID_WIDTH else None
+# ------------------------------------------------------------------ reading the question
+
+def _digits(t: str) -> str:
+    return t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
 
 
-def _to_28191(geom_4326):
-    return gpd.GeoSeries([geom_4326], crs=4326).to_crs(config.CRS).iloc[0]
-
-
-def _fc(gdf: gpd.GeoDataFrame, props: list[str]) -> dict:
-    g = gdf.to_crs(4326)
-    feats = [{"type": "Feature", "geometry": mapping(geom),
-              "properties": {k: (None if pd.isna(v) else (v.item() if hasattr(v, "item") else v))
-                             for k, v in row.items() if k in props}}
-             for geom, (_, row) in zip(g.geometry, g.iterrows())]
-    return {"type": "FeatureCollection", "features": feats}
-
-
-def _trace(tool, args, summary, t0, status="ok"):
-    return {"tool": tool, "arguments": args, "result_summary": summary, "status": status,
-            "duration_ms": int((time.time() - t0) * 1000)}
-
-
-# ------------------------------------------------------------------ text parsing
-
-def _radius(text: str) -> int | None:
-    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(كم|كيلو|km)", text)
+def parse(text: str) -> dict:
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", _digits(text or "")).strip()
+    q: dict = {"text": t}
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(مم|ملم|ملليمتر|mm)(?=\s|$|[؟?.,،)])", t)
     if m:
-        return int(float(m.group(1).replace(",", ".")) * 1000)
-    m = re.search(r"(\d+)\s*(م\b|متر|m\b)", text)
-    return int(m.group(1)) if m else None
-
-
-def _norm(t: str) -> str:
-    t = re.sub(r"[ً-ْـ]", "", str(t))
-    return re.sub("[إأآ]", "ا", t).replace("ة", "ه").replace("ى", "ي").strip()
-
-
-def _locality_in_text(text: str):
-    loc = _localities()
-    if loc is None:
-        return None
-    nab = loc[loc["gov_code"] == "1115"]
-    t = _norm(text)
-    hits = [r for r in nab.itertuples() if _norm(r.name_ar) and re.search(rf"(^|\s|ب|في|ل){re.escape(_norm(r.name_ar))}($|\s|[؟?.,،])", t)]
-    hits += [r for r in nab.itertuples() if r.name_en and r.name_en.lower() in text.lower() and r not in hits]
-    return max(hits, key=lambda r: len(r.name_ar)) if hits else None
-
-
-# ------------------------------------------------------------------ answers
-
-def _point_answer(lon, lat, radius, t0):
-    r = empty_response()
-    pt = _to_28191(Point(lon, lat))
-    cell = _cell(pt.x, pt.y)
-    r["trace"].append(_trace("resolve_study_area", {"point": [lon, lat], "radius_m": radius},
-                             "outside coverage" if cell is None else f"cell row {cell[0]}, col {cell[1]}", t0))
-    if cell is None:
-        r.update(status="ok", text="📍 هذه النقطة **خارج نطاق التغطية** (الضفة الغربية، شبكة 100 م). لا توجد بيانات FHI أو S هنا.",
-                 limitations=["البيانات تغطي الضفة الغربية فقط."])
-        return r
-    F, S, _ = _rasters()
-    fhi, s = F[cell], S[cell]
-    from src.fhi import classify_fhi
-    cls = int(classify_fhi(np.array([fhi]))[0]) if np.isfinite(fhi) else 0
-    sch = _schools()
-    d = sch.distance(pt)
-    near = sch[d <= radius].assign(dist_m=d[d <= radius].round(1)).sort_values("dist_m")
-    scr, run, day = _screening()
-    if len(scr):
-        near = near.merge(scr[["school_id", "runoff_status", "fhi_class_label", "Q_mm"]], on="school_id", how="left")
-    r["trace"].append(_trace("point_query", {"x": round(pt.x, 1), "y": round(pt.y, 1)},
-                             f"FHI {fhi:.2f} class {cls}, S {s:.0f} mm" if np.isfinite(fhi) else "NoData", t0))
-    r["trace"].append(_trace("schools_near", {"radius_m": radius, "source": "moe2015"}, f"{len(near)} schools", t0))
-    s_txt = f"{s:.0f} ملم (Ia = {0.2 * s:.0f} ملم)" if np.isfinite(s) else "لا توجد بيانات"
-    lines = [f"📍 **النقطة المختارة**: مؤشر خطر الفيضان FHI = **{fhi:.2f}** ← الفئة **{FHI_AR[cls]}**." if np.isfinite(fhi)
-             else "📍 **النقطة المختارة**: لا توجد قيمة FHI لهذه الخلية (NoData، لا تُملأ).",
-             f"سعة الاحتفاظ S = {s_txt}.",
-             f"🏫 عدد المدارس ضمن **{radius} م** (مسافة مستقيمة): **{len(near)}**."]
-    if len(near):
-        lines.append("أقربها: " + "، ".join(f"{n} ({dd:.0f} م)" for n, dd in zip(near["name_ar"].head(3), near["dist_m"].head(3))))
-    r["text"] = "\n\n".join(lines)
-    r["layers"] = [
-        {"id": "point", "title_ar": "النقطة المختارة", "kind": "points",
-         "geojson": {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": mapping(Point(lon, lat)),
-                                                                "properties": {"FHI": round(float(fhi), 2) if np.isfinite(fhi) else None}}]},
-         "style": {"color": "#1f2937", "radius": 7}, "popup_fields": ["FHI"]},
-        {"id": "buffer", "title_ar": f"دائرة {radius} م", "kind": "study_area",
-         "geojson": _fc(gpd.GeoDataFrame({"radius_m": [radius]}, geometry=[pt.buffer(radius)], crs=config.CRS), ["radius_m"]),
-         "style": {"color": "#2563eb", "fill_color": "#2563eb", "weight": 2}, "popup_fields": ["radius_m"]},
-    ]
-    if len(near):
-        r["layers"].append({"id": "schools", "title_ar": "المدارس", "kind": "schools",
-                            "geojson": _fc(gpd.GeoDataFrame(near, geometry="geometry", crs=config.CRS),
-                                           ["school_id", "name_ar", "dist_m", "runoff_status", "fhi_class_label"]),
-                            "style": {"color": "#7c3aed", "radius": 6}, "popup_fields": ["school_id", "name_ar", "dist_m", "runoff_status"]})
-        r["table"] = {"title_ar": f"المدارس ضمن {radius} م", "columns": ["school_id", "الاسم", "المسافة (م)", "فئة FHI", "حالة الجريان"],
-                      "rows": [[a, b, c, d if isinstance(d, str) else "", STATUS_AR.get(e, "")] for a, b, c, d, e in
-                               zip(near["school_id"], near["name_ar"], near["dist_m"], near.get("fhi_class_label", [""] * len(near)),
-                                   near.get("runoff_status", [""] * len(near)))],
-                      "units": {"المسافة (م)": "m"}}
-    r["sources"] = [SOURCES["fhi"], SOURCES["s"], SOURCES["schools"]]
-    r["technical"] = {"crs": config.CRS, "distance_method": "straight line between points (EPSG:28191)",
-                      "cell": {"row": cell[0], "col": cell[1]}, "run": run, "window_local_date": day}
-    r["context"] = {"point": [lon, lat], "radius_m": radius}
-    return r
-
-
-def _area_answer(geom_4326, title_ar, t0, extra_source=None):
-    r = empty_response()
-    poly = _to_28191(geom_4326)
-    from rasterio.features import geometry_mask
-    F, S, transform = _rasters()
-    from src.fhi import classify_fhi
-    mask = geometry_mask([mapping(poly)], out_shape=F.shape, transform=transform, invert=True)  # cell centres
-    cls = classify_fhi(F[mask])
-    counts = pd.Series(cls).value_counts()
-    sch = _schools()
-    inside = sch[sch.within(poly)]
-    scr, run, day = _screening()
-    if len(scr):
-        inside = inside.merge(scr[["school_id", "runoff_status", "fhi_class_label", "Q_mm"]], on="school_id", how="left")
-    area_km2 = poly.area / 1e6
-    r["trace"] += [_trace("resolve_study_area", {"polygon": title_ar}, f"{area_km2:.3f} km2", t0),
-                   _trace("area_by_class", {"layer": "fhi_class"}, f"{int(mask.sum())} cells", t0),
-                   _trace("schools_in_area", {"source": "moe2015"}, f"{len(inside)} schools", t0)]
-    if mask.sum() == 0:
-        r["text"] = f"المنطقة ({title_ar}) **خارج نطاق التغطية** أو أصغر من خلية 100 م."
-        return r
-    rows = [[FHI_AR[k], int(counts.get(k, 0)), round(counts.get(k, 0) * 0.01, 2), round(counts.get(k, 0) * 10.0, 0),
-             round(100 * counts.get(k, 0) / mask.sum(), 1)] for k in (5, 4, 3, 2, 1, 0) if counts.get(k, 0)]
-    st = inside["runoff_status"].value_counts().to_dict() if len(inside) and "runoff_status" in inside else {}
-    lines = [f"🗺️ **{title_ar}**: المساحة {area_km2:.2f} كم² ({area_km2 * 1000:.0f} دونم).",
-             f"🏫 عدد المدارس داخلها: **{len(inside)}**."]
-    if st:
-        lines.append(f"حالة الجريان حسب توقع {day}: " + "، ".join(f"{STATUS_AR.get(k, k)} {v}" for k, v in st.items()) + ".")
-    hi = sum(r_[1] for r_ in rows if r_[0] in (FHI_AR[5], FHI_AR[4]))
-    lines.append(f"نسبة المساحة في فئة FHI مرتفعة أو مرتفعة جداً: **{100 * hi / mask.sum():.0f}%** (حسب مراكز خلايا 100 م).")
-    r["text"] = "\n\n".join(lines)
-    r["layers"] = [{"id": "area", "title_ar": title_ar, "kind": "study_area",
-                    "geojson": _fc(gpd.GeoDataFrame({"name": [title_ar], "area_km2": [round(area_km2, 3)]}, geometry=[poly], crs=config.CRS), ["name", "area_km2"]),
-                    "style": {"color": "#2563eb", "fill_color": "#2563eb", "weight": 2}, "popup_fields": ["name", "area_km2"]}]
-    if len(inside):
-        r["layers"].append({"id": "schools", "title_ar": "المدارس", "kind": "schools",
-                            "geojson": _fc(gpd.GeoDataFrame(inside, geometry="geometry", crs=config.CRS),
-                                           ["school_id", "name_ar", "fhi_class_label", "runoff_status"]),
-                            "style": {"color": "#7c3aed", "radius": 6}, "popup_fields": ["school_id", "name_ar", "fhi_class_label", "runoff_status"]})
-    r["table"] = {"title_ar": "مساحة فئات مؤشر خطر الفيضان", "columns": ["الفئة", "خلايا", "كم²", "دونم", "%"], "rows": rows,
-                  "units": {"كم²": "km2", "دونم": "dunum", "%": "percent of valid cells"}}
-    r["sources"] = [SOURCES["fhi"], SOURCES["schools"], SOURCES["forecast"]] + ([extra_source] if extra_source else [])
-    r["limitations"] = [NOT_GUARANTEE] if st.get("no_modelled_runoff") else []
-    r["technical"] = {"crs": config.CRS, "area_method": "cells whose centre is inside the polygon; 1 cell = 0.01 km2 = 10 dunums",
-                      "run": run, "window_local_date": day, "valid_cells": int(mask.sum())}
-    r["context"] = {"polygon": mapping(geom_4326), "title_ar": title_ar}
-    return r
-
-
-def _school_answer(school_id, t0):
-    r = empty_response()
-    scr, run, day = _screening()
-    row = scr[scr["school_id"] == school_id]
-    r["trace"].append(_trace("school_profile", {"school_id": school_id}, "found" if len(row) else "not found", t0))
-    if row.empty:
-        r["text"] = f"لم أجد المدرسة {school_id}."
-        return r
-    s = row.iloc[0]
-    r["text"] = "\n\n".join([
-        f"🏫 **{s['name_ar']}** ({school_id})",
-        f"الجزء الأول (ثابت): FHI = {s['fhi']:.2f} ← **{FHI_AR.get(int(s['fhi_class']), '')}**.",
-        f"الجزء الثاني (توقع {day}): المطر R = {s['R_mm']:.1f} ملم، الفاقد الأولي Ia = {s['Ia_mm']:.0f} ملم، الجريان Q = {s['Q_mm']:.1f} ملم.",
-        f"ضمن 500 م: متوسط Q = {s['Q_mean_500']:.2f} ملم، نسبة الخلايا التي فيها جريان {s['pct_runoff_500']:.0f}%.",
-        f"حالة الجريان: **{STATUS_AR.get(s['runoff_status'], s['runoff_status'])}**."])
-    sch = _schools()
-    g = sch[sch["school_id"] == school_id]
-    r["layers"] = [{"id": "school", "title_ar": s["name_ar"], "kind": "schools", "geojson": _fc(g, ["school_id", "name_ar"]),
-                    "style": {"color": "#7c3aed", "radius": 8}, "popup_fields": ["school_id", "name_ar"]}]
-    cols = ["fhi", "fhi_class_label", "R_mm", "S_mm", "Ia_mm", "Q_mm", "Q_mean_250", "Q_mean_500", "pct_runoff_500", "coverage_500", "runoff_status"]
-    r["table"] = {"title_ar": "ملف المدرسة", "columns": ["المؤشر", "القيمة"], "rows": [[c, s[c] if not isinstance(s[c], float) else round(s[c], 2)] for c in cols],
-                  "units": {}}
-    r["sources"] = [SOURCES["schools"], SOURCES["fhi"], SOURCES["forecast"]]
-    r["limitations"] = [NOT_GUARANTEE] if s["runoff_status"] == "no_modelled_runoff" else []
-    r["technical"] = {"crs": config.CRS, "run": run, "window_local_date": day}
-    r["context"] = {"school_id": school_id}
-    return r
-
-
-def _pcbs_answer(text, t0):
-    from src import pcbs
-    r = empty_response()
-    loc = _locality_in_text(text)
-    if "مدارس" in text or "مدرسة" in text:
-        ind, geo = "schools_all_authorities", "نابلس"
+        q["scenario_mm"] = float(m.group(1).replace(",", "."))
+        t = t.replace(m.group(0), " ")
+    m = re.search(r"(\d{4}-\d{2}-\d{2})", t)
+    if m:
+        q["forecast_date"] = m.group(1)
+        t = t.replace(m.group(0), " ")
+    if re.search(r"بدون مطر|القابلية فقط|الثابتة فقط|FHI فقط", t):
+        q["rain_none"] = True
+    if re.search(r"توقع الغد|توقع بكرا|توقع بكرة|التوقع الحالي", t):
+        q["forecast_tomorrow"] = True
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(كم|كيلو|km)(?=\s|$|[؟?.,،])", t)
+    if m:
+        q["radius_m"] = float(m.group(1).replace(",", ".")) * 1000
+        t = t.replace(m.group(0), " ")
     else:
-        ind, geo = "population_estimate", (loc.loc_code if loc is not None else None)
-    if geo is None:
-        r.update(status="clarify", text="عن أي تجمع سكاني تسأل؟ اكتب اسمه (مثلاً: بيتا، حوارة، نابلس).",
-                 options=["سكان بيتا", "سكان حوارة", "سكان نابلس"])
-        return r
-    res = pcbs.indicator(ind, geo)
-    r["trace"].append(_trace("pcbs_indicator", {"indicator": ind, "geography": geo, "period": None}, res["status"], t0))
-    if res["status"] != "ok":
-        r["text"] = f"لا توجد قيمة منشورة ({res['status']})."
-        return r
-    r["text"] = (f"📊 {res['label_ar']} — **{res['geography_name_ar']}** ({res['period']}): **{res['value']:,.0f}** "
-                 f"({res['data_type']}).\n\nالمصدر: {res['source_title']}.")
-    r["table"] = {"title_ar": "PCBS", "columns": ["المؤشر", "المنطقة", "الفترة", "القيمة", "الوحدة", "نوع البيانات"],
-                  "rows": [[res["label_ar"], res["geography_name_ar"], res["period"], res["value"], res["unit"], res["data_type"]]], "units": {}}
-    r["sources"] = [{"title": res["source_title"], "url": res["source_url"], "date": res["accessed"]}]
-    r["technical"] = {"geography_level": res["geography_level"], "geography_code": res["geography_code"], "note": res["note"]}
-    return r
+        m = re.search(r"(\d+)\s*(م|متر|أمتار|m)(?=\s|$|[؟?.,،])", t)
+        if m:
+            q["radius_m"] = float(m.group(1))
+            t = t.replace(m.group(0), " ")
+    m = re.search(r"NBL-\d{4}", t, flags=re.I)
+    if m:
+        q["school_id"] = m.group(0).upper()
+        t = t.replace(m.group(0), " ")
+    q["wants_schools"] = bool(re.search(r"مدارس|المدارس|مدرسة|schools?", t))
+    q["wants_classes"] = bool(re.search(r"مساحة|مساحات|فئات", t))
+    q["wants_runoff_area"] = bool(re.search(r"حجم الجريان|الجريان في المنطقة|جريان المنطقة", t))
+    if re.search(r"حسب|لكل|توزيع", t):
+        for key, words in GROUP_BY.items():
+            if any(w in t for w in words):
+                q["group_by"] = key
+                break
+    if re.search(r"سكان|السكان|population", t):
+        q["pcbs"] = "population_census"
+    elif re.search(r"عدد المدارس|الإحصاء|الاحصاء|PCBS", t) and not q.get("group_by"):
+        q["pcbs"] = "schools_all_authorities"
+    if re.search(r"^(ما هو|ما هي|ما معنى|ماذا يعني|ماذا تعني|ما المقصود|لماذا|ليش|كيف|اشرح|what|why|how|explain)", t, flags=re.I):
+        q["docs"] = True
+    words = [w for w in re.split(r"[\s،,؟?.!:()]+", t) if w and w not in STOP and not re.fullmatch(r"[\d.]+", w)]
+    words = [w for w in (re.sub(r"^(ب|ل|و)(?=ال)", "", w) for w in words) if w not in STOP]
+    q["place_phrase"] = " ".join(words).strip()
+    return q
 
 
-def _rag_answer(text, t0):
-    from src import rag
-    r = empty_response()
-    res = rag.search_documents(text, 2)
-    r["trace"].append(_trace("search_documents", {"query": text, "k": 2}, res["status"], t0))
-    if res["status"] != "ok":
-        r["text"] = res.get("message_ar") or "لا يوجد مقطع مناسب في الوثائق المفهرسة."
-        return r
-    p = res["passages"][0]
-    body = re.sub(r"\s+", " ", re.sub(r"ـ{2,}", " ", p["passage"])).strip()
-    r["text"] = (f"📄 من **{p['title']}** ({'صفحة ' + str(p['page']) if p['page'] else p['section']}):\n\n> "
-                 + body[:600] + ("…" if len(body) > 600 else ""))
-    r["sources"] = [{"title": x["citation"], "url": x["url"], "date": ""} for x in res["passages"]]
-    r["technical"] = {"citations": [x["cite"] for x in res["passages"]], "scores": [x["score"] for x in res["passages"]]}
-    return r
+def _rain(q: dict, context: dict, allow_none: bool, follow_up: bool = False) -> dict:
+    """Rain arguments: explicit in the question; for a follow-up, those of the previous answer; else tomorrow's
+    forecast. A new question never inherits a scenario silently."""
+    if q.get("scenario_mm") is not None:
+        return {"rain_mode": "scenario", "scenario_mm": q["scenario_mm"]}
+    if q.get("forecast_date"):
+        return {"rain_mode": "forecast", "forecast_date": q["forecast_date"]}
+    if q.get("rain_none") and allow_none:
+        return {"rain_mode": "none"}
+    if q.get("forecast_tomorrow"):
+        return {"rain_mode": "forecast"}
+    prev = (context.get("rain") or {}) if follow_up else {}
+    if prev and (prev.get("rain_mode") != "none" or allow_none):
+        return dict(prev)
+    return {"rain_mode": "forecast"}
 
+
+# ------------------------------------------------------------------ turning a tool result into a response
+
+def _layers(r: dict) -> list:
+    g = r.get("geometry")
+    if not g or not g.get("features"):
+        return []
+    style = {"area": ("study_area", "#2563eb"), "search_circle": ("study_area", "#2563eb"),
+             "query_point": ("points", "#111827"), "cell_100m": ("polygons", "#0f766e"),
+             "school": ("schools", "#7c3aed"), "fhi_class": ("polygons", "#b45309"),
+             "runoff_cells": ("polygons", "#0369a1")}
+    title = {"area": "منطقة الدراسة", "search_circle": "دائرة البحث", "query_point": "النقطة", "cell_100m": "خلية 100 م",
+             "school": "المدارس", "fhi_class": "فئات القابلية", "runoff_cells": "خلايا فيها جريان محسوب"}
+    by_role: dict = {}
+    for f in g["features"]:
+        by_role.setdefault((f.get("properties") or {}).get("role"), []).append(f)
+    out = []
+    for role, feats in by_role.items():
+        kind, color = style.get(role, ("points" if feats[0]["geometry"]["type"] == "Point" else "polygons", "#2563eb"))
+        props = sorted({k for f in feats for k in (f.get("properties") or {}) if k != "role"})
+        out.append({"id": role or "result", "title_ar": title.get(role, "النتيجة"), "kind": kind,
+                    "geojson": {"type": "FeatureCollection", "features": feats},
+                    "style": {"color": color, "fill_color": color, "radius": 6 if kind == "schools" else 5, "weight": 2},
+                    "popup_fields": [p for p in ("name_ar", "name_en", "school_id", "class_ar", "status_ar", "fhi_class",
+                                                 "distance_m", "label_ar") if p in props][:5]})
+    return out
+
+
+def _rain_line(r: dict) -> str:
+    rs = (r.get("simple") or {}).get("rain_source") or {}
+    if not rs:
+        return ""
+    if rs.get("mode") == "scenario":
+        return f"**{SCENARIO_LABEL}:** {rs.get('rain_mm'):g} مم من المطر على كل الخلايا."
+    if rs.get("is_tomorrow"):
+        return (f"🌧️ توقع المطر للغد **{rs.get('forecast_day')}** (تشغيل ECMWF IFS {rs.get('model_run_utc')}، "
+                f"عمره {rs.get('model_age_hours')} ساعة).")
+    return f"⚠️ **{rs.get('label_ar')}** — ليس توقع الغد."
+
+
+def _forecast_block(r: dict) -> dict | None:
+    rain = (r.get("technical") or {}).get("rain") or {}
+    fr = rain.get("forecast_freshness")
+    if rain.get("mode") != "forecast" or not fr:
+        return None
+    keys = ("forecast_day", "targets_tomorrow", "freshness_status", "model_run_utc", "published_utc", "model_age_hours",
+            "provider", "last_successful_refresh", "refresh_status", "provenance_schema")
+    out = {"rain_mode": "forecast", "run_id": rain.get("run_id")}
+    out.update({k: fr.get(k) for k in keys})
+    return out
+
+
+def _fmt(v):
+    return "—" if v is None else v
+
+
+def _status_ar(code: str | None) -> str:
+    return STATUS_AR.get(code, "—") if code else "—"
+
+
+def _school_table(schools: list, with_distance: bool) -> dict:
+    cols = ["school_id", "اسم المدرسة"] + (["المسافة (م)"] if with_distance else []) + \
+        ["فئة القابلية (FHI)", "حالة الجريان", "الجريان عند المدرسة"]
+    rows = []
+    for s in schools[:MAX_TABLE_ROWS]:
+        row = [s.get("school_id"), s.get("name_ar") or s.get("name_en")]
+        if with_distance:
+            row.append(s.get("distance_m"))
+        row += [s.get("class_ar"), _status_ar(s.get("runoff_status")), s.get("runoff_display", "—")]
+        rows.append(row)
+    return {"title_ar": "المدارس", "columns": cols, "rows": rows,
+            "units": {"المسافة (م)": "m (straight line, EPSG:28191)", "الجريان عند المدرسة": "mm"}}
+
+
+def _counts(d: dict, labels: dict) -> str:
+    return "، ".join(f"{labels.get(k, k)} {v}" for k, v in (d or {}).items() if v)
+
+
+def _text_and_table(tool: str, r: dict) -> tuple[str, dict | None]:
+    s = r.get("simple") or {}
+    if tool == "point_query":
+        st, mr = s.get("static_susceptibility") or {}, s.get("modelled_runoff") or {}
+        part1 = f"الفئة **{st.get('class_ar')}** (FHI = {st.get('fhi')})" if st.get("fhi_class") else "لا توجد بيانات FHI لهذه الخلية"
+        part2 = (f"{mr.get('status_ar')}<br>المطر {_fmt(mr.get('rain_mm'))} مم · تحجز التربة أولاً "
+                 f"{_fmt(mr.get('soil_holds_first_mm'))} مم · الجريان {mr.get('runoff_display_ar', '—')}") if mr else "—"
+        text = (f"📍 {s.get('place_ar')}\n\n| الجزء 1 — القابلية الثابتة للفيضان | الجزء 2 — الجريان المحسوب |\n|---|---|\n"
+                f"| {part1} | {part2} |\n\n{s.get('shown_separately_ar', '')}")
+        return text, None
+    if tool == "school_profile":
+        p1, p2 = s.get("part1_static_susceptibility") or {}, s.get("part2_modelled_runoff")
+        loc = s.get("pcbs_locality") or {}
+        part2 = (f"{p2.get('status_ar')}<br>المطر {p2.get('rain_mm')} مم · تحجز التربة أولاً {p2.get('soil_holds_first_mm')} مم · "
+                 f"الجريان {p2.get('runoff_display_ar')}<br>ضمن 500 م: {p2['within_500m']['pct_cells_with_runoff']}٪ من الخلايا "
+                 f"فيها جريان" if p2 else (s.get("part2_note_ar") or "لم يُطلب مطر"))
+        text = (f"🏫 **{s.get('name_ar') or s.get('name_en')}** ({s.get('school_id')}) — {s.get('directorate')}، "
+                f"{loc.get('name_ar') or s.get('moe_locality') or ''}\n\n"
+                f"| الجزء 1 — القابلية الثابتة للفيضان | الجزء 2 — الجريان المحسوب |\n|---|---|\n"
+                f"| الفئة **{p1.get('class_ar')}** (FHI = {p1.get('fhi')}) | {part2} |\n\n{s.get('shown_separately_ar', '')}")
+        rows = [["الجزء 1", "FHI", p1.get("fhi")], ["الجزء 1", "فئة القابلية", p1.get("class_ar")]]
+        if p2:
+            rows += [["الجزء 2", "حالة الجريان", p2.get("status_ar")], ["الجزء 2", "المطر (مم)", p2.get("rain_mm")],
+                     ["الجزء 2", "تحجز التربة أولاً (مم)", p2.get("soil_holds_first_mm")],
+                     ["الجزء 2", "الجريان (مم)", p2.get("runoff_mm")],
+                     ["الجزء 2", "خلايا فيها جريان ضمن 250 م (%)", p2["within_250m"]["pct_cells_with_runoff"]],
+                     ["الجزء 2", "خلايا فيها جريان ضمن 500 م (%)", p2["within_500m"]["pct_cells_with_runoff"]]]
+        return text, {"title_ar": "بطاقة المدرسة", "columns": ["الجزء", "البند", "القيمة"], "rows": rows, "units": {}}
+    if tool in ("schools_near", "schools_in_area"):
+        g = s.get("group") or {}
+        allr = g.get("all_results_summary") or {}
+        lines = [s.get("message_ar") or ""]
+        if allr.get("by_fhi_class"):
+            lines.append("حسب فئة القابلية (كل المدارس الموجودة): " + _counts(allr["by_fhi_class"], CLASS_AR))
+        if allr.get("by_runoff_status"):
+            lines.append("حسب حالة الجريان: " + _counts(allr["by_runoff_status"], STATUS_AR))
+        sort = s.get("sorting") or {}
+        if sort.get("message_ar"):
+            lines.append(f"↕️ {sort['message_ar']}")
+        if g.get("truncated"):
+            lines.append(f"الجدول يعرض {g.get('schools_shown')} من {g.get('schools_found')} مدرسة.")
+        return "\n\n".join(x for x in lines if x), _school_table(s.get("schools") or [], tool == "schools_near")
+    if tool == "aggregate":
+        rows = []
+        for gr in s.get("groups") or []:
+            high = sum(v for k, v in (gr.get("by_fhi_class") or {}).items() if k in ("High", "Very high"))
+            at_school = (gr.get("by_runoff_status") or {}).get("runoff_at_school", "—") if s.get("rain_source") else "—"
+            rows.append([gr.get("label_ar") or gr.get("group"), gr.get("n_schools"), high, at_school])
+        text = (f"📊 {s.get('scope_ar')}: {s.get('n_schools')} مدرسة في {s.get('n_groups')} مجموعة حسب "
+                f"{s.get('group_by_ar')}.\n\n{s.get('note_ar') or ''}")
+        return text, {"title_ar": f"المدارس حسب {s.get('group_by_ar')}",
+                      "columns": ["المجموعة", "عدد المدارس", "منها في فئة مرتفعة أو مرتفعة جداً", "جريان محسوب عند المدرسة"],
+                      "rows": rows, "units": {}}
+    if tool == "area_by_class":
+        rows = [[c["class_ar"], c["area_km2"], c["area_dunum"], c["pct_of_valid_area"]] for c in s.get("classes") or []]
+        text = (f"🗺️ {s.get('area_label_ar')}: {s.get('area_km2')} كم² ({s.get('area_dunum')} دونم)، "
+                f"بيانات FHI تغطي {s.get('fhi_coverage_pct')}٪.\n\n{s.get('message_ar')}")
+        return text, {"title_ar": "مساحة فئات القابلية للفيضان", "columns": ["الفئة", "كم²", "دونم", "% من المساحة ذات البيانات"],
+                      "rows": rows, "units": {"كم²": "km2 (whole 100 m cells)", "دونم": "dunum"}}
+    if tool == "runoff_scenario":
+        return s.get("message_ar") or "", None
+    if tool == "pcbs_indicator":
+        text = f"📊 {s.get('message_ar')}\n\nالمصدر: [{s.get('source_title')}]({s.get('source_url')})"
+        return text, {"title_ar": "الجهاز المركزي للإحصاء الفلسطيني",
+                      "columns": ["المؤشر", "المنطقة", "المستوى", "الفترة", "القيمة", "الوحدة", "نوع البيانات"],
+                      "rows": [[s.get("label_ar"), s.get("geography_name_ar"), s.get("geography_level"), s.get("period"),
+                                s.get("value"), s.get("unit"), s.get("data_type")]], "units": {}}
+    if tool == "search_documents":
+        ps = s.get("passages") or []
+        if not ps:
+            return s.get("message_ar") or "لا يوجد مقطع مناسب في الوثائق المفهرسة.", None
+        body = re.sub(r"\s+", " ", re.sub(r"ـ{2,}", " ", ps[0]["passage"])).strip()
+        body = re.sub(r"^.{0,40}?An\s*-\s*Najah Univ\. J\. Res\..{0,40}?\d{4}\s*", "", body)
+        text = (f"📄 من الوثائق المفهرسة ({len(ps)} مقاطع):\n\n> {body[:600]}{'…' if len(body) > 600 else ''}\n\n"
+                + "\n".join(f"- {p['cite']}" for p in ps))
+        return text, None
+    return s.get("message_ar") or "", None
+
+
+def _limitations(r: dict, resp: dict) -> None:
+    keys, texts = [], []
+    blob = json.dumps(r.get("simple") or {}, ensure_ascii=False)
+    if "no_modelled_runoff" in blob:
+        keys.append("no_runoff_not_safe"), texts.append(NO_RUNOFF_NOT_SAFE)
+    disc = (r.get("disclaimer") or {}).get("ar")
+    if disc:
+        keys.append("disclaimer"), texts.append(disc)
+    for lim in r.get("limitations") or []:
+        if lim["key"] not in keys:
+            keys.append(lim["key"]), texts.append(lim["ar"])
+    resp["limitations"] = texts
+    resp["technical"]["limitation_keys"] = keys
+
+
+def build(tool: str, r: dict, resp: dict, selection_layer: dict | None = None) -> dict:
+    """Fill a contract response from one successful MCP result."""
+    text, table = _text_and_table(tool, r)
+    resp["text"] = "\n\n".join(x for x in (_rain_line(r), text) if x)
+    resp["table"] = table
+    resp["layers"] = ([selection_layer] if selection_layer else []) + _layers(r)
+    resp["sources"] = [{"title": s.get("name"), "url": s.get("url") or "", "date": s.get("date") or ""}
+                       for s in r.get("sources") or []]
+    _limitations(r, resp)
+    t = resp["technical"]
+    t["crs"] = r.get("crs")
+    t["forecast"] = _forecast_block(r)
+    rs = (r.get("simple") or {}).get("rain_source") or {}
+    t["scenario"] = {"rain_mode": "scenario", "scenario_mm": rs.get("rain_mm")} if rs.get("mode") == "scenario" else None
+    t["warnings"] = r.get("warnings") or []
+    t["mcp_technical"] = r.get("technical")
+    t["units"] = r.get("units")
+    return resp
+
+
+def _selection_layer(selection: dict | None) -> dict | None:
+    if not selection or selection.get("type") not in ("point", "polygon"):
+        return None
+    geom = ({"type": "Point", "coordinates": [selection["lon"], selection["lat"]]} if selection["type"] == "point"
+            else selection["geometry"])
+    return {"id": "selection", "title_ar": "التحديد على الخريطة", "kind": "study_area",
+            "geojson": {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": geom, "properties": {}}]},
+            "style": {"color": "#1d4ed8", "fill_color": "#1d4ed8", "weight": 2, "radius": 7}, "popup_fields": []}
+
+
+# ------------------------------------------------------------------ errors -> status (H9 §5 item 3)
+
+KIND_AR = {"locality": "تجمع سكاني", "school": "مدرسة", "populated_place": "بلدة أو قرية", "governorate": "محافظة"}
+
+
+def _cand_label(c: dict) -> str:
+    kind = KIND_AR.get(c.get("kind"), c.get("kind_ar", ""))
+    gov = c.get("governorate_ar") or ""
+    return f"{c.get('name_ar') or c.get('name_en')} ({kind}{'، ' + gov if gov else ''})"
+
+
+def _no_forecast_text(e: dict) -> str:
+    d = e.get("details") or {}
+    if d.get("requested_run_id"):
+        return "لا يوجد تشغيل توقع بهذا المعرّف."
+    if d.get("requested_date"):
+        return f"لا يوجد توقع منشور ليوم {d['requested_date']}."
+    latest = d.get("latest_available") or {}
+    txt = "لا يوجد توقع منشور للغد بعد."
+    if latest.get("forecast_day"):
+        txt += f" آخر توقع متوفر هو ليوم {latest['forecast_day']} وهو **مؤرشف** (ليس توقع الغد)."
+    return txt + " هذا لا يعني عدم وجود مطر أو فيضان."
+
+
+def _no_forecast_options(details: dict) -> list:
+    opts = ["سيناريو افتراضي 20 مم", "سيناريو افتراضي 50 مم"]
+    latest = (details.get("latest_available") or {}).get("forecast_day")
+    if latest:
+        opts.append(f"آخر توقع مؤرشف ({latest})")
+    return opts[:MAX_OPTIONS]
+
+
+def _error(tool: str, r: dict, resp: dict, context: dict) -> dict:
+    e = r["error"]
+    code, details = e["code"], e.get("details") or {}
+    resp["technical"]["error"] = {"tool": tool, "code": code, "details": details}
+    if code == "ambiguous_place":
+        cands = (e.get("candidates") or [])[:MAX_OPTIONS]
+        context["candidates"] = {_cand_label(c): c["place_id"] for c in cands}
+        resp.update(status="clarify", text=e.get("message_ar") or "أي مكان تقصد؟", options=list(context["candidates"]))
+    elif code == "needs_radius":
+        resp.update(status="clarify", text=e.get("message_ar"), options=list(RADIUS_OPTIONS))
+    elif code == "too_large":
+        resp.update(status="clarify", text=e.get("message_ar") or "المنطقة كبيرة جداً؛ اختر منطقة أصغر.")
+    elif code == "invalid_input":
+        resp.update(status="clarify", text=e.get("message_ar") or e.get("message_en"))
+    elif code in ("data_unavailable", "internal_error"):
+        resp.update(status="error", text=(e.get("message_ar") or "تعذّر تنفيذ الطلب.") + " (هذا ليس معناه عدم وجود فيضان.)")
+    elif code == "incompatible_geography":
+        names = {"country": "فلسطين", "region": "المنطقة (الضفة الغربية / قطاع غزة)", "governorate": "المحافظة",
+                 "locality": "التجمع السكاني"}
+        levels = "، ".join(names.get(x, x) for x in details.get("published_levels") or [])
+        parent = (details.get("parent") or {}).get("name_ar")
+        resp["text"] = (f"{e.get('message_ar')} ينشره على مستوى: **{levels}**."
+                        + (f" يمكنك السؤال عن {parent}." if parent else "") + " لا نقسم القيم ولا ننقلها بين المستويات.")
+        if parent:
+            resp["options"] = [f"عدد المدارس في {parent}"]
+    elif code == "no_forecast":
+        resp.update(text=_no_forecast_text(e), options=_no_forecast_options(details))
+    else:  # unknown_place, no_results, outside_coverage, no_data: status ok, said plainly
+        resp["text"] = e.get("message_ar") or e.get("message_en")
+    resp["text"] = resp["text"] or e.get("message_en") or code
+    return resp
+
+
+# ------------------------------------------------------------------ main entry (H9)
 
 def answer(messages: list[dict], selection: dict | None = None, context: dict | None = None) -> dict:
-    """Mock implementation of the H9 contract (see app/contract.py)."""
-    t0 = time.time()
-    context = context or {}
+    """H9 contract: answer(messages, selection, context) -> response dict (app/contract.py)."""
+    context = dict(context or {})
+    resp = empty_response()
+    trace = resp["trace"]
     text = (messages[-1]["content"] if messages else "").strip()
     try:
-        radius = _radius(text)
-        if selection and selection.get("type") == "point":
-            r = _point_answer(selection["lon"], selection["lat"], radius or DEFAULT_RADIUS_M, t0)
-        elif selection and selection.get("type") == "polygon":
-            r = _area_answer(shape(selection["geometry"]), "المنطقة المرسومة", t0)
-        elif selection and selection.get("type") == "school":
-            r = _school_answer(selection["school_id"], t0)
-        elif re.search(r"NBL-\d{4}", text):
-            r = _school_answer(re.search(r"NBL-\d{4}", text).group(0), t0)
-        elif radius and context.get("point"):
-            r = _point_answer(*context["point"], radius, t0)
-        elif any(w in text for w in ("سكان", "عدد المدارس", "إحصاء", "احصاء", "PCBS")):
-            r = _pcbs_answer(text, t0)
-        elif (loc := _locality_in_text(text)) is not None:
-            geom = gpd.GeoSeries([loc.geometry], crs=config.CRS).to_crs(4326).iloc[0]
-            r = _area_answer(geom, f"{loc.name_ar} (تجمع PCBS)", t0, SOURCES["localities"])
-        elif any(w in text for w in ("ما هو", "ما هي", "ماذا يعني", "ماذا تعني", "لماذا", "كيف", "what", "how", "why")):
-            r = _rag_answer(text, t0)
+        _route(text, selection, context, resp, trace)
+    except Exception as exc:  # noqa: BLE001  (the interface must always get a valid response)
+        resp = empty_response("تعذّر تنفيذ الطلب في المساعد التجريبي. هذا ليس معناه عدم وجود فيضان.", "error")
+        resp["trace"] = trace + [{"tool": "test_assistant", "arguments": {}, "status": "internal_error",
+                                  "result_summary": type(exc).__name__, "duration_ms": 0}]
+    resp["text"] = (resp["text"] or "").strip() + "\n\n" + MOCK_NOTE
+    resp["technical"]["agent"] = "test assistant (app/mock_agent.py), real MCP tools in-process"
+    if resp["status"] != "clarify":
+        context.pop("candidates", None)
+    resp["context"] = context
+    return resp
+
+
+def _run(tool: str, args: dict, resp: dict, trace: list, context: dict, sel_layer=None) -> dict:
+    """Call a tool; on no_forecast for a school tool, show the static part (rain_mode none) with the no-forecast note."""
+    r = call(trace, tool, **args)
+    context["last"] = {"tool": tool, "args": {k: v for k, v in args.items()
+                                               if k not in ("rain_mode", "scenario_mm", "forecast_date", "run_id")}}
+    context["last_tool"] = tool
+    if r.get("ok"):
+        if any(k in args for k in ("rain_mode", "scenario_mm", "forecast_date")):
+            context["rain"] = {k: args[k] for k in ("rain_mode", "scenario_mm", "forecast_date") if args.get(k) is not None}
+        context["rain_mode"] = (context.get("rain") or {}).get("rain_mode")
+        context["scenario_mm"] = (context.get("rain") or {}).get("scenario_mm")
+        run_id = ((r.get("technical") or {}).get("rain") or {}).get("run_id")
+        if run_id:
+            context["run_id"] = run_id
+        return build(tool, r, resp, sel_layer)
+    if r["error"]["code"] == "no_forecast" and tool in ("school_profile", "schools_near", "schools_in_area", "aggregate"):
+        static_args = {k: v for k, v in args.items() if k not in ("scenario_mm", "forecast_date", "run_id")}
+        static = call(trace, tool, **{**static_args, "rain_mode": "none"})
+        if static.get("ok"):
+            build(tool, static, resp, sel_layer)
+            resp["text"] = _no_forecast_text(r["error"]) + "\n\nهذه **القابلية الثابتة فقط** (بدون مطر):\n\n" + resp["text"]
+            resp["options"] = _no_forecast_options(r["error"].get("details") or {})
+            resp["technical"]["error"] = {"tool": tool, "code": "no_forecast", "details": r["error"].get("details")}
+            return resp
+    _error(tool, r, resp, context)
+    if sel_layer:
+        resp["layers"] = [sel_layer]
+    return resp
+
+
+def _route(text: str, selection, context: dict, resp: dict, trace: list) -> None:
+    q = parse(text)
+    sel_layer = _selection_layer(selection)
+    # 1. answers to a clarifying question
+    cands = context.get("candidates") or {}
+    if text in cands:
+        q = {**parse(context.pop("pending_question", "")), "place_id": cands[text], "place_phrase": ""}
+        for k in ("pcbs", "docs", "group_by"):
+            q.pop(k, None)
+    m = re.search(r"آخر توقع مؤرشف \((\d{4}-\d{2}-\d{2})\)", _digits(text))
+    if m:
+        q["forecast_date"] = m.group(1)
+
+    # 2. a selection on the map goes with this question
+    if selection and selection.get("type") == "school":
+        context.update(school=selection["school_id"])
+        _run("school_profile", {"school": selection["school_id"], **_rain(q, context, True)}, resp, trace, context)
+        return
+    if selection and selection.get("type") == "point":
+        loc = {"lat": selection["lat"], "lon": selection["lon"]}
+        context.update(location=loc, place_id=None, area=None)
+        if q.get("radius_m"):
+            context["radius_m"] = q["radius_m"]
+            _run("schools_near", {"location": loc, "radius_m": q["radius_m"], "limit": 100, **_rain(q, context, True)},
+                 resp, trace, context, sel_layer)
+        elif q["wants_schools"]:
+            context["last"] = {"tool": "schools_near", "args": {"location": loc, "limit": 100}}
+            resp.update(status="clarify", text="ضمن أي مسافة من النقطة أبحث عن المدارس؟", options=list(RADIUS_OPTIONS))
+            resp["layers"] = [sel_layer]
         else:
-            r = empty_response(status="clarify")
-            r["text"] = "حدّد موقعاً على الخريطة (نقطة أو مضلع)، أو اكتب اسم تجمع سكاني، أو اسأل عن مدرسة برقمها (مثل NBL-1001)."
-            r["options"] = ["المدارس في بيتا", "سكان حوارة", "ماذا يعني مؤشر خطر الفيضان؟"]
-    except Exception as e:  # the UI must always get a valid response
-        r = empty_response(status="error")
-        r["text"] = "حدث خطأ أثناء تنفيذ الطلب."
-        r["trace"].append(_trace("mock_agent", {}, f"{type(e).__name__}: {e}", t0, "error"))
-    r["text"] = r["text"] + "\n\n" + MOCK_NOTE
-    r["technical"]["agent"] = "mock (app/mock_agent.py)"
-    return r
+            _run("point_query", {"location": loc, **_rain(q, context, False)}, resp, trace, context, sel_layer)
+        return
+    if selection and selection.get("type") == "polygon":
+        area = {"type": "polygon", "geojson": selection["geometry"], "crs": "EPSG:4326"}
+        context.update(area=area, location=None, place_id=None)
+        _area_question(area, q, context, resp, trace, sel_layer)
+        return
+
+    # 3. typed questions
+    if q.get("school_id"):
+        context.update(school=q["school_id"])
+        _run("school_profile", {"school": q["school_id"], **_rain(q, context, True)}, resp, trace, context)
+        return
+    if q.get("pcbs"):
+        geo = q.get("place_phrase") or ("نابلس" if q["pcbs"].startswith("schools") else None)
+        if not geo:
+            resp.update(status="clarify", text="عن أي تجمع سكاني تسأل؟", options=["سكان حوارة", "سكان بيتا"])
+            return
+        _run("pcbs_indicator", {"indicator": q["pcbs"], "geography": geo}, resp, trace, context)
+        return
+    if q.get("docs") and not q.get("place_id"):
+        _run("search_documents", {"query": text[:500], "k": 3}, resp, trace, context)
+        return
+    if q.get("group_by"):
+        area = context.get("area") if re.search(r"هنا|المنطقة", text) else None
+        _run("aggregate", {"group_by": q["group_by"], "area": area, **_rain(q, context, True)}, resp, trace, context)
+        return
+
+    # 4. follow-ups on the previous answer: a distance, or another rain
+    last = context.get("last")
+    changes_rain = any(k in q for k in ("scenario_mm", "forecast_date", "rain_none", "forecast_tomorrow"))
+    if last and not q.get("place_id") and (q.get("radius_m") or changes_rain) and len(q["place_phrase"]) < 2:
+        tool, args = last["tool"], dict(last["args"])
+        if q.get("radius_m"):
+            context["radius_m"] = q["radius_m"]
+            if tool == "schools_near":
+                args["radius_m"] = q["radius_m"]
+            elif isinstance(args.get("area"), dict) and args["area"].get("type") in ("place", "point", "name"):
+                area = {**args["area"], "radius_m": q["radius_m"]}
+                context["area"] = area
+                if tool == "schools_in_area" and area["type"] == "place":
+                    tool, args = "schools_near", {"location": {"place_id": area["place_id"]}, "radius_m": q["radius_m"],
+                                                  "limit": 100}
+                else:
+                    args["area"] = area
+        rain = {} if tool in NO_RAIN_TOOLS else _rain(q, context, tool not in ("point_query", "runoff_scenario"),
+                                                      follow_up=True)
+        sel = _selection_layer({"type": "point", **context["location"]}) if tool in ("point_query", "schools_near") and \
+            context.get("location") else None
+        _run(tool, {**args, **rain}, resp, trace, context, sel)
+        return
+
+    # 5. a place name
+    place_id = q.get("place_id")
+    if not place_id and len(q["place_phrase"]) >= 2:
+        r = call(trace, "search_places", query=q["place_phrase"][:100], limit=6)
+        if not r.get("ok"):
+            _error("search_places", r, resp, context)
+            if r["error"]["code"] == "unknown_place":
+                resp.update(status="clarify", text=resp["text"] + " يمكنك أيضاً تحديد موقع على الخريطة أو السؤال عن "
+                            "مدرسة برقمها.", options=["المدارس ضمن 500 م من بيتا", "سكان حوارة",
+                                                       "ماذا يعني مؤشر خطر الفيضان؟", "NBL-1001"])
+            return
+        s = r["simple"]
+        if s["resolution"] == "resolved" and s.get("results"):
+            place_id = s["results"][0]["place_id"]
+        elif s.get("results"):
+            cands = s["results"][:MAX_OPTIONS]
+            context["candidates"] = {_cand_label(c): c["place_id"] for c in cands}
+            context["pending_question"] = text
+            resp.update(status="clarify", text=s.get("message_ar") or "أي مكان تقصد؟", options=list(context["candidates"]))
+            return
+        else:
+            resp.update(status="clarify", text=(s.get("message_ar") or "لم أجد هذا المكان.") +
+                        " يمكنك أيضاً تحديد موقع على الخريطة أو السؤال عن مدرسة برقمها.",
+                        options=["المدارس ضمن 500 م من بيتا", "سكان حوارة", "ماذا يعني مؤشر خطر الفيضان؟", "NBL-1001"])
+            return
+    if place_id:
+        context.update(place_id=place_id, location=None)
+        if place_id.startswith("sch:"):
+            context.update(school=place_id)
+            _run("school_profile", {"school": place_id, **_rain(q, context, True)}, resp, trace, context)
+            return
+        area = {"type": "place", "place_id": place_id}
+        if q.get("radius_m"):
+            area["radius_m"] = q["radius_m"]
+            context["radius_m"] = q["radius_m"]
+        context["area"] = area
+        _area_question(area, q, context, resp, trace, None)
+        return
+
+    resp.update(status="clarify",
+                text="حدّد موقعاً على الخريطة (نقطة أو مضلع)، أو اكتب اسم مكان مع مسافة، أو اسأل عن مدرسة برقمها (مثل NBL-1001).",
+                options=["المدارس ضمن 500 م من بيتا", "سكان حوارة", "ماذا يعني مؤشر خطر الفيضان؟", "NBL-1001"])
+
+
+def _area_question(area: dict, q: dict, context: dict, resp: dict, trace: list, sel_layer) -> None:
+    if q.get("wants_classes"):
+        _run("area_by_class", {"area": area, "include_geometry": True}, resp, trace, context, sel_layer)
+    elif q.get("wants_runoff_area"):
+        _run("runoff_scenario", {"area": area, **_rain(q, context, False)}, resp, trace, context, sel_layer)
+    elif area.get("type") == "place" and "radius_m" in area:
+        _run("schools_near", {"location": {"place_id": area["place_id"]}, "radius_m": area["radius_m"], "limit": 100,
+                              **_rain(q, context, True)}, resp, trace, context, sel_layer)
+    else:
+        _run("schools_in_area", {"area": area, "limit": MAX_TABLE_ROWS, **_rain(q, context, True)}, resp, trace, context,
+             sel_layer)

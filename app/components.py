@@ -18,15 +18,33 @@ from folium.plugins import Draw  # noqa: E402
 NABLUS_CENTER = (32.22, 35.26)
 FHI_COLORS = {1: "#1a9641", 2: "#a6d96a", 3: "#ffffbf", 4: "#fdae61", 5: "#d7191c"}
 FHI_LABELS_AR = {1: "منخفض جداً", 2: "منخفض", 3: "متوسط", 4: "مرتفع", 5: "مرتفع جداً"}
-STATUS_AR = {"runoff_at_school": "جريان عند المدرسة", "runoff_nearby": "جريان قريب",
-             "no_modelled_runoff": "لا جريان في النموذج", "insufficient_data": "بيانات غير كافية"}
-EXAMPLES = ["المدارس في بيتا", "سكان حوارة", "عدد المدارس في نابلس", "ماذا يعني مؤشر خطر الفيضان؟", "NBL-1001"]
+EXAMPLES = ["المدارس ضمن 500 م من بيتا", "NBL-1001", "سكان حوارة", "عدد المدارس في نابلس",
+            "ماذا يعني مؤشر خطر الفيضان؟", "المدارس حسب الفئة"]
+FRESHNESS_AR = {"tomorrow": "توقع الغد", "today": "توقع لليوم (ليس الغد)", "past": "توقع مؤرشف (ليس الغد)",
+                "later": "توقع ليوم لاحق (ليس الغد)"}
+PROVIDER_AR = {"latest_run_at_last_check": "أحدث تشغيل عند آخر فحص", "newer_run_on_provider": "يوجد تشغيل أحدث لدى المزوّد",
+               "unverified": "لم يُتحقق من المزوّد"}
+WARNINGS_AR = {
+    "forecast_newer_model_run_exists": "يوجد تشغيل أحدث للنموذج لهذا اليوم؛ قد يتغير التوقع بعد التحديث.",
+    "forecast_newer_local_run_exists": "يوجد تشغيل محلي أحدث لنفس اليوم.",
+    "forecast_archived": "هذا توقع مؤرشف وليس توقع الغد.",
+    "forecast_today": "هذا توقع لليوم وليس للغد.", "forecast_later": "هذا توقع ليوم لاحق وليس للغد.",
+    "partial_coverage": "البيانات لا تغطي كامل المنطقة.", "partial_nodata": "بعض الخلايا بدون بيانات (غير معروفة، ليست صفراً).",
+    "more_results_not_shown": "هناك نتائج أكثر مما يعرضه الجدول.",
+    "neighbourhood_partial_coverage": "تغطية جزئية حول المدرسة.",
+    "outside_school_layer_coverage": "خارج تغطية طبقة المدارس (نابلس فقط).",
+    "schools_outside_nablus_not_in_layer": "المدارس خارج محافظة نابلس ليست في الطبقة.",
+    "some_results_outside_coverage": "بعض النتائج خارج نطاق التغطية.",
+    "forecast_runs_skipped": "تم تجاهل تشغيلات توقع غير مكتملة.", "forecast_pointer_invalid": "ملف مؤشر التوقع غير صالح.",
+}
 
 CREDITS_HTML = (
     "<b>المصادر والشكر:</b> مؤشر خطر الفيضان وسعة الاحتفاظ S — د. سمير شديد (جامعة النجاح الوطنية، 2019) · "
     "توقع المطر — <a href='https://open-meteo.com' target='_blank'>Open-Meteo</a>، نموذج ECMWF IFS (CC BY 4.0) · "
     "الخريطة الأساسية © <a href='https://www.openstreetmap.org/copyright' target='_blank'>OpenStreetMap</a> contributors · "
-    "المدارس — وزارة التربية والتعليم / UNICEF 2015 (HDX) · التجمعات والإحصاءات — الجهاز المركزي للإحصاء الفلسطيني"
+    "المدارس — وزارة التربية والتعليم / UNICEF 2015 (HDX) · التجمعات والإحصاءات — الجهاز المركزي للإحصاء الفلسطيني · "
+    "أسماء الأماكن — <a href='https://www.geonames.org' target='_blank'>GeoNames</a> (CC BY 4.0) · "
+    "الحدود الإدارية — OCHA COD-AB (HDX)"
 )
 DISCLAIMER_AR = ("أداة فحص أولي (screening) وليست تقييماً هندسياً: لا يوجد توجيه للمياه، والمطر يومي بدون شدة. "
                  "عدم ظهور جريان لا يعني أن الموقع آمن.")
@@ -66,15 +84,15 @@ def fhi_overlay() -> tuple[str, list] | None:
 
 @lru_cache(maxsize=1)
 def schools_base() -> gpd.GeoDataFrame:
-    """The 323 screened Nablus schools with FHI class and the runoff status of the latest forecast run
-    (results/school_screening_*.csv joined to the MoE 2015 points), EPSG:4326."""
-    runs = sorted(config.RESULTS.glob("school_screening_nablus_ecmwf_ifs_*.csv")) or \
-        sorted(config.RESULTS.glob("school_screening_nablus_*.csv"))
-    t = pd.read_csv(runs[-1], encoding="utf-8-sig")
-    pts = gpd.read_file(config.SCHOOLS_PRIMARY_PATH, layer=config.SCHOOLS_PRIMARY_LAYER)[["school_id", "geometry"]]
-    cols = [c for c in ("school_id", "name_ar", "fhi", "fhi_class", "runoff_status") if c in t.columns]
-    g = pts.merge(t[cols], on="school_id", how="inner")
-    return g.to_crs(4326)
+    """The 323 Nablus schools (MoE 2015) with the FHI class of their 100 m cell, EPSG:4326. Static only: the base
+    map never reads forecast or screening files (AUD2-F10); rain results come from the assistant's answer."""
+    from src.fhi import classify_fhi
+    from src.grid import read_raster
+    g = gpd.read_file(config.SCHOOLS_PRIMARY_PATH, layer=config.SCHOOLS_PRIMARY_LAYER)
+    F, _ = read_raster(config.FHI_PATH)
+    g["fhi_class"] = classify_fhi(F[g["row"].to_numpy(), g["col"].to_numpy()])
+    g["label"] = g["name_ar"].where(g["name_ar"].notna() & (g["name_ar"] != ""), g["name_en"])
+    return g[["school_id", "label", "fhi_class", "geometry"]].to_crs(4326)
 
 
 @lru_cache(maxsize=1)
@@ -100,13 +118,12 @@ def build_map(show_fhi: bool = True, show_schools: bool = True, show_boundary: b
         fg = folium.FeatureGroup(name="المدارس (نابلس)")
         for r in schools_base().itertuples():
             cls = int(r.fhi_class) if pd.notna(r.fhi_class) else 0
-            status = STATUS_AR.get(getattr(r, "runoff_status", ""), "")
             folium.CircleMarker(
                 (r.geometry.y, r.geometry.x), radius=4, weight=1, color="#374151",
                 fill=True, fill_color=FHI_COLORS.get(cls, "#9ca3af"), fill_opacity=0.9,
-                tooltip=f"{r.school_id} — {r.name_ar}",
-                popup=folium.Popup(f"<div dir='rtl'><b>{r.name_ar}</b><br>{r.school_id}<br>"
-                                   f"FHI: {FHI_LABELS_AR.get(cls, 'لا توجد بيانات')}<br>{status}</div>", max_width=260),
+                tooltip=f"{r.school_id} — {r.label}",
+                popup=folium.Popup(f"<div dir='rtl'><b>{r.label}</b><br>{r.school_id}<br>"
+                                   f"القابلية الثابتة (FHI): {FHI_LABELS_AR.get(cls, 'لا توجد بيانات')}</div>", max_width=260),
             ).add_to(fg)
         fg.add_to(m)
     bounds = []
@@ -234,3 +251,39 @@ def trace_frame(trace: list) -> pd.DataFrame:
              "result": t.get("result_summary"), "status": t.get("status"), "ms": t.get("duration_ms")}
             for i, t in enumerate(trace or [])]
     return pd.DataFrame(rows, columns=["#", "tool", "arguments", "result", "status", "ms"])
+
+
+# ------------------------------------------------------------------ rain and warnings of a response
+
+def forecast_badge(technical: dict) -> str | None:
+    """One line about the rain used by an answer, from technical.forecast / technical.scenario (never from files)."""
+    sc = technical.get("scenario")
+    if sc:
+        return f"🧪 سيناريو افتراضي — ليس توقعاً: {sc.get('scenario_mm')} مم على كل الخلايا"
+    fc = technical.get("forecast")
+    if not fc:
+        return None
+    prov = (fc.get("provider") or {}).get("status")
+    parts = [f"🌧️ {FRESHNESS_AR.get(fc.get('freshness_status'), fc.get('freshness_status'))}: {fc.get('forecast_day')}",
+             f"تشغيل النموذج {fc.get('model_run_utc')}"]
+    if fc.get("published_utc"):
+        parts.append(f"نُشر {fc['published_utc']}")
+    if fc.get("model_age_hours") is not None:
+        parts.append(f"عمره {fc['model_age_hours']} ساعة")
+    if prov:
+        parts.append(PROVIDER_AR.get(prov, prov))
+    return " · ".join(parts)
+
+
+def warning_notes(technical: dict) -> list[str]:
+    return [WARNINGS_AR[w] for w in technical.get("warnings") or [] if w in WARNINGS_AR]
+
+
+def split_limitations(limitations: list, keys: list | None) -> tuple[list, list]:
+    """(mandatory sentences shown as warnings, the others), using technical.limitation_keys when given."""
+    from app.contract import MANDATORY_LIMITATIONS
+    if not keys or len(keys) != len(limitations):
+        return limitations[:1], limitations[1:]
+    must = [t for t, k in zip(limitations, keys) if k in MANDATORY_LIMITATIONS]
+    rest = [t for t, k in zip(limitations, keys) if k not in MANDATORY_LIMITATIONS]
+    return must, rest

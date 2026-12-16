@@ -128,6 +128,12 @@ Results are environment-dependent. Report them as collected / passed / failed / 
 ## 8. To be completed after Step 9.1 and UI integration (placeholders)
 
 - **8.1 AI agent:** LLM provider and credentials, how to start the agent, how it starts the MCP server with `client_env()`. *(Pending: provider not yet chosen.)*
-- **8.2 Integrated UI (Basmala):** how to start the Streamlit app against the agent; H9 contract version. *(Pending: H9 agreement; Basmala's UI branch is separate and not merged.)*
+- **8.2 Interface (Basmala, 16 Dec; H9 final, `docs/INTERFACE_CONTRACT.md`):** with the data of §2 and the RAG model of §4 in place, and the gazetteer built (§3):
+
+  ```powershell
+  .venv\Scripts\python -m streamlit run app\streamlit_app.py
+  ```
+
+  It opens in the browser (`http://localhost:8501`). Until Step 9.1 exists it uses the test assistant (`app/mock_agent.py`: fixed rules, no language model, the 13 MCP tools called in-process; every answer says so). When `assistant/agent.py` exists, the sidebar switches to it. Search in the documents uses the same model cache as the server (`SFR_MODEL_CACHE` or the platform default). The interface reads no forecast or screening file: without a published forecast for tomorrow it says so and offers a scenario. Tests: `tests/test_app.py` (20, including the app run headless). Last step of the integration: connect the agent and re-run them.
 - **8.3 Acceptance testing:** the Arabic acceptance questions and how to run them. *(Pending: joint.)*
 - **8.4 Scheduling installation:** after approval. *(Pending.)*

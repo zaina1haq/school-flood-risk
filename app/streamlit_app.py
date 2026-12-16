@@ -2,8 +2,10 @@
 
 Run from the project folder:   streamlit run app/streamlit_app.py
 
-Talks to the assistant only through the H9 contract (app/contract.py). Until assistant/agent.py (Step 9.1)
-exists, it uses the mock assistant (app/mock_agent.py), which answers with the project's real data.
+Talks to the assistant only through the H9 contract (app/contract.py, docs/INTERFACE_CONTRACT.md). Until
+assistant/agent.py (Step 9.1) exists, it uses the test assistant (app/mock_agent.py), which calls the real MCP
+tools without a language model. The interface itself never reads forecast or screening files: everything about
+the rain comes from the answer.
 """
 from __future__ import annotations
 
@@ -33,13 +35,14 @@ st.set_page_config(page_title="فحص تعرّض المدارس لخطر الف�
 st.markdown(ui.RTL_CSS, unsafe_allow_html=True)
 
 ss = st.session_state
-for k, v in {"messages": [], "selection": None, "context": None, "layers": [], "seen": {}, "pending": None}.items():
+for k, v in {"messages": [], "selection": None, "context": None, "layers": [], "seen": {}, "pending": None,
+             "map_note": None}.items():
     ss.setdefault(k, v)
 
 # ------------------------------------------------------------------ sidebar
 with st.sidebar:
     st.header("الإعدادات")
-    agents = (["المساعد الحقيقي"] if real_answer else []) + ["مساعد تجريبي (mock)"]
+    agents = (["المساعد الحقيقي"] if real_answer else []) + ["مساعد تجريبي (أدوات MCP بدون نموذج لغوي)"]
     agent_name = st.radio("المساعد", agents, index=0)
     technical = st.toggle("عرض التفاصيل التقنية", value=False,
                           help="العرض البسيط: الإجابة والخريطة والجدول والمصادر. التفاصيل التقنية: نظام الإحداثيات، استدعاءات الأدوات، JSON.")
@@ -54,7 +57,7 @@ with st.sidebar:
     if st.button("محادثة جديدة", width="stretch"):
         for k in ("messages", "layers"):
             ss[k] = []
-        ss.selection = ss.context = None
+        ss.selection = ss.context = ss.map_note = None
         st.rerun()
     st.markdown(f"<div class='credits'>{ui.CREDITS_HTML}</div>", unsafe_allow_html=True)
 
@@ -82,19 +85,31 @@ def ask(text: str) -> None:
     ss.context = r["context"] or ss.context
     if r["layers"]:
         ss.layers = r["layers"]
+        ss.map_note = ui.forecast_badge(r["technical"])   # the map says which rain its layers use
     ss.selection = None          # a selection goes with one question; follow-ups use the returned context
 
 
 def render_response(r: dict, i: int) -> None:
-    st.markdown(r["text"])
-    if r["status"] == "clarify" and r.get("options"):
+    tech = r.get("technical") or {}
+    badge = ui.forecast_badge(tech)
+    if badge:
+        (st.info if tech.get("scenario") else st.caption)(badge)
+    st.markdown(r["text"], unsafe_allow_html=True)
+    if r.get("options"):
         cols = st.columns(len(r["options"]))
         for j, (c, opt) in enumerate(zip(cols, r["options"])):
             if c.button(opt, key=f"opt_{i}_{j}"):
                 ss.pending = opt
                 st.rerun()
-    for lim in r.get("limitations") or []:
+    for note in ui.warning_notes(tech):
+        st.caption(f"ℹ️ {note}")
+    must, rest = ui.split_limitations(r.get("limitations") or [], tech.get("limitation_keys"))
+    for lim in must:
         st.warning(lim, icon="⚠️")
+    if rest:
+        with st.expander(f"حدود النتائج ({len(rest)})"):
+            for lim in rest:
+                st.markdown(f"- {lim}")
     df = ui.table_frame(r.get("table"))
     if df is not None:
         st.markdown(f"**{r['table'].get('title_ar', 'جدول')}**")
@@ -119,6 +134,8 @@ def render_response(r: dict, i: int) -> None:
 
 # ------------------------------------------------------------------ map
 with map_col:
+    if ss.get("map_note"):
+        st.caption(ss.map_note)
     m = ui.build_map(show_fhi, show_schools, show_boundary, ss.selection, ss.layers, fhi_opacity)
     state = st_folium(m, key="map", height=640, use_container_width=True,
                       returned_objects=["last_clicked", "last_active_drawing", "last_object_clicked"])
