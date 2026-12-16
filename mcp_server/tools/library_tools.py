@@ -205,10 +205,11 @@ def search_documents(query: str, k: int = 5) -> dict:
     except (ImportError, OSError) as exc:
         raise data.DataUnavailable(f"document search cannot run ({exc.__class__.__name__}: the embedding model library "
                                    "(fastembed) or the index files could not be loaded)") from None
+    index = r.get("index") or {}           # AUD2-F08 (Basmala, 16 Dec): build time + whether the corpus changed since
     if r["status"] == "no_matching_passage":
         return error(tool, "no_results", r.get("message_en", "No passage answers this question well enough to cite."),
                      r.get("message_ar", "لا يوجد مقطع مناسب للاستشهاد."), query=q,
-                     details={"best_score": r.get("best_score"), "threshold": rag.NO_MATCH_SCORE})
+                     details={"best_score": r.get("best_score"), "threshold": rag.NO_MATCH_SCORE, "index": index})
     passages = r["passages"]
     simple = {"n_passages": len(passages),
               "passages": [{"cite": p["cite"], "title": p["title"], "page": p["page"], "page_label": p["page_label"] or None,
@@ -220,5 +221,7 @@ def search_documents(query: str, k: int = 5) -> dict:
                                                     "cosine")} for p in passages],
                  "scoring": f"cosine (best 90-word window) + {rag.BM25_WEIGHT} x normalised BM25; no-match below "
                             f"{rag.NO_MATCH_SCORE} or cosine below {rag.MIN_COSINE}",
-                 "model": rag.MODEL}
-    return ok(tool, q, simple, technical, limitations=["documents_limited"], sources=_doc_sources(passages))
+                 "model": rag.MODEL, "index": index}
+    warnings = ["documents_index_outdated"] if index.get("corpus_changed") else []
+    return ok(tool, q, simple, technical, warnings=warnings, limitations=["documents_limited"],
+              sources=_doc_sources(passages))

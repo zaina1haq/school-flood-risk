@@ -6,7 +6,8 @@ Index: rag/index/ (built by scripts/build_rag_index.py from rag/corpus/manifest.
                     128 tokens, so a 300-500-word passage is embedded window by window; a passage scores with its
                     best window). Multilingual model, so Arabic questions find English text.
 - window_owner.npy  passage number of each window
-- index_meta.json   model name, build time, documents, settings
+- index_meta.json   model name, build time, documents, settings, and the SHA-256 of every corpus file
+                    (`corpus`), so a search can say whether the documents changed after the index was built
 
 `search_documents(query, k)` scores every passage with
     score = cosine(query, passage)  +  BM25_WEIGHT * normalised BM25 of the English query terms,
@@ -16,6 +17,7 @@ answer is "no matching passage" instead of a weak citation.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -116,9 +118,22 @@ def pdf_chunks(doc: dict, path: Path) -> list[dict]:
     reader = PdfReader(str(path))
     first, last = (1, len(reader.pages)) if doc.get("pages", "all") == "all" else doc["pages"]
     out = []
+    skips = [(re.compile(s["from"], re.M), re.compile(s["to"], re.M) if s.get("to") else None) for s in doc.get("skip", [])]
+    skipping = None                                 # the `to` pattern (or False = to the end) while inside a skip
     for p in range(first, last + 1):
         raw = reader.pages[p - 1].extract_text() or ""
-        text = clean_page_text(raw)
+        page = raw
+        if skipping is not None:                    # inside a left-out part: resume at its end heading, if any
+            m = skipping.search(page) if skipping else None
+            page, skipping = (page[m.start():], None) if m else ("", skipping)
+        for start, end in skips:
+            m = start.search(page) if skipping is None else None
+            if m:
+                rest = page[m.end():]
+                m2 = end.search(rest) if end else None
+                page = page[:m.start()] + ("\n" + rest[m2.start():] if m2 else "")
+                skipping = None if m2 else (end or False)
+        text = clean_page_text(page)
         for part in split_words(text):
             if len(part.split()) >= 25:                         # skip near-empty pages (figures, blank)
                 out.append({"page": p, "page_label": page_label(raw), "section": "", "text": part})
@@ -277,7 +292,80 @@ def _index() -> Index:
 
 
 def search_documents(query: str, k: int = 5) -> dict:
-    """Top-k passages with document, page (or section) and citation; or status 'no_matching_passage'."""
+    """Top-k passages with document, page (or section) and citation; or status 'no_matching_passage'.
+    Every result carries `index`: when the index was built and whether the corpus changed since (index_status)."""
     if not (INDEX_DIR / "chunks.jsonl").exists():
         return {"status": "index_missing", "message_en": "Build the index: python scripts/build_rag_index.py"}
-    return _index().search(query, k)
+    return {**_index().search(query, k), "index": index_status()}
+
+
+# ---------------------------------------------------------------- index freshness (audit AUD2-F08, 16 Dec)
+
+TEXT_TYPES = ("markdown",)
+
+
+def file_sha256(path: Path, text: bool = False) -> str:
+    """SHA-256 of a file. Text files are hashed with LF line endings, so a Windows checkout (CRLF) of the same
+    document gives the same value."""
+    data = Path(path).read_bytes()
+    if text:
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
+def corpus_files(manifest_path: Path = CORPUS_DIR / "manifest.json") -> dict:
+    """doc_id -> (path, is_text) for every document of the manifest, plus the manifest itself."""
+    man = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    out = {"_manifest": (Path(manifest_path).resolve(), True)}
+    for d in man["documents"]:
+        out[d["id"]] = ((Path(manifest_path).parent / d["file"]).resolve(), d["type"] in TEXT_TYPES)
+    return out
+
+
+def _rel(path: Path) -> str:
+    try:
+        return path.relative_to(config.ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
+def corpus_fingerprint(manifest_path: Path = CORPUS_DIR / "manifest.json") -> dict:
+    """What the index is built from: {doc_id: {file, sha256, bytes}} (text files hashed with LF endings)."""
+    out = {}
+    for doc_id, (path, is_text) in corpus_files(manifest_path).items():
+        out[doc_id] = {"file": _rel(path), "sha256": file_sha256(path, is_text), "bytes": path.stat().st_size}
+    return out
+
+
+_STATUS_CACHE: dict = {}
+
+
+def index_status(folder: Path = INDEX_DIR, manifest_path: Path = CORPUS_DIR / "manifest.json") -> dict:
+    """When the index was built and whether the corpus changed since (documents edited, added or missing).
+    Files are re-hashed only when their size or modification time changed, so this is cheap per search."""
+    meta_path = Path(folder) / "index_meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    out = {"index_built_utc": meta.get("built_utc"), "git_commit": meta.get("git_commit"),
+           "passages": meta.get("passages"), "corpus_recorded": bool(meta.get("corpus"))}
+    if not meta.get("corpus"):
+        return {**out, "corpus_changed": None,
+                "note": "index built before 16 Dec: corpus hashes not recorded; rebuild with scripts/build_rag_index.py"}
+    try:
+        files = corpus_files(manifest_path)
+    except (OSError, ValueError, KeyError):
+        return {**out, "corpus_changed": None, "note": "corpus manifest missing or unreadable"}
+    stats = tuple((d, p.stat().st_size, p.stat().st_mtime_ns) if p.exists() else (d, None, None)
+                  for d, (p, _) in sorted(files.items()))
+    key = (str(meta_path), meta_path.stat().st_mtime_ns, stats)
+    if key not in _STATUS_CACHE:
+        recorded = meta["corpus"]
+        changed = sorted(d for d, (p, is_text) in files.items()
+                         if d in recorded and p.exists() and file_sha256(p, is_text) != recorded[d]["sha256"])
+        missing = sorted(d for d, (p, _) in files.items() if not p.exists())
+        added = sorted(d for d in files if d not in recorded)
+        removed = sorted(d for d in recorded if d not in files)
+        _STATUS_CACHE.clear()
+        _STATUS_CACHE[key] = {"corpus_changed": bool(changed or missing or added or removed),
+                              "changed_documents": changed, "missing_documents": missing,
+                              "added_documents": added, "removed_documents": removed}
+    return {**out, **_STATUS_CACHE[key]}

@@ -36,6 +36,7 @@ WARNINGS_AR = {
     "schools_outside_nablus_not_in_layer": "المدارس خارج محافظة نابلس ليست في الطبقة.",
     "some_results_outside_coverage": "بعض النتائج خارج نطاق التغطية.",
     "forecast_runs_skipped": "تم تجاهل تشغيلات توقع غير مكتملة.", "forecast_pointer_invalid": "ملف مؤشر التوقع غير صالح.",
+    "documents_index_outdated": "تغيّرت بعض الوثائق بعد بناء فهرس البحث؛ قد لا تظهر آخر التعديلات.",
 }
 
 CREDITS_HTML = (
