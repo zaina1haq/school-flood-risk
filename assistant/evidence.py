@@ -611,23 +611,29 @@ def fix_wording(text: str, ev: Evidence) -> str:
     if not ev.passages and any(f.topic == "runoff" for f in ev.facts):          # runoff is never called a depth, people read it as a water level
         text = re.sub(r"(?<!\w)(و|ب)?عمق\s+(متوسط|أقصى|اقصى)(?!\w)", lambda m: f"{m[1] or ''}جريان {m[2]}", text)
         text = re.sub(r"(?<!\w)(و|ب)?(متوسط|أقصى|اقصى)\s+عمق(?!\w)(?!\s+(?:ال)?(?:مياه|ماء))", lambda m: f"{m[1] or ''}{m[2]} جريان", text)
+    # another term in brackets behind "exposure" or "vulnerability" would make them the same thing
+    text = re.sub(r"((?:ال)?(?:تعرّ?ض|هشاشة))\s*\((?:مؤشر[^()]*|FHI|(?:ال)?قابلية للفيضان[^()]*|(?:ال)?جريان[^()]*|(?:ال)?غمر[^()]*)\)", r"\1", text)
     if ev.modes and "scenario" not in ev.modes:
         text = re.sub(r"(?<!\w)(ب|ل)?سيناريو\s+(?=(?:(?:ال)?(?:أمطار|امطار|مطر)\s+)?(?:الغد|غد|المتوقع\w*|بكرا)(?!\w))", lambda m: f"{m[1] or ''}توقع ", text)
     return text
 
 
 def recite(text: str, ev: Evidence) -> str:
-    """A citation to the wrong passage is corrected when exactly one retrieved passage has all numbers of the sentence."""
+    """A citation to a passage without the numbers of the sentence moves to the first retrieved passage that has them all ("20%" is also 0.2).
+
+    This only chooses the passage: whether it really says the sentence is checked afterwards (`verify.check_claims`)."""
     def has(n, numbers):
         t = digits(ev.passages[n].get("passage") or "")
-        return all(re.search(r"(?<![\d.])" + re.escape(x) + r"(?!\d)", t) for x in numbers)
+        return all(any(re.search(r"(?<![\d.])" + re.escape(x) + r"(?!\d)", t) for x in either) for either in numbers)
     for s in split_sentences(text):
         cites = [int(n) for n in re.findall(r"\[(\d{1,2})\]", s)]
-        numbers = [m[1] for m in _NUMBER.finditer(digits(re.sub(r"\[\d{1,2}\]", " ", s))) if len(m[1]) > 1]
+        body = digits(re.sub(r"\[\d{1,2}\]", " ", s))
+        numbers = [[m[1], f"{float(m[1].replace(',', '')) / 100:g}"] if re.match(r"\s*[%٪]", body[m.end():]) else [m[1]]
+                   for m in _NUMBER.finditer(body) if len(m[1]) > 1]
         if not numbers or not ev.passages or (cites and any(n in ev.passages and has(n, numbers) for n in cites)) or ev.facts:
             continue
         right = [n for n in ev.passages if has(n, numbers)]
-        if len(right) == 1:
+        if right:
             new = re.sub(r"\s*\[\d{1,2}\]", "", s).rstrip()
             end = re.search(r"[.!؟]?$", new)[0]
             text = text.replace(s, f"{new[:len(new) - len(end)]} [{right[0]}]{end}", 1)

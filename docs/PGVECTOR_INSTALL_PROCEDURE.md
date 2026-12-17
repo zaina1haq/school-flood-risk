@@ -1,11 +1,85 @@
 # Installing pgvector on PostgreSQL 17 (Windows): procedure
 
-**Written for:** Zaina and Basmala. **Status, 17 December 2026:** prepared only. Nothing was downloaded, installed or compiled.
+**Written for:** Zaina and Basmala. **Status, 17 December 2026:** the package is checked and not installed; follow section 0. The sections after it are the earlier preparation.
 **Related:** `docs/PGVECTOR_PLAN.md` (why, and how the document search would use it). Where the two differ, this file is newer.
 
 > **Decided later on 17 December 2026 (Zaina):** pgvector **1.0.0**, with the build that Basmala made and tested. This replaces the recommendation of 0.8.7 below, which stays as a record.
 
-## 1. Recommendation
+## 0. Install the package received from Basmala (current procedure)
+
+**Status, 17 December 2026, evening:** checked, not installed. About 10 minutes, at the laptop. You need a Windows administrator prompt and the `postgres` password. PostgreSQL does not need a restart.
+
+### 0.1 What was checked
+
+| Check | Result |
+| --- | --- |
+| Archive `pgvector-v1.0.0-pg17-x64.zip` | intact, safe paths. SHA-256 `d05079619540a2edb2b9e1412f40ce2ffb06f3bd3c07260f514befbdfefaef8f` |
+| `SHA256.txt` in the package | 45 of 45 files agree |
+| Official source | tag `v1.0.0` of `github.com/pgvector/pgvector` is commit `5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc`, as Basmala recorded |
+| `vector.control` and 43 SQL files | identical to the official source (line endings ignored) |
+| `vector.dll` | 64-bit, built for PostgreSQL 17 on 17 December, 17:21, with the Visual Studio 2022 tools. It contains all 105 functions that the SQL file calls |
+| Other requirements | needs only PostgreSQL and Windows itself, no extra Visual C++ runtime |
+| Processor | built for any 64-bit processor; faster instructions are used only after a check at run time. Fits the Ryzen 7 5800H |
+| This laptop | PostgreSQL 17.11, 64-bit, same compiler family; no older pgvector present |
+| Windows Defender | no threats found |
+
+**What this cannot show:** that the DLL was really compiled from this source. The list of checksums is inside the same archive, and the file is not signed. So compare the checksum of `vector.dll` with Basmala over another channel (a call or a message), read from **her** computer:
+
+`b7893d5c05660957479181d6d538304db55036676550f505a1ec51c2916ab0fb`
+
+Her test of 1.0.0 on Windows is also not written in the repository; what is recorded there was run with pgvector 0.6.0 on Linux. Please ask her to add one line about it.
+
+### 0.2 Files and destinations
+
+| File | Destination |
+| --- | --- |
+| `vector.dll` | `C:\Program Files\PostgreSQL\17\lib\` |
+| `vector.control` | `C:\Program Files\PostgreSQL\17\share\extension\` |
+| `vector--1.0.0.sql` and the 42 files for upgrades | `C:\Program Files\PostgreSQL\17\share\extension\` |
+
+### 0.3 Step 1: unpack and check (normal PowerShell, project folder)
+
+```powershell
+Expand-Archive .\pgvector-v1.0.0-pg17-x64.zip -DestinationPath .\data\external -Force
+$src = (Resolve-Path .\data\external\pgvector-v1.0.0-pg17-x64).Path
+$bad = Get-Content "$src\SHA256.txt" | Select-Object -Skip 1 | Where-Object { $_.Trim() } | ForEach-Object {
+  $h, $n = $_ -split '\s+', 2
+  if ((Get-FileHash "$src\$($n.Trim())" -Algorithm SHA256).Hash -ne $h) { $n } }
+if ($bad) { "STOP, different: $bad" } else { "all files agree" }
+(Get-FileHash "$src\vector.dll").Hash.ToLower()      # compare with Basmala
+```
+
+### 0.4 Step 2: copy (PowerShell opened with "Run as administrator")
+
+```powershell
+$src = "C:\Users\zaina\OneDrive\Desktop\school-flood-risk\data\external\pgvector-v1.0.0-pg17-x64"
+$pg  = "C:\Program Files\PostgreSQL\17"
+if (Test-Path "$pg\lib\vector.dll") { throw "pgvector is already there: stop" }
+Copy-Item "$src\vector.dll" "$pg\lib\"
+Copy-Item "$src\vector.control", "$src\vector--*.sql" "$pg\share\extension\"
+Get-ChildItem "$pg\lib\vector.dll", "$pg\share\extension\vector*" | Measure-Object      # expected: 45
+```
+
+### 0.5 Step 3: switch it on (pgAdmin, user `postgres`, database `school_flood_risk`)
+
+```sql
+CREATE EXTENSION vector;
+SELECT extversion FROM pg_extension WHERE extname = 'vector';     -- 1.0.0
+SELECT '[1,2,3]'::vector <=> '[1,2,4]'::vector;                   -- about 0.0085
+```
+
+### 0.6 Step 4: load and check the documents (after Basmala's branch is taken over)
+
+```powershell
+.venv\Scripts\python scripts\load_rag_pgvector.py
+.venv\Scripts\python scripts\load_rag_pgvector.py --check
+```
+
+Expected: 10 documents, 253 passages, 1,223 windows, every line `ok`.
+
+**Undo:** `DROP EXTENSION vector CASCADE;` as `postgres` (this removes the stored vectors too; the index files are not touched), then delete the 45 files as administrator.
+
+## 1. Earlier recommendation (record)
 
 1. **When to install it is not decided yet.** For the decision: the course brief does not ask for a vector database; the document search works from its index files, with 995 text windows; pgvector changes where the vectors are stored, not how good the answers are. If it should be part of the final system, it must be installed and tested **before the freeze**.
 2. Build the **official source, release v0.8.7**, on **one** laptop, with Microsoft's own compiler, and copy the result to the other laptop.

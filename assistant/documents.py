@@ -50,6 +50,9 @@ GLOSSARY = [
     (r"flood hazard index", "Flood Hazard Index", "مؤشر خطر الفيضان", r"مؤشر\s+(?:خطر\s+)?(?:ال)?فيضان"),
     (r"probability distribution", "probability distribution function, most suitable fit", "التوزيع الاحتمالي", r"توزيع\w*\s+(?:ال)?(?:احصائي|احتمالي)"),
     (r"flow accumulation", "flow accumulation", "تجمّع الجريان", r"(?:تجمع|تراكم)\s+(?:ال)?(?:جريان|تدفق)"),
+    (r"surface runoff|overland flow", "surface runoff (overland flow)", "الجريان السطحي", r"جريان\s+(?:ال)?سطحي"),
+    (r"channel runoff", "channel runoff", "جريان المجرى", r"جريان\s+(?:ال)?(?:مجري|مجاري|قناه|قنوات)"),
+    (r"subsurface flow", "subsurface flow", "الجريان تحت السطحي", r"جريان\s+(?:ال)?(?:تحت|جوفي)"),
     (r"drainage density", "drainage density", "كثافة التصريف", r"كثافه\s+(?:ال)?تصريف"),
     (r"hydrologic soil group", "hydrologic soil group", "مجموعة التربة الهيدرولوجية", r"مجموع\w+\s+(?:ال)?تربه"),
     (r"antecedent", "antecedent moisture condition", "رطوبة التربة السابقة", r"رطوبه\s+(?:ال)?تربه"),
@@ -77,10 +80,20 @@ def question_terms(question: str) -> list[tuple[str, str]]:
     return [(rx, en) for rx, en, _, ar in GLOSSARY if re.search(ar, q) or re.search(rx, q)]
 
 
+def asks_meaning(question: str) -> bool:
+    return bool(re.search(_DEFINITION, plain(question)))
+
+
 def term_query(question: str) -> str | None:
     """The question's technical terms in the words of the papers; a question about meaning asks for the definition."""
     terms = [en for _, en in question_terms(question)]
-    return " ".join([*terms[:5], *(["definition"] if re.search(_DEFINITION, plain(question)) else [])]) if terms else None
+    return " ".join([*terms[:5], *(["definition"] if asks_meaning(question) else [])]) if terms else None
+
+
+def term_queries(question: str) -> list[str]:
+    """`term_query`, and for a question about meaning also the bare terms: in a short index the added word "definition" can outweigh the term itself."""
+    q = term_query(question)
+    return list(dict.fromkeys([q, q.removesuffix(" definition")])) if q else []
 
 
 def technical_query(question: str) -> str | None:
@@ -100,8 +113,14 @@ def is_reference_list(text: str) -> bool:
     return initials >= 5 and years >= 3 and (initials + years) / words > 0.04
 
 
+# "ISa = 02." for "Ia = 0.2 S": no number starts with 0 and another digit, so the PDF lost a decimal point and the symbols around it are not safe either.
+_DAMAGED = re.compile(r"\b(?:[A-Z]\s)?[A-Za-z]\w{0,4}\s*=\s*0\d+\b\.?(?!\d)")
+DAMAGED = "(equation not readable in the PDF text)"
+
+
 def usable_text(text: str) -> str | None:
-    """The passage without its reference list; None when nothing but references is left."""
+    """The passage without its reference list and without equations whose decimal point was lost; None when nothing but references is left."""
+    text = _DAMAGED.sub(DAMAGED, text or "")
     if not is_reference_list(text):
         return text
     m = re.search(r"\bReferences?\b|\bREFERENCES?\b", text)
@@ -188,6 +207,17 @@ def _stem(w: str) -> str:
     return re.sub(r"(?:ing|ed|es|s)$", "", w)[:7] if re.match(r"[a-z]", w) else w
 
 
+_REFERS = re.compile(r"(?:This|These|It|They|Such|Its|Their)\b|(?:و|ف)?(?:هذا|هذه|هؤلاء)\s")
+
+
+def subject_at(parts: list[str], k: int) -> int:
+    """Index of the sentence that names what sentence `k` speaks about: "This type of runoff is negligible" says nothing without it."""
+    at = k
+    while at and k - at < 4 and _REFERS.match(parts[at]):
+        at -= 1
+    return at
+
+
 def snippet(text: str, queries: list[str], size: int = 900) -> str:
     """The sentences of a long passage (about `size` characters, in their order) that speak about the queries.
 
@@ -197,22 +227,25 @@ def snippet(text: str, queries: list[str], size: int = 900) -> str:
     if sum(len(p) + 1 for p in parts) <= size:
         return " ".join(parts)
     terms = {_stem(w) for q in queries for w in re.findall(r"[\w-]{3,}", plain(q)) if w not in _STOP}
+    symbols = {x for q in queries for x in re.findall(r"(?<![A-Za-z])[A-Z][a-z]?(?![A-Za-z])", q)}           # "Ia" and "S" of the question's terms
+    relation = re.compile(r"(?<![A-Za-z])(?:" + "|".join(r"\s?".join(x) for x in sorted(symbols)) + r")\s*=\s*[^=]{0,20}\d") if symbols else None
     common = {w: sum(w in {_stem(x) for x in re.findall(r"[\w-]{3,}", plain(p))} for p in parts) for w in terms}
     score = []
     for p in parts:
         words = {_stem(x) for x in re.findall(r"[\w-]{3,}", plain(p))}
         hits = sum(1.0 / (1 + 0.15 * common[w]) for w in terms & words)
-        score.append(hits * (1.6 if JUDGES.search(p) else 1.0) + (1.0 if "=" in p else 0.0) - (0.5 if len(re.findall(r"\d", p)) > 0.25 * len(p) else 0))
+        score.append(hits * (1.6 if JUDGES.search(p) else 1.0) + (1.0 if "=" in p else 0.0) + (1.5 if relation and relation.search(p) else 0.0) - (0.5 if len(re.findall(r"\d", p)) > 0.25 * len(p) else 0))
         score[-1] *= 1.5 / (1 + len(p) / 300)                            # a table or diagram without full stops collects words by its length
         if len(re.findall(r"[,،;]", p)) >= 5 and re.search(r"\b(?:are|include|includes|namely)\b", p):
             score[-1] += 1.0                                            # a sentence that lists things answers "which" and "how many"
     near = [score[i] + 0.3 * max(score[i - 1] if i else 0, score[i + 1] if i + 1 < len(parts) else 0) for i in range(len(parts))]
     keep, used = set(), 0
     for i in sorted(range(len(parts)), key=lambda i: (-near[i], i)):
-        n = min(len(parts[i]), 450) + 1
+        group = [j for j in range(subject_at(parts, i), i + 1) if j not in keep]        # never "This ..." without what it speaks about
+        n = sum(min(len(parts[j]), 450) + 1 for j in group)
         if used + n > size and keep:
             continue
-        keep.add(i)
+        keep.update(group)
         used += n
     out, last = [], -1
     for i in sorted(keep):

@@ -531,7 +531,7 @@ class _Run:
             if note is None:
                 queries.append(english[:500])
         weights = [1.0] * len(queries)
-        for extra, weight in ((documents.term_query(self.question), 2.0), (documents.technical_query(self.question + " " + query), 1.0)):
+        for extra, weight in (*((q, 2.0) for q in documents.term_queries(self.question)), (documents.technical_query(self.question + " " + query), 1.0)):
             if extra and extra.lower() not in (q.lower() for q in queries):      # the terms the user wrote count more than a free translation
                 queries.append(extra)
                 weights.append(weight)

@@ -97,6 +97,16 @@ The search always returns the nearest passages, also when the documents do not c
 | **Is it what was asked?** | True and cited sentences are compared with the question. If they do not answer it, the answer starts with "لم أجد في الوثائق إجابة مباشرة عن هذا السؤال …"; if only a part is answered, or this could not be checked, it says so. Recorded as `answers_question` |
 | **Equations come from a source** | Every equation in a statement must stand in a retrieved passage with the same symbols in the same order; brackets are taken from the passage in which they survived the PDF. For a question that asks for an equation, the two best passages with a readable one stay among the five |
 
+Added later the same day, after three wrong statements were found by reading answers:
+
+| Rule | What happens |
+| --- | --- |
+| **A value keeps its factor** | "Ia = 0.2" is removed when the source says "Ia = 0.2S". For an answer from documents alone, a value must stand in one sentence with its symbol. Equations whose decimal point was lost in the PDF ("ISa = 02") are not shown to the model |
+| **The same subject** | A sentence that begins with "This" or "It" is always shown and judged together with the sentence that names its subject. The handbook calls *channel runoff* (rain falling on a stream) negligible, not surface runoff; a statement about another kind of runoff than the source is removed |
+| **Concepts need their own source** | A sentence that explains exposure or vulnerability needs a passage that names it. The instructions keep six terms apart: susceptibility (FHI), exposure, vulnerability, modelled runoff, actual inundation and flood risk |
+| **Both forms of a term are searched** | For a question about a meaning, "exposure definition" and "exposure" are both searched, because the added word can outweigh the term in a short index |
+| **The right passage is cited** | If the cited passage does not have the numbers of the sentence, the citation moves to the first retrieved passage that does; the statement is then checked against that passage |
+
 The rules are general: no question, place or answer is named in them. Search, index and thresholds are unchanged. Measurements: `docs/STEP2_REPORT_2026-12-17.md`. Tests: `tests/test_unsupported_passages.py`.
 
 ## 4. Conversation state

@@ -32,8 +32,8 @@ class Model:
         return json.dumps({"checks": [{"n": i, "evidence": self.evidence, "verdict": "supported"} for i in range(1, n + 1)]})
 
 
-def check(model, text, passage):
-    return verify.check_claims(model, text, {1: {"passage": passage}}, [])
+def check(model, text, passage, documents_only=False):
+    return verify.check_claims(model, text, {1: {"passage": passage}}, [], documents_only)
 
 
 # ---------------------------------------------------------------------------------------------- the quoted words must say it
@@ -192,3 +192,137 @@ def test_brackets_come_from_the_source_that_kept_them():
     assert "/ (P + 0.8S)" in kept and not removed
     kept, _, _ = verify.check_claims(Model("Q = (P − 0.2S)2", ["yes"]), "معادلة الجريان هي Q = (P − 0.2S)² / P + 0.8S [1].", both, [])
     assert "P + 0.8S" not in kept                                              # the source has the brackets, the statement lost them
+
+
+# ---------------------------------------------------------------------------------------------- initial abstraction: Ia = 0.2 S
+HANDBOOK = ("Thus, I a was assumed to be a function of the maximum potential retention, S. An empirical relationship between I a and S was expressed as ISa = 02. "
+            "[10–10] Figure 10–1 illustrates the variability for this relationship. Curves on this sheet are for the case Ia=0.2S, so that the curve number follows.")
+
+
+@pytest.mark.parametrize("equation", ["ISa = 0.2", "ISa = 02", "Ia = 0.2", "IaS = 0.2", "Ia = 0.3"])
+def test_a_value_without_its_factor_or_with_a_garbled_symbol_is_removed(equation):
+    kept, checks, removed = check(Model("Curves on this sheet are for the case", ["yes"]), f"العلاقة التجريبية هي {equation} في الدليل الأمريكي [1].", documents.usable_text(HANDBOOK), True)
+    assert kept == "" and checks[0]["by"] == "formula" and "no source has the equation" in removed[0]["problems"][0]
+
+
+@pytest.mark.parametrize("equation", ["Ia = 0.2 S", "Ia = 0.2S", "Ia = 0.2 من S", "Ia = 0.2 من قيمة S"])
+def test_the_right_relationship_stays(equation):
+    kept, _, removed = check(Model("Curves on this sheet are for the case", ["yes"]), f"العلاقة التجريبية هي {equation} في الدليل الأمريكي [1].", documents.usable_text(HANDBOOK), True)
+    assert equation in kept and not removed
+
+
+def test_an_equation_that_lost_its_decimal_point_is_not_shown_to_the_model():
+    text = documents.usable_text(HANDBOOK)
+    assert "ISa" not in text and documents.DAMAGED in text and "Ia=0.2S" in text and "expressed as" in text
+    assert documents.usable_text("CR = 0.052 and n = 10, S = 0 here") == "CR = 0.052 and n = 10, S = 0 here"
+
+
+def test_a_value_of_the_project_data_in_a_mixed_answer_is_left_to_the_number_check():
+    passages = {1: {"passage": "Curves on this sheet are for the case Ia=0.2S."}}
+    assert verify.wrong_value("مؤشر المدرسة FHI = 4.21", passages, documents_only=False) is None
+    assert verify.wrong_value("الفاقد الأولي Ia = 12.3 mm", passages, documents_only=False) is None
+    assert verify.wrong_value("الفاقد الأولي Ia = 0.2", passages, documents_only=False) == "Ia = 0.2"
+
+
+# ---------------------------------------------------------------------------------------------- which runoff is negligible?
+KINDS = ("Four types of runoff are distinguished here. Channel runoff occurs when rain falls on a flowing stream. It appears in the hydrograph at the start of the storm. "
+         "This type of runoff is generally a negligible quantity in flood hydrographs and is ignored except in special studies. "
+         "Surface runoff or overland flow occurs when the rainfall rate is greater than the infiltration rate. The runoff equation was developed for this condition.")
+NEGLIGIBLE = "This type of runoff is generally a negligible quantity"
+
+
+@pytest.mark.parametrize("statement", ["الجريان السطحي عادةً مهمل في هيدروغراف الفيضان [1].", "الجريان مهمل بشكل عام أثناء الفيضانات [1].",
+                                       "الجريان السطحي في القنوات كميته مهملة في الفيضانات [1]."])
+def test_what_is_said_of_rain_on_the_stream_is_not_said_of_surface_runoff(statement):
+    kept, checks, removed = check(Model(NEGLIGIBLE, ["yes"]), statement, KINDS)
+    assert kept == "" and checks[0]["verdict"] == "contradicted" and "Channel runoff" in removed[0]["source_says"]
+
+
+@pytest.mark.parametrize("quote, statement", [
+    (NEGLIGIBLE, "جريان المجرى الناتج عن سقوط المطر مباشرة على المجرى المائي كميته مهملة عادة [1]."),
+    ("Surface runoff or overland flow occurs when", "يحدث الجريان السطحي عندما تتجاوز شدة المطر معدل الترشيح [1].")])
+def test_the_kind_that_the_source_speaks_about_is_kept(quote, statement):
+    kept, _, removed = check(Model(quote, ["yes"]), statement, KINDS)
+    assert kept == statement and not removed
+
+
+def test_this_type_is_never_shown_or_judged_without_the_sentence_that_names_it():
+    long = KINDS + " " + " ".join(f"Table {i} gives other values of the gauge." for i in range(60))
+    cut = documents.snippet(long, ["negligible quantity flood hydrographs"], 420)
+    assert "negligible" in cut and "Channel runoff occurs" in cut
+    m = Model(NEGLIGIBLE, ["no"], ["no"])
+    check(m, "جريان المجرى كميته مهملة عادة [1].", KINDS)
+    assert all("Channel runoff occurs" in p for p in m.proofs) and len(m.proofs) == 2
+
+
+# ---------------------------------------------------------------------------------------------- exposure
+UN = "Exposure People, property, systems, or other elements present in hazard zones that are thereby subject to potential losses."
+
+
+def test_a_question_about_a_meaning_also_searches_the_bare_term():
+    assert documents.term_queries("شو يعني التعرض للفيضان؟") == ["exposure definition", "exposure"]
+    assert documents.term_queries("كيف نقلل الهشاشة؟") == ["vulnerability"] and documents.term_queries("مرحبا") == []
+
+
+def test_exposure_needs_a_source_that_names_it():
+    said = "التعرض يُحسب عندما ينزل المطر على المدرسة [1]."
+    kept, _, removed = check(Model("is computed from the rainfall", ["yes"]), said, "Runoff Q is computed from the rainfall R and the retention S.")
+    assert kept == "" and removed
+    right = "التعرض هو وجود الناس والممتلكات في مناطق الخطر [1]."
+    assert check(Model("present in hazard zones", ["yes"]), right, UN)[0] == right
+    advice = "عند التعرض للفيضان تُخلى المدرسة إلى مكان مرتفع [1]."                # the ordinary word, not the term
+    assert check(Model("evacuate to higher ground", ["yes"]), advice, "During a flood, evacuate to higher ground.")[0] == advice
+
+
+def test_the_instructions_keep_the_six_terms_apart():
+    from assistant.prompt import SYSTEM
+    assert "flood\nexposure" not in SYSTEM and all(w in SYSTEM for w in ("susceptibility (", "exposure (", "vulnerability (", "actual inundation (", "flood risk ("))
+
+
+def test_another_term_in_brackets_is_taken_out():
+    from assistant.evidence import Evidence, fix_wording
+    assert fix_wording("التعرض (FHI) يصف العناصر.", Evidence()) == "التعرض يصف العناصر."
+    assert fix_wording("التعرض (exposure) والقابلية للفيضان (FHI).", Evidence()) == "التعرض (exposure) والقابلية للفيضان (FHI)."
+
+
+def test_exposure_explained_in_the_middle_of_a_sentence_needs_its_source_too():
+    said = "لا، هما مختلفان: التعرض يعني وجود السكان في منطقة قد تغمرها المياه [1]."
+    assert check(Model("stay separate indicators", ["yes"]), said, "FHI and runoff stay separate indicators for every school.")[0] == ""
+
+
+@pytest.mark.parametrize("question, text, yes", [
+    ("شو يعني التعرض للفيضان؟", "التعرض هو وجود أشخاص أو ممتلكات في مناطق الخطر [3].", True),
+    ("ما الفرق بين التعرض والهشاشة؟", "*   **التعرض (Exposure):** هو وجود الناس في مناطق الخطر [2].", False),        # the second term is missing
+    ("كم مدرسة ضمن التعرض؟", "التعرض هو وجود الناس في مناطق الخطر [2].", False),                                  # not a question about a meaning
+    ("شو يعني التعرض للفيضان؟", "الهشاشة هي خصائص المجتمع، وهي مستقلة عن التعرض [1].", False)])
+def test_a_definition_answers_a_question_about_the_meaning(question, text, yes):
+    assert verify.defines(question, text) is yes
+
+
+# ---------------------------------------------------------------------------------------------- the passage with the equation
+def test_a_relation_between_the_symbols_of_the_question_stays_in_the_excerpt():
+    long = " ".join(f"The retention and the abstraction of watershed {i} are discussed in another chapter of the book." for i in range(30))
+    cut = documents.snippet(long + " The sheet uses the case Ia=0.2S. " + long, ["initial abstraction Ia potential maximum soil retention S"], 500)
+    assert "Ia=0.2S" in cut
+
+
+def test_a_citation_moves_to_the_best_passage_that_has_the_number():
+    from assistant.evidence import Evidence, recite
+    ev = Evidence()
+    ev.passages = {1: {"passage": "The maximum loss is Ia + S."}, 2: {"passage": "the case Ia=0.2S"}, 3: {"passage": "Ia = 0.2 S is used"}}
+    assert "[2]" in recite("الفاقد الأولي يساوي 20% من سعة الاحتفاظ أي Ia = 0.2 × S [1].", ev)
+    assert "[1]" in recite("الفاقد الأولي يساوي 35% من سعة الاحتفاظ [1].", ev)                                # nobody has it: nothing is moved
+
+
+def test_what_direct_runoff_consists_of_is_not_said_of_surface_runoff():
+    p = "The rainfall-runoff relation gives direct runoff, which consists of channel runoff, surface runoff, and subsurface flow in unknown proportions."
+    q = "direct runoff, which consists of channel runoff, surface runoff, and subsurface flow"
+    assert check(Model(q, ["yes"]), "الجريان السطحي هو مجموع جريان القنوات والجريان السطحي والجريان تحت السطحي [1].", p)[0] == ""
+    right = "الجريان المباشر يتكون من جريان المجرى والجريان السطحي والجريان تحت السطحي [1]."
+    assert check(Model(q, ["yes"]), right, p)[0] == right
+
+
+def test_the_word_exposure_elsewhere_on_the_page_is_not_a_source_for_it():
+    p = "The project screens the schools for flood exposure in general terms. " + "The FHI map has five classes. " * 40 + "FHI and runoff stay separate indicators for every school."
+    said = "لا، هما مختلفان: التعرض يعني وجود السكان في منطقة قد تغمرها المياه [1]."
+    assert check(Model("FHI and runoff stay separate indicators", ["yes"]), said, p)[0] == ""
