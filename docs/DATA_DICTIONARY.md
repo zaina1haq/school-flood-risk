@@ -138,7 +138,7 @@ How the codes link (checked, no name guessing): PCBS governorate code = last 2 d
 
 **Build:** `python scripts/download_rag_corpus.py` (PDFs listed in `rag/corpus/manifest.json` → `rag/corpus/`), then `python scripts/build_rag_index.py` (first run downloads the embedding model, about 240 MB). The PDFs and the index are not in Git (they contain document text); share `rag/` on the Drive like `data/`.
 
-**Corpus (10 documents, 253 passages and 1,221 windows since 17 Dec; 181 from 16 Dec, 188 before):** Shadeed (2019) FHI paper; Shadeed (2023) SCS-CN extreme floods; FEMA P-424 (2010) Chapter 5 "Making Schools Safe From Flooding" (PDF pages 151–239); GADRRRES Comprehensive School Safety Framework 2022–2030; UNISDR (2009) Terminology on Disaster Risk Reduction in English and in its official Arabic edition; USDA NRCS NEH 630 Chapter 10 (the source of the SCS-CN equation); our `METHODOLOGY.md`, `TEAM_DECISIONS_2026-12-11.md`, `DATA_SOURCES.md`. Not yet in: Shadeed & Almasri (2010) (no open PDF found).
+**Corpus (10 documents, 253 passages and 1,223 windows since 17 Dec; 181 from 16 Dec, 188 before):** Shadeed (2019) FHI paper; Shadeed (2023) SCS-CN extreme floods; FEMA P-424 (2010) Chapter 5 "Making Schools Safe From Flooding" (PDF pages 151–239); GADRRRES Comprehensive School Safety Framework 2022–2030; UNISDR (2009) Terminology on Disaster Risk Reduction in English and in its official Arabic edition; USDA NRCS NEH 630 Chapter 10 (the source of the SCS-CN equation); our `METHODOLOGY.md`, `TEAM_DECISIONS_2026-12-11.md`, `DATA_SOURCES.md`. Not yet in: Shadeed & Almasri (2010) (no open PDF found).
 
 | File in `rag/index/` | Content |
 | --- | --- |
