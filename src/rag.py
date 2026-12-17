@@ -56,6 +56,10 @@ GLOSSARY = {
     "قيود": "limitations", "مصدر": "source", "بيانات": "data", "توقعات": "forecast", "التوقعات": "forecast",
     "الضفة الغربية": "West Bank", "نابلس": "Nablus", "تصريف": "drainage", "الأودية": "wadis valleys",
     "عمق": "depth", "سرعة": "velocity", "مبنى": "building", "الطابق": "floor", "موقع": "site location",
+    # 17 Dec: terms of the documents added for concept coverage (UNISDR 2009 Arabic edition, NRCS NEH 630 ch. 10)
+    "قابلية التضرر": "vulnerability", "الهشاشة": "vulnerability", "القابلية للتأثر": "vulnerability susceptibility",
+    "القابلية": "susceptibility", "التعرض": "exposure", "الارتشاح": "infiltration", "التسرب": "infiltration",
+    "الجريان المباشر": "direct runoff", "الاحتفاظ الأقصى": "potential maximum retention",
 }
 STOP = set("the of and a an to in for on by with is are be as or at from that this which it its was were can not "
            "what how why when where does do which who".split())

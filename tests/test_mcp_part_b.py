@@ -243,7 +243,7 @@ def test_documents_answer_with_page_citations_in_arabic_and_english():
     r = L.search_documents("ما هي طريقة رقم المنحنى لحساب الجريان؟", 3)
     assert r["ok"] and r["simple"]["passages"]
     assert all(("PDF p." in p["cite"]) or ("section" in p["cite"]) for p in r["simple"]["passages"])
-    assert {p["doc_id"] for p in r["technical"]["passages"]} & {"shadeed_2019", "shadeed_2023"}
+    assert {p["doc_id"] for p in r["technical"]["passages"]} & {"shadeed_2019", "shadeed_2023", "nrcs_neh630_ch10"}  # NEH 630 ch. 10 (the CN source) added 17 Dec
     assert all(s["licence"] for s in r["sources"])
     e = L.search_documents("How should schools prepare for floods and evacuate students?", 3)
     assert e["ok"] and e["simple"]["n_passages"] >= 1

@@ -77,7 +77,7 @@ You can fill the tables with `--pcbs` once the three additions are in.
 
 **Agreed:** builds side by side with `is_active`, exact search without HNSW or IVFFlat, BM25 in Python, your order (store the current index and prove the same results, then change the model). Changes:
 
-- Counts now: **181 passages, 946 windows** (reference lists left out on 16 Dec, AUD2-F09). The index was rebuilt on 17 Dec after the merge, because `docs/TEAM_DECISIONS_2026-12-11.md` changed (the LLM row); the freshness check reported it, as designed.
+- Counts now: **253 passages, 1,221 windows** (181 / 946 after the merge in the morning; three documents added later the same day, section 6). The first rebuild was needed because `docs/TEAM_DECISIONS_2026-12-11.md` changed (the LLM row); the freshness check reported it, as designed.
 - `index_build`: add `model_revision` (Hugging Face snapshot), `model_file` (the ONNX file), `max_tokens`, `window_words`, `window_step`. The same model name can give other vectors without them.
 - `passage.page`: `int` (PDF page), NULL for the project documents, and `CHECK (page IS NOT NULL OR section <> '')`: every passage can be cited.
 - `passage_window.input_text`: the exact text that was embedded (title, section, window, and `passage: ` for E5), so that a vector can be checked from the database alone.
@@ -97,6 +97,8 @@ You can fill the tables with `--pcbs` once the three additions are in.
 | H9 rule, warning, store line, agent as default | done (this commit) |
 | PCBS schema review and load check | done; waiting for the three additions |
 | rag schema review | done (section 4) |
-| Embedding comparison MiniLM vs multilingual-e5-base | running, on files only: e5-base works through fastembed as a custom ONNX model from the official `intfloat/multilingual-e5-base` repository (revision `d1287505`), no PyTorch. A new held-out question set, not the benchmark of 10 and not the blind questions |
-| RAG index rebuilt after the merge | done; new index files to install (the 17 Dec zip); your agent evaluation used the old 188-passage index |
-| pgvector build and the rag tables | after the comparison |
+| Embedding comparison MiniLM vs multilingual-e5-base | **done (later the same day): keep MiniLM**, `docs/EMBEDDING_COMPARISON.md`. 65 new held-out questions (not the benchmark, not the blind questions); e5-base through fastembed as a custom ONNX model from the official repository (revision `d1287505`), no PyTorch. No significant difference; e5 better in English, not in Arabic, and no clear "nothing found" limit |
+| Concept coverage and new sources | **done**: UNISDR 2009 terminology (English + official Arabic edition) and NRCS NEH 630 Ch. 10; nine Arabic glossary terms; METHODOLOGY §5 paragraph. Index rebuilt: **253 passages, 1,221 windows** (new zip). Benchmark 9 / 10 (reason in the report), off-topic 4 / 4 |
+| RAG index rebuilt after the merge | done; replaced the same day by the 253-passage index (new zip); your agent evaluation used the old 188-passage index |
+| One line in your test | `tests/test_mcp_part_b.py::test_documents_answer_with_page_citations_in_arabic_and_english` expected Shadeed 2019 / 2023 for "ما هي طريقة رقم المنحنى لحساب الجريان؟"; the top 3 are now NEH 630 Ch. 10, the source of the method. I added `nrcs_neh630_ch10` to the accepted documents; nothing else changed |
+| pgvector build and the rag tables | next |

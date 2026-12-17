@@ -177,3 +177,39 @@ def test_reference_lists_are_left_out():
 def test_search_reports_index_freshness():
     r = rag.search_documents("What are the pillars of comprehensive school safety?", 2)
     assert r["index"]["corpus_recorded"] and r["index"]["corpus_changed"] is False
+
+
+# --- held-out evaluation set and the documents added on 17 Dec (no model needed) ------------------------------
+
+def test_concept_terms_of_the_new_documents_expand():
+    assert "vulnerability" in rag.expand_query("ما تعريف الهشاشة؟")
+    assert "exposure" in rag.expand_query("ما معنى التعرض للخطر؟")
+    assert "infiltration" in rag.expand_query("ما هو الارتشاح؟")
+
+
+def test_heldout_set_is_consistent_with_the_corpus():
+    man = json.loads((rag.CORPUS_DIR / "manifest.json").read_text(encoding="utf-8"))
+    docs = {d["id"]: d for d in man["documents"]}
+    held = json.loads((rag.RAG_DIR / "eval" / "heldout_v1.json").read_text(encoding="utf-8"))["questions"]
+    assert len({q["id"] for q in held}) == len(held) == 65
+    kinds = {q["category"] for q in held}
+    assert kinds == {"answerable", "off_topic", "in_domain_unanswerable", "concept_gap"}
+    for q in held:
+        assert (q["lang"] == "ar") == bool(re.search("[\u0600-\u06ff]", q["q"])), q["id"]
+        assert ("gold" in q) == (q["category"] in ("answerable", "concept_gap")), q["id"]
+        for g in q.get("gold", []):
+            d = docs[g["doc"]]
+            assert ("pages" in g) == (d["type"] == "pdf"), q["id"]
+            if "pages" in g and d.get("pages", "all") != "all":
+                assert all(d["pages"][0] <= p <= d["pages"][1] for p in g["pages"]), q["id"]
+    held_text = {q["q"] for q in held}
+    import tests.test_rag as me  # the benchmark questions are development data, never part of the held-out set
+    assert not held_text & ({q for q, _ in me.QUESTIONS} | set(me.OFF_TOPIC))
+
+
+def test_new_documents_have_source_and_licence():
+    man = json.loads((rag.CORPUS_DIR / "manifest.json").read_text(encoding="utf-8"))
+    new = {d["id"]: d for d in man["documents"] if d["id"].startswith(("unisdr_", "nrcs_"))}
+    assert set(new) == {"unisdr_terminology_2009_en", "unisdr_terminology_2009_ar", "nrcs_neh630_ch10"}
+    for d in new.values():
+        assert d["url"].startswith("https://") and d["licence"] and d["citation"] and d["language"] in ("en", "ar")

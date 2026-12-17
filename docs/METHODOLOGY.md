@@ -173,6 +173,12 @@ def scs_runoff(R, S):
 
 Code: `src/screening.py` (`runoff_status`, tests in `tests/test_screening.py`). The status describes the model result. It is not a warning, hazard level or risk class.
 
+**Why "no modelled runoff" does not mean "safe" [TEAM T10, T13, T15]:** `no_modelled_runoff` says only that tomorrow's forecast rain stays below the initial abstraction (Ia = 0.2 S) of the school's cell and of every valid cell within 500 m, so the SCS-CN equation gives Q = 0 there. It is not a guarantee of safety; every answer says so ("عدم وجود جريان في النموذج ليس ضماناً للسلامة"). The reasons are in this project's own limits:
+- runoff is not routed (I3 not implemented, T15): water generated upslope, in wadis or in streets can still reach the school;
+- the rain is a forecast for a model cell of about 9 km; real rain varies inside it, especially in convective storms (§3.4), and the accuracy of the forecast for West Bank rainfall is not established (U3);
+- drainage, culverts and buildings are not modelled, and nothing was validated against observed floods (T10);
+- Part 1 still applies: a school in a high FHI class stays in that class on a day without modelled runoff.
+
 **Sorting [TEAM T14]:** optional, by one stated indicator (Q at the cell, or I2 `Q_mean` / `Q_max` / `pct_runoff` at 250 or 500 m); ties by FHI value, then `school_id`; the criterion is named in every answer. If no school has runoff, the answer says so.
 
 **Forecast freshness:** every answer names the model run and the local day. Only a forecast for tomorrow is called current; older runs are "archived examples" (`forecast_freshness`).

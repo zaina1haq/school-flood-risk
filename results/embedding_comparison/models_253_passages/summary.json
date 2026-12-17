@@ -1,0 +1,482 @@
+{
+  "index": "rag/index",
+  "passages": 253,
+  "heldout_questions": 65,
+  "dev_questions": 14,
+  "e5_revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+  "models": {
+    "minilm": {
+      "label": "paraphrase-multilingual-MiniLM-L12-v2 (current, ONNX quantized, 128 tokens)",
+      "dimensions": 384,
+      "windows": 1221,
+      "window_words": [
+        90,
+        60
+      ],
+      "load_s": 1.5,
+      "index_build_s": 197.6,
+      "hybrid": {
+        "calibration_on_dev": {
+          "no_match_score": 0.589,
+          "dev_max_off_topic": 0.494,
+          "dev_min_answerable": 0.683,
+          "dev_gap": 0.189,
+          "dev_max_off_topic_cosine": 0.208
+        },
+        "heldout": {
+          "all": {
+            "n": 47,
+            "hit@1": 0.426,
+            "hit@3": 0.702,
+            "hit@5": 0.809,
+            "mrr@10": 0.58,
+            "top1_document_ok": 0.872,
+            "answered_at_limit": 0.979,
+            "answered_and_hit@3": 0.681
+          },
+          "ar": {
+            "n": 24,
+            "hit@1": 0.375,
+            "hit@3": 0.542,
+            "hit@5": 0.667,
+            "mrr@10": 0.485,
+            "top1_document_ok": 0.75,
+            "answered_at_limit": 0.958,
+            "answered_and_hit@3": 0.5
+          },
+          "en": {
+            "n": 23,
+            "hit@1": 0.478,
+            "hit@3": 0.87,
+            "hit@5": 0.957,
+            "mrr@10": 0.679,
+            "top1_document_ok": 1.0,
+            "answered_at_limit": 1.0,
+            "answered_and_hit@3": 0.87
+          },
+          "off_topic": {
+            "n": 8,
+            "refused_at_limit": 6,
+            "max_score": 0.676
+          },
+          "in_domain_unanswerable": {
+            "n": 4,
+            "refused_at_limit": 0,
+            "max_score": 0.921
+          },
+          "concept_gap": {
+            "n": 6,
+            "refused_at_limit": 0,
+            "max_score": 1.065,
+            "hit@3": 0.667,
+            "answered_and_hit@3": 0.667
+          },
+          "separation": {
+            "answerable_top_scores_above_every_off_topic": 0.957,
+            "min_answerable": 0.504,
+            "max_off_topic": 0.676
+          },
+          "query_ms_median": 45.6
+        },
+        "heldout_at_current_limits": {
+          "all": {
+            "n": 47,
+            "hit@1": 0.426,
+            "hit@3": 0.702,
+            "hit@5": 0.809,
+            "mrr@10": 0.58,
+            "top1_document_ok": 0.872,
+            "answered_at_limit": 0.957,
+            "answered_and_hit@3": 0.681
+          },
+          "ar": {
+            "n": 24,
+            "hit@1": 0.375,
+            "hit@3": 0.542,
+            "hit@5": 0.667,
+            "mrr@10": 0.485,
+            "top1_document_ok": 0.75,
+            "answered_at_limit": 0.917,
+            "answered_and_hit@3": 0.5
+          },
+          "en": {
+            "n": 23,
+            "hit@1": 0.478,
+            "hit@3": 0.87,
+            "hit@5": 0.957,
+            "mrr@10": 0.679,
+            "top1_document_ok": 1.0,
+            "answered_at_limit": 1.0,
+            "answered_and_hit@3": 0.87
+          },
+          "off_topic": {
+            "n": 8,
+            "refused_at_limit": 6,
+            "max_score": 0.676
+          },
+          "in_domain_unanswerable": {
+            "n": 4,
+            "refused_at_limit": 0,
+            "max_score": 0.921
+          },
+          "concept_gap": {
+            "n": 6,
+            "refused_at_limit": 0,
+            "max_score": 1.065,
+            "hit@3": 0.667,
+            "answered_and_hit@3": 0.667
+          },
+          "separation": {
+            "answerable_top_scores_above_every_off_topic": 0.957,
+            "min_answerable": 0.504,
+            "max_off_topic": 0.676
+          },
+          "query_ms_median": 45.6
+        }
+      },
+      "cosine_only": {
+        "calibration_on_dev": {
+          "no_match_score": 0.327,
+          "dev_max_off_topic": 0.266,
+          "dev_min_answerable": 0.388,
+          "dev_gap": 0.122,
+          "dev_max_off_topic_cosine": 0.266
+        },
+        "heldout": {
+          "all": {
+            "n": 47,
+            "hit@1": 0.34,
+            "hit@3": 0.617,
+            "hit@5": 0.702,
+            "mrr@10": 0.486,
+            "top1_document_ok": 0.702,
+            "answered_at_limit": 0.979,
+            "answered_and_hit@3": 0.617
+          },
+          "ar": {
+            "n": 24,
+            "hit@1": 0.333,
+            "hit@3": 0.625,
+            "hit@5": 0.667,
+            "mrr@10": 0.47,
+            "top1_document_ok": 0.708,
+            "answered_at_limit": 0.958,
+            "answered_and_hit@3": 0.625
+          },
+          "en": {
+            "n": 23,
+            "hit@1": 0.348,
+            "hit@3": 0.609,
+            "hit@5": 0.739,
+            "mrr@10": 0.501,
+            "top1_document_ok": 0.696,
+            "answered_at_limit": 1.0,
+            "answered_and_hit@3": 0.609
+          },
+          "off_topic": {
+            "n": 8,
+            "refused_at_limit": 5,
+            "max_score": 0.379
+          },
+          "in_domain_unanswerable": {
+            "n": 4,
+            "refused_at_limit": 0,
+            "max_score": 0.626
+          },
+          "concept_gap": {
+            "n": 6,
+            "refused_at_limit": 0,
+            "max_score": 0.796,
+            "hit@3": 0.5,
+            "answered_and_hit@3": 0.5
+          },
+          "separation": {
+            "answerable_top_scores_above_every_off_topic": 0.979,
+            "min_answerable": 0.281,
+            "max_off_topic": 0.379
+          },
+          "query_ms_median": 45.5
+        }
+      }
+    },
+    "e5-qint8": {
+      "label": "multilingual-e5-base, ONNX int8, same windows",
+      "dimensions": 768,
+      "windows": 1221,
+      "window_words": [
+        90,
+        60
+      ],
+      "load_s": 1.2,
+      "index_build_s": 129.7,
+      "hybrid": {
+        "calibration_on_dev": {
+          "no_match_score": 1.1,
+          "dev_max_off_topic": 1.102,
+          "dev_min_answerable": 1.098,
+          "dev_gap": -0.004,
+          "dev_max_off_topic_cosine": 0.785
+        },
+        "heldout": {
+          "all": {
+            "n": 47,
+            "hit@1": 0.362,
+            "hit@3": 0.66,
+            "hit@5": 0.702,
+            "mrr@10": 0.51,
+            "top1_document_ok": 0.809,
+            "answered_at_limit": 0.872,
+            "answered_and_hit@3": 0.617
+          },
+          "ar": {
+            "n": 24,
+            "hit@1": 0.125,
+            "hit@3": 0.417,
+            "hit@5": 0.458,
+            "mrr@10": 0.281,
+            "top1_document_ok": 0.667,
+            "answered_at_limit": 0.75,
+            "answered_and_hit@3": 0.333
+          },
+          "en": {
+            "n": 23,
+            "hit@1": 0.609,
+            "hit@3": 0.913,
+            "hit@5": 0.957,
+            "mrr@10": 0.748,
+            "top1_document_ok": 0.957,
+            "answered_at_limit": 1.0,
+            "answered_and_hit@3": 0.913
+          },
+          "off_topic": {
+            "n": 8,
+            "refused_at_limit": 6,
+            "max_score": 1.11
+          },
+          "in_domain_unanswerable": {
+            "n": 4,
+            "refused_at_limit": 2,
+            "max_score": 1.173
+          },
+          "concept_gap": {
+            "n": 6,
+            "refused_at_limit": 0,
+            "max_score": 1.194,
+            "hit@3": 0.833,
+            "answered_and_hit@3": 0.833
+          },
+          "separation": {
+            "answerable_top_scores_above_every_off_topic": 0.787,
+            "min_answerable": 0.788,
+            "max_off_topic": 1.11
+          },
+          "query_ms_median": 16.1
+        }
+      },
+      "cosine_only": {
+        "calibration_on_dev": {
+          "no_match_score": 0.786,
+          "dev_max_off_topic": 0.785,
+          "dev_min_answerable": 0.786,
+          "dev_gap": 0.001,
+          "dev_max_off_topic_cosine": 0.785
+        },
+        "heldout": {
+          "all": {
+            "n": 47,
+            "hit@1": 0.404,
+            "hit@3": 0.638,
+            "hit@5": 0.702,
+            "mrr@10": 0.539,
+            "top1_document_ok": 0.66,
+            "answered_at_limit": 0.915,
+            "answered_and_hit@3": 0.617
+          },
+          "ar": {
+            "n": 24,
+            "hit@1": 0.208,
+            "hit@3": 0.333,
+            "hit@5": 0.458,
+            "mrr@10": 0.313,
+            "top1_document_ok": 0.417,
+            "answered_at_limit": 0.833,
+            "answered_and_hit@3": 0.292
+          },
+          "en": {
+            "n": 23,
+            "hit@1": 0.609,
+            "hit@3": 0.957,
+            "hit@5": 0.957,
+            "mrr@10": 0.775,
+            "top1_document_ok": 0.913,
+            "answered_at_limit": 1.0,
+            "answered_and_hit@3": 0.957
+          },
+          "off_topic": {
+            "n": 8,
+            "refused_at_limit": 7,
+            "max_score": 0.787
+          },
+          "in_domain_unanswerable": {
+            "n": 4,
+            "refused_at_limit": 2,
+            "max_score": 0.851
+          },
+          "concept_gap": {
+            "n": 6,
+            "refused_at_limit": 0,
+            "max_score": 0.858,
+            "hit@3": 0.667,
+            "answered_and_hit@3": 0.667
+          },
+          "separation": {
+            "answerable_top_scores_above_every_off_topic": 0.915,
+            "min_answerable": 0.773,
+            "max_off_topic": 0.787
+          },
+          "query_ms_median": 15.8
+        }
+      }
+    },
+    "e5-fp32": {
+      "label": "multilingual-e5-base, ONNX fp32, same windows",
+      "dimensions": 768,
+      "windows": 1221,
+      "window_words": [
+        90,
+        60
+      ],
+      "load_s": 3.4,
+      "index_build_s": 363.5,
+      "hybrid": {
+        "calibration_on_dev": {
+          "no_match_score": 1.115,
+          "dev_max_off_topic": 1.121,
+          "dev_min_answerable": 1.108,
+          "dev_gap": -0.014,
+          "dev_max_off_topic_cosine": 0.799
+        },
+        "heldout": {
+          "all": {
+            "n": 47,
+            "hit@1": 0.362,
+            "hit@3": 0.681,
+            "hit@5": 0.745,
+            "mrr@10": 0.524,
+            "top1_document_ok": 0.809,
+            "answered_at_limit": 0.83,
+            "answered_and_hit@3": 0.574
+          },
+          "ar": {
+            "n": 24,
+            "hit@1": 0.167,
+            "hit@3": 0.458,
+            "hit@5": 0.542,
+            "mrr@10": 0.324,
+            "top1_document_ok": 0.667,
+            "answered_at_limit": 0.667,
+            "answered_and_hit@3": 0.25
+          },
+          "en": {
+            "n": 23,
+            "hit@1": 0.565,
+            "hit@3": 0.913,
+            "hit@5": 0.957,
+            "mrr@10": 0.733,
+            "top1_document_ok": 0.957,
+            "answered_at_limit": 1.0,
+            "answered_and_hit@3": 0.913
+          },
+          "off_topic": {
+            "n": 8,
+            "refused_at_limit": 7,
+            "max_score": 1.126
+          },
+          "in_domain_unanswerable": {
+            "n": 4,
+            "refused_at_limit": 2,
+            "max_score": 1.166
+          },
+          "concept_gap": {
+            "n": 6,
+            "refused_at_limit": 1,
+            "max_score": 1.202,
+            "hit@3": 0.833,
+            "answered_and_hit@3": 0.667
+          },
+          "separation": {
+            "answerable_top_scores_above_every_off_topic": 0.766,
+            "min_answerable": 0.797,
+            "max_off_topic": 1.126
+          },
+          "query_ms_median": 54.8
+        }
+      },
+      "cosine_only": {
+        "calibration_on_dev": {
+          "no_match_score": 0.802,
+          "dev_max_off_topic": 0.799,
+          "dev_min_answerable": 0.804,
+          "dev_gap": 0.005,
+          "dev_max_off_topic_cosine": 0.799
+        },
+        "heldout": {
+          "all": {
+            "n": 47,
+            "hit@1": 0.468,
+            "hit@3": 0.702,
+            "hit@5": 0.83,
+            "mrr@10": 0.61,
+            "top1_document_ok": 0.681,
+            "answered_at_limit": 0.894,
+            "answered_and_hit@3": 0.66
+          },
+          "ar": {
+            "n": 24,
+            "hit@1": 0.208,
+            "hit@3": 0.458,
+            "hit@5": 0.708,
+            "mrr@10": 0.384,
+            "top1_document_ok": 0.458,
+            "answered_at_limit": 0.792,
+            "answered_and_hit@3": 0.375
+          },
+          "en": {
+            "n": 23,
+            "hit@1": 0.739,
+            "hit@3": 0.957,
+            "hit@5": 0.957,
+            "mrr@10": 0.845,
+            "top1_document_ok": 0.913,
+            "answered_at_limit": 1.0,
+            "answered_and_hit@3": 0.957
+          },
+          "off_topic": {
+            "n": 8,
+            "refused_at_limit": 8,
+            "max_score": 0.8
+          },
+          "in_domain_unanswerable": {
+            "n": 4,
+            "refused_at_limit": 2,
+            "max_score": 0.852
+          },
+          "concept_gap": {
+            "n": 6,
+            "refused_at_limit": 1,
+            "max_score": 0.872,
+            "hit@3": 0.667,
+            "answered_and_hit@3": 0.667
+          },
+          "separation": {
+            "answerable_top_scores_above_every_off_topic": 0.894,
+            "min_answerable": 0.779,
+            "max_off_topic": 0.8
+          },
+          "query_ms_median": 54.0
+        }
+      }
+    }
+  },
+  "minilm_equals_shipped_index": true
+}
