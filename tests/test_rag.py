@@ -1,6 +1,7 @@
 """Step 7.1 (H8): tests for src/rag.py. Unit tests need no model; the retrieval test needs the built index."""
 import importlib.util
 import json
+import re
 
 import numpy as np
 import pytest
@@ -131,3 +132,84 @@ def test_index_files_agree():
     for line in chunks:
         c = json.loads(line)
         assert c["page"] or c["section"]                                     # every passage can be cited
+
+
+# ---------------------------------------------------------------- index freshness and reference lists (16 Dec)
+
+def test_file_sha256_ignores_line_endings(tmp_path):
+    a, b = tmp_path / "a.md", tmp_path / "b.md"
+    a.write_bytes(b"# T\nline one\nline two\n")
+    b.write_bytes(b"# T\r\nline one\r\nline two\r\n")                   # same document checked out on Windows
+    assert rag.file_sha256(a, text=True) == rag.file_sha256(b, text=True)
+    assert rag.file_sha256(a) != rag.file_sha256(b)                      # PDFs are hashed as they are
+
+
+def test_index_status_names_changed_documents(tmp_path):
+    corpus, index = tmp_path / "corpus", tmp_path / "index"
+    corpus.mkdir(), index.mkdir()
+    (corpus / "notes.md").write_text("# Notes\n" + "word " * 40, encoding="utf-8")
+    man = corpus / "manifest.json"
+    man.write_text(json.dumps({"documents": [{"id": "notes", "file": "notes.md", "type": "markdown"}]}), encoding="utf-8")
+    (index / "index_meta.json").write_text(json.dumps({"built_utc": "2026-12-16T00:00:00Z",
+                                                       "corpus": rag.corpus_fingerprint(man)}), encoding="utf-8")
+    st = rag.index_status(index, man)
+    assert st["corpus_recorded"] and st["corpus_changed"] is False and st["index_built_utc"] == "2026-12-16T00:00:00Z"
+    (corpus / "notes.md").write_text("# Notes\n" + "other " * 40, encoding="utf-8")
+    st = rag.index_status(index, man)
+    assert st["corpus_changed"] is True and st["changed_documents"] == ["notes"]
+    (index / "index_meta.json").write_text(json.dumps({"built_utc": "x"}), encoding="utf-8")   # old index
+    assert rag.index_status(index, man)["corpus_changed"] is None
+
+
+needs_pdfs = pytest.mark.skipif(not (rag.CORPUS_DIR / "shadeed_2023.pdf").exists(), reason="RAG PDFs not on this machine")
+
+
+@needs_pdfs
+def test_reference_lists_are_left_out():
+    chunks = rag.build_chunks()
+    pages = {d: {c["page"] for c in chunks if c["doc_id"] == d} for d in ("shadeed_2019", "shadeed_2023", "fema_p424_ch5")}
+    assert max(pages["shadeed_2019"]) <= 18 and max(pages["shadeed_2023"]) <= 14           # references start there
+    assert not pages["fema_p424_ch5"] & {234, 235} and {236, 237} <= pages["fema_p424_ch5"]  # 5.7 out, 5.8 glossary in
+    assert not any(re.search(r"Ojha, C\.S\. \(2022\)|ASCE, 2005b", c["text"]) for c in chunks)
+
+
+@needs_index
+def test_search_reports_index_freshness():
+    r = rag.search_documents("What are the pillars of comprehensive school safety?", 2)
+    assert r["index"]["corpus_recorded"] and r["index"]["corpus_changed"] is False
+
+
+# --- held-out evaluation set and the documents added on 17 Dec (no model needed) ------------------------------
+
+def test_concept_terms_of_the_new_documents_expand():
+    assert "vulnerability" in rag.expand_query("ما تعريف الهشاشة؟")
+    assert "exposure" in rag.expand_query("ما معنى التعرض للخطر؟")
+    assert "infiltration" in rag.expand_query("ما هو الارتشاح؟")
+
+
+def test_heldout_set_is_consistent_with_the_corpus():
+    man = json.loads((rag.CORPUS_DIR / "manifest.json").read_text(encoding="utf-8"))
+    docs = {d["id"]: d for d in man["documents"]}
+    held = json.loads((rag.RAG_DIR / "eval" / "heldout_v1.json").read_text(encoding="utf-8"))["questions"]
+    assert len({q["id"] for q in held}) == len(held) == 65
+    kinds = {q["category"] for q in held}
+    assert kinds == {"answerable", "off_topic", "in_domain_unanswerable", "concept_gap"}
+    for q in held:
+        assert (q["lang"] == "ar") == bool(re.search("[\u0600-\u06ff]", q["q"])), q["id"]
+        assert ("gold" in q) == (q["category"] in ("answerable", "concept_gap")), q["id"]
+        for g in q.get("gold", []):
+            d = docs[g["doc"]]
+            assert ("pages" in g) == (d["type"] == "pdf"), q["id"]
+            if "pages" in g and d.get("pages", "all") != "all":
+                assert all(d["pages"][0] <= p <= d["pages"][1] for p in g["pages"]), q["id"]
+    held_text = {q["q"] for q in held}
+    import tests.test_rag as me  # the benchmark questions are development data, never part of the held-out set
+    assert not held_text & ({q for q, _ in me.QUESTIONS} | set(me.OFF_TOPIC))
+
+
+def test_new_documents_have_source_and_licence():
+    man = json.loads((rag.CORPUS_DIR / "manifest.json").read_text(encoding="utf-8"))
+    new = {d["id"]: d for d in man["documents"] if d["id"].startswith(("unisdr_", "nrcs_"))}
+    assert set(new) == {"unisdr_terminology_2009_en", "unisdr_terminology_2009_ar", "nrcs_neh630_ch10"}
+    for d in new.values():
+        assert d["url"].startswith("https://") and d["licence"] and d["citation"] and d["language"] in ("en", "ar")

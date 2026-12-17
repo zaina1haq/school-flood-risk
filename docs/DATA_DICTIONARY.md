@@ -104,6 +104,13 @@ Built by `scripts/import_pcbs.py` (after `scripts/download_pcbs_hub.py`) into `d
 
 54 localities have no estimate in the PCBS layer: they get no `population_estimate` rows, and the tool answers "not published".
 
+Two codes need a word (checked 17 Dec, when the table was copied into PostGIS):
+
+- **`12410000` "Jerusalem J1" (القدس J1):** PCBS divides Jerusalem Governorate into J1, the part annexed by Israel in 1967, and J2, the rest, and its estimates layer publishes J1 as one row (10 values, 2017–2026). It is a statistical area, not a locality with a boundary: the PCBS localities layer has no polygon for it, so it has no crosswalk row. Kept as published; no school or map point can reach it. The database import lists it in `NO_POLYGON`.
+- **`13503115` Khallet al Maiyya (Hebron):** the 2017 census layer gives males 1,076.649 and females 1,072.351 (both sexes 2,149). PCBS published the split with decimals; the values are kept exactly as published.
+
+In PostGIS (`sfr.indicator`, `sfr.indicator_value`, filled with `load_postgis.py --pcbs`), all 8,221 values are identical to this file (exact comparison, 17 Dec), and the 56 empty values are NULL.
+
 ### `crosswalk_geography.csv`
 
 | Column | Meaning |
@@ -123,7 +130,7 @@ How the codes link (checked, no name guessing): PCBS governorate code = last 2 d
 | --- | --- |
 | `localities_pcbs.gpkg` (layer `localities`, EPSG:28191) | 613 PCBS locality polygons: `loc_code`, `gov_code`, `name_ar`, `name_en`, `notes_ar`, `area_km2` |
 | `localities_pcbs_gazetteer.csv` | Same, without geometry, plus a point inside each polygon: `x`, `y` (EPSG:28191), `lon`, `lat`. For place-name search |
-| `school_locality_nablus.csv` | The 323 schools → PCBS locality by point in polygon (`pcbs_loc_code`, names), with `moe_locid` / `moe_locname` and `method`: 92 "polygon and MoE code agree", 230 "polygon (no MoE code)", 1 "DISAGREE: review" (NBL-1071: MoE says Aqraba, the point lies in Alttawel and Tall al Khashaba next to it; both kept) |
+| `school_locality_nablus.csv` | The 323 schools → PCBS locality by point in polygon (`pcbs_loc_code`, names), with `moe_locid` / `moe_locname` and `method`: 92 "polygon and MoE code agree", 230 "polygon (no MoE code)", 1 "DISAGREE: review" (NBL-1071: MoE says Aqraba, the point lies in Alttawel and Tall al Khashaba next to it; both kept. **Decided 16 Dec:** al-Tawil for statistics and grouping by locality, Aqraba as the Ministry label only; `docs/DECISIONS.md` §4 item 7) |
 | `moe_localities_westbank.csv` | Every MoE 2015 locality code in the West Bank → PCBS locality (`match`, `name_differs`, `n_schools`) |
 | `results/pcbs_value_checks.csv` | Values checked against PCBS publications |
 
@@ -131,15 +138,21 @@ How the codes link (checked, no name guessing): PCBS governorate code = last 2 d
 
 **Build:** `python scripts/download_rag_corpus.py` (PDFs listed in `rag/corpus/manifest.json` → `rag/corpus/`), then `python scripts/build_rag_index.py` (first run downloads the embedding model, about 240 MB). The PDFs and the index are not in Git (they contain document text); share `rag/` on the Drive like `data/`.
 
-**Corpus (7 documents, 188 passages):** Shadeed (2019) FHI paper; Shadeed (2023) SCS-CN extreme floods; FEMA P-424 (2010) Chapter 5 "Making Schools Safe From Flooding" (PDF pages 151–239); GADRRRES Comprehensive School Safety Framework 2022–2030; our `METHODOLOGY.md`, `TEAM_DECISIONS_2026-12-11.md`, `DATA_SOURCES.md`. Not yet in: Shadeed & Almasri (2010) and NRCS NEH 630 Ch. 10 (no download possible from the build machine; add the PDFs and a manifest line, then rebuild).
+**Corpus (10 documents, 253 passages and 1,223 windows since 17 Dec; 181 from 16 Dec, 188 before):** Shadeed (2019) FHI paper; Shadeed (2023) SCS-CN extreme floods; FEMA P-424 (2010) Chapter 5 "Making Schools Safe From Flooding" (PDF pages 151–239); GADRRRES Comprehensive School Safety Framework 2022–2030; UNISDR (2009) Terminology on Disaster Risk Reduction in English and in its official Arabic edition; USDA NRCS NEH 630 Chapter 10 (the source of the SCS-CN equation); our `METHODOLOGY.md`, `TEAM_DECISIONS_2026-12-11.md`, `DATA_SOURCES.md`. Not yet in: Shadeed & Almasri (2010) (no open PDF found).
 
 | File in `rag/index/` | Content |
 | --- | --- |
 | `chunks.jsonl` | One passage per line: `chunk_id`, `doc_id`, `title`, `citation`, `url`, `page` (PDF page; empty for project documents), `page_label` (printed page, e.g. `5-34` in FEMA P-424), `section` (heading path for project documents), `text` (300–500 words, never across a page or section) |
 | `embeddings.npy` | Vectors of overlapping 90-word windows of each passage (model `paraphrase-multilingual-MiniLM-L12-v2` reads at most 128 tokens), L2-normalised |
 | `window_owner.npy` | Passage number of each window |
-| `index_meta.json` | Model, build time, git commit, counts, thresholds |
+| `index_meta.json` | Model, build time, git commit, counts, thresholds, and since 16 Dec `corpus`: file, size and SHA-256 of every corpus document and of the manifest (text files hashed with LF line endings, so a Windows checkout gives the same value) |
 
-**Search:** `src.rag.search_documents(query, k=5)` → `status` `ok` with passages (`passage`, `doc_id`, `page`, `page_label`, `section`, `cite`, `score`), or `no_matching_passage` (best score < 0.62 or best cosine < 0.25), or `index_missing`. Score = cosine of the best window + 0.35 × normalised BM25 of the English terms; Arabic questions are expanded with a fixed glossary of project terms (`src.rag.GLOSSARY`). Retrieval test (`tests/test_rag.py`, `results/rag_retrieval_test.csv`): 10 / 10 questions (6 in Arabic) find the expected document and page in the top 3; 4 off-topic questions return "no matching passage". The questions were written while building the index, so this checks the mechanics, not unseen questions.
+**Search:** `src.rag.search_documents(query, k=5)` → `status` `ok` with passages (`passage`, `doc_id`, `page`, `page_label`, `section`, `cite`, `score`), or `no_matching_passage` (best score < 0.62 or best cosine < 0.25), or `index_missing`. Every result has `index` (`src.rag.index_status`): `index_built_utc`, `corpus_recorded`, `corpus_changed` and the documents changed, added or missing since the build; the MCP tool copies it to `technical.index` and adds the warning `documents_index_outdated` when the corpus changed (audit AUD2-F08). Score = cosine of the best window + 0.35 × normalised BM25 of the English terms; Arabic questions are expanded with a fixed glossary of project terms (`src.rag.GLOSSARY`). Retrieval test (`tests/test_rag.py`, `results/rag_retrieval_test.csv`): 10 / 10 questions (6 in Arabic) find the expected document and page in the top 3; 4 off-topic questions return "no matching passage". The questions were written while building the index, so this checks the mechanics, not unseen questions.
+
+**16 Dec (audit AUD2-F08 / F09, Basmala):** index rebuilt on the current project documents (181 passages, 946 windows). Reference lists are left out (`skip` in `rag/corpus/manifest.json`: Shadeed 2019 and 2023 from "References", FEMA P-424 §5.7; the FEMA §5.8 glossary stays): they matched many search words but answer nothing, and one ranked first for a question about Ia. Thresholds unchanged (0.62 / 0.25 / 0.35): benchmark 10 / 10, off-topic 4 / 4. **Known limitation:** short definition questions such as "What is the curve number method?" (0.602) or "ما هو الاستخلاص الأولي؟" (0.597) score just under the threshold, because a short question embeds far from long technical passages; lowering the threshold would let off-topic questions through (they reach 0.49). The same content is found when the question names the method ("How is the SCS-CN runoff calculated?" → Shadeed 2023 p. 3, 1.10). Definitions of the project's terms come with every MCP answer (`fields`), so the agent should use those for "what is …" questions and the documents for how / why.
+
+**17 Dec (Basmala, `docs/EMBEDDING_COMPARISON.md`):** the embedding model stays MiniLM after a comparison with multilingual-e5-base on 65 new held-out questions (not better in Arabic, no clear "nothing found" limit, 5 times larger). Three documents added for the missing concepts (runoff, Ia, S, CN from NEH 630; hazard, exposure, vulnerability, risk from UNISDR 2009 in English and Arabic), nine Arabic glossary terms, and a prose paragraph in METHODOLOGY §5 on why no modelled runoff is not safety. The two definition questions above are now answered (NEH 630 pp. 9 and 25). Benchmark 9 / 10 (the Arabic no-runoff-safe question dropped to rank 9; in English it is rank 1), off-topic 4 / 4; held-out Hit@3 0.68 → 0.70, Hit@5 0.74 → 0.81. Thresholds unchanged.
+
+**Rebuild** after any change to a corpus document (`docs/METHODOLOGY.md`, `docs/TEAM_DECISIONS_2026-12-11.md`, `docs/DATA_SOURCES.md`, a PDF or the manifest); `search_documents` says when this is needed.
 
 **Layer catalogue:** `catalogue/layers.yaml`, read by `src/catalogue.py` (`list_layers`, `describe_layer`); 14 layers with name (ar/en), source, licence, coverage, CRS, resolution, fields/units, date, query capability (`point`, `distance`, `area`, `aggregate`, `lookup`, `search`) and limits. `tests/test_catalogue.py` checks that it loads and is complete.

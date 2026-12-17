@@ -44,9 +44,9 @@
 
 | ID | Requirement | Adaptation | Status | Owner | Stage | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| M7a | 20–30 Arabic queries: direct, follow-up, incomplete data | 25–30 queries in the categories of §4 | ☐ | B (queries, PCBS, citations), Z (spatial) | 10.1 | `tests/acceptance/queries_ar.csv` |
+| M7a | 20–30 Arabic queries: direct, follow-up, incomplete data | 25–30 queries in the categories of §4 | ◐ 30 queries + references ✅ (16 Dec, Basmala); QGIS confirmation ☐ (Zaina) | B (queries, PCBS, citations), Z (spatial) | 10.1 | `tests/acceptance/queries_ar.csv` |
 | M7b | Compare features, areas, distances with QGIS references | QGIS project ✅ (13 Dec); reference exports ☐ | ◐ | Z | 10.1 | `tests/acceptance/reference/` |
-| M7c | Verify citations; check PCBS lookups, joins, rates | page checks; PCBS values | ☐ | B | 10.1 | checklist |
+| M7c | Verify citations; check PCBS lookups, joins, rates | page checks; PCBS values | ✅ 16 Dec: citation pages checked by phrase, PCBS values from the raw tables, join and rate (`tests/acceptance/reference/`) | B | 10.1 | checklist |
 | M7d | Measure tool selection, spatial accuracy, citation accuracy, clarity of limitations | `run_acceptance.py` scores | ☐ | Both | 10.2 | `verification_results.csv`, `ACCEPTANCE_REPORT.md` |
 | M7e | Mandatory edge cases: site outside coverage, search with no mapped results, unavailable data service, designation with no matching passage | point in Jericho/Gaza; nothing within the distance; Open-Meteo down → archived run labelled, never as tomorrow's; off-topic question | ◐ tool signals ✅ (`outside_coverage`, `no_results`, `no_forecast`); acceptance cases ☐ | Both | 10.x | 4 passing cases |
 | M8-1 | MCP server and tool source | — | ✅ Part A + Part B (13 tools) | Z | 8.1 | repository + `docs/MCP_TOOLS.md` |
@@ -114,7 +114,7 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | Embedding model (17 Dec; M2i, M6) | ✅ decided: Multilingual MiniLM with the hybrid search, as a practical engineering decision; limitations disclosed | `docs/EMBEDDING_DECISION_2026-12-17.md`; raw results on Basmala's branch |
 | Passages that do not support an answer (17 Dec; M7e "no matching passage") | ✅ statements need a sentence that says them; unanswered questions are marked; unchecked statements are withheld | `docs/AGENT_ARCHITECTURE.md` §3.2, `tests/test_unsupported_passages.py` |
 | Memory of the complete application (17 Dec) | ✅ measured on Zaina's computer | `docs/STEP2_REPORT_2026-12-17.md` §4, `results/memory_2026-12-17/` |
-| pgvector for the document search | ☐ not installed. Basmala's tables and loader are ready on her branch; the index gives 1,223 vectors of length 384. Needs the built files, administrator rights and the `postgres` password | `docs/PGVECTOR_INSTALL_PROCEDURE.md`, her `db/schema_rag.sql`, `scripts/load_rag_pgvector.py` |
+| pgvector for the document search | ◐ 18 Dec: Basmala's tables, loader and tests are merged; not installed until the checksum of her build is confirmed; the index gives 1,223 vectors of length 384. Needs the built files, administrator rights and the `postgres` password | `docs/PGVECTOR_INSTALL_PROCEDURE.md`, her `db/schema_rag.sql`, `scripts/load_rag_pgvector.py` |
 | G5, G8, G9 | ☐ (Basmala / later) | — |
 
 Details: `docs/MCP_PART_A_REVIEW.md` §14. Tests: 303 passed (14 Dec).

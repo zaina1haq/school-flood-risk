@@ -195,7 +195,7 @@ def search_documents(query: str, k: int = 5) -> dict:
                      "اكتب سؤالًا قصيرًا.", query=q)
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= MAX_K:
         return error(tool, "invalid_input", f"k must be an integer from 1 to {MAX_K}.", f"k بين 1 و{MAX_K}.", query=q)
-    from src import rag
+    from src import rag, rag_store
     from src.model_cache import ModelUnavailable
     if not (rag.INDEX_DIR / "chunks.jsonl").exists():
         raise data.DataUnavailable(f"missing dataset: {public_path(rag.INDEX_DIR)} (RAG index)")
@@ -205,13 +205,18 @@ def search_documents(query: str, k: int = 5) -> dict:
         # AUD2-F01: the model is not provisioned in the resolved cache folder (message names the variable,
         # never the home path); the server never downloads during a request
         raise data.DataUnavailable(str(exc)) from None
+    except rag_store.StoreUnavailable as exc:      # SFR_RAG_FALLBACK=none and pgvector cannot be used (Basmala, 17 Dec)
+        raise data.DataUnavailable(f"the document store in PostgreSQL (pgvector) cannot be used now ({exc.reason})") from None
+    except ValueError as exc:                      # wrong SFR_RAG_BACKEND / SFR_RAG_FALLBACK: an error, never a guess
+        raise data.DataUnavailable(str(exc)) from None
     except (ImportError, OSError) as exc:
         raise data.DataUnavailable(f"document search cannot run ({exc.__class__.__name__}: the embedding model library "
                                    "(fastembed) or the index files could not be loaded)") from None
+    index = r.get("index") or {}           # AUD2-F08 (Basmala, 16 Dec): build time + whether the corpus changed since
     if r["status"] == "no_matching_passage":
         return error(tool, "no_results", r.get("message_en", "No passage answers this question well enough to cite."),
                      r.get("message_ar", "لا يوجد مقطع مناسب للاستشهاد."), query=q,
-                     details={"best_score": r.get("best_score"), "threshold": rag.NO_MATCH_SCORE})
+                     details={"best_score": r.get("best_score"), "threshold": rag.NO_MATCH_SCORE, "index": index})
     passages = r["passages"]
     simple = {"n_passages": len(passages),
               "passages": [{"cite": p["cite"], "title": p["title"], "page": p["page"], "page_label": p["page_label"] or None,
@@ -223,5 +228,9 @@ def search_documents(query: str, k: int = 5) -> dict:
                                                     "cosine")} for p in passages],
                  "scoring": f"cosine (best 90-word window) + {rag.BM25_WEIGHT} x normalised BM25; no-match below "
                             f"{rag.NO_MATCH_SCORE} or cosine below {rag.MIN_COSINE}",
-                 "model": rag.MODEL}
-    return ok(tool, q, simple, technical, limitations=["documents_limited"], sources=_doc_sources(passages))
+                 "model": rag.MODEL, "index": index}
+    warnings = ["documents_index_outdated"] if index.get("corpus_changed") else []
+    if (index.get("store") or {}).get("fallback_reason"):
+        warnings.append(rag_store.FALLBACK_WARNING)             # pgvector was asked for; the files answered (reason in technical.index.store)
+    return ok(tool, q, simple, technical, warnings=warnings, limitations=["documents_limited"],
+              sources=_doc_sources(passages))

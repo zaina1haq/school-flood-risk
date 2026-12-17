@@ -1,0 +1,7 @@
+﻿id,document,page_or_section,claim,phrase_found
+Q25,shadeed_2019,PDF p. 12,the FHI map was classified into 5 classes by natural breaks (Jenks),"five hazard categories (very low, low, medium, high, and very high)"
+Q25,project_methodology,§2a FHI classes,"the class breaks used by the project; relative classes, not a forecast",3.77 / 4.63 / 5.13 / 5.65
+Q26,shadeed_2023,PDF p. 3,Q = 0 for P ≤ 0.2S; Q = (P − 0.2S)² / (P + 0.8S) otherwise,potential maximum soil retention
+Q27,project_methodology,§5 School screening,no_modelled_runoff is not a guarantee of safety,not a guarantee of safety
+Q29,fema_p424_ch5,PDF p. 151 (printed 5-1),requirements and best practices to reduce flood risk to new and existing schools,best practic
+Q29,fema_p424_ch5,PDF p. 152 (printed 5-2),ASCE 24 minimum requirements for flood-resistant design of school buildings,ASCE 24

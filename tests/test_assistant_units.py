@@ -723,3 +723,19 @@ def test_about_a_distance_and_the_second_nearest():
     assert check_sentence("المدرسة الثانية الأقرب تبعد حوالي 340 متر.", ev) == []
     assert check_sentence("أقرب مدرسة تبعد 340 متر.", ev) and check_sentence("أقرب مدرسة تبعد حوالي 340 متر.", ev)
     assert "**alpha basic for girls**" in fix_school_names("هي: **ألفا الأساسية للبنات** (رمزها NBL-1000).", ev)
+
+
+def test_no_home_folder_on_any_system_is_shown():
+    from assistant.agent import _private
+    for path, rest in ((r"C:\Users\someone\proj\x.tif", r"~\proj\x.tif"), ("/home/someone/proj/x.tif", "~/proj/x.tif"),
+                       ("/Users/someone/proj/x.tif", "~/proj/x.tif"), ("/root/x.tif", "~/x.tif")):
+        assert _private(f"cannot open '{path}'") == f"cannot open '{rest}'"
+    assert _private("data/home/readme and /usr/share/proj") == "data/home/readme and /usr/share/proj"
+
+
+@pytest.mark.parametrize("sentence", ["هذا يعني أن النموذج لا يتوقع تجمع ماء حول المدرسة.",
+                                      "القابلية المرتفعة تعني أن الموقع معرض للخطر إذا حدثت أمطار.", "المدرسة في خطر."])
+def test_water_collecting_and_at_risk_are_not_said_of_results(sentence):
+    from assistant.evidence import Evidence, check_text
+    kept, removed = check_text(sentence, Evidence(), set())
+    assert kept == "" and removed[0]["problems"][0].startswith("forbidden claim")

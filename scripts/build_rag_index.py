@@ -2,7 +2,9 @@
 
 Usage:  python scripts/build_rag_index.py          (after scripts/download_rag_corpus.py)
 
-Writes rag/index/chunks.jsonl, rag/index/embeddings.npy and rag/index/index_meta.json.
+Writes rag/index/chunks.jsonl, rag/index/embeddings.npy, rag/index/window_owner.npy and rag/index/index_meta.json
+(with the SHA-256 of every corpus file, so search_documents can say when the documents changed after the build).
+Rebuild whenever docs/METHODOLOGY.md, docs/TEAM_DECISIONS_2026-12-11.md, docs/DATA_SOURCES.md or a PDF changes.
 The first run downloads the embedding model (about 240 MB) into the fastembed cache.
 """
 from __future__ import annotations
@@ -47,8 +49,10 @@ def main() -> int:
             "passages_per_document": dict(per_doc), "words_per_passage": {"min": min(words), "max": max(words),
                                                                           "mean": round(sum(words) / len(words))},
             "chunk_words": rag.CHUNK_WORDS, "bm25_weight": rag.BM25_WEIGHT, "no_match_score": rag.NO_MATCH_SCORE,
-            "min_cosine": rag.MIN_COSINE}
-    (rag.INDEX_DIR / "index_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+            "min_cosine": rag.MIN_COSINE,
+            "corpus_hash_note": "SHA-256 of each corpus file; text files hashed with LF line endings (AUD2-F08)",
+            "corpus": rag.corpus_fingerprint()}
+    (rag.INDEX_DIR / "index_meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(meta, indent=2))
     return 0
 

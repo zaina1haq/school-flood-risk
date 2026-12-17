@@ -522,3 +522,12 @@ def test_scenario_label_is_not_shown_to_the_model_again(fake):
 def test_latest_forecast_for_today_is_not_called_archived():
     e = lambda s: {"error": {"code": "no_forecast", "details": {"latest_available": {"forecast_day": "2026-12-16", "freshness_status": s}}}}
     assert "مؤرشف" not in agent_module._error_text(e("today")) and "مؤرشف" in agent_module._error_text(e("past"))
+
+
+def test_a_question_about_a_meaning_is_never_asked_back_without_the_documents(fake):
+    t = fake(docs("Exposure People, property, systems, or other elements present in hazard zones that are thereby subject to potential losses"))
+    m = Script(say("لحساب التعرض للفيضان (المدة الزمنية لبقاء الماء) أحتاج اسم المكان. أي مدرسة تقصد؟"),
+               say("التعرض هو وجود الناس والممتلكات في مناطق الخطر [1]."))
+    r = ask(t, m, "شو يعني التعرض للفيضان؟")
+    assert [c[0] for c in t.calls][:1] == ["search_documents"] and "المدة الزمنية" not in r["text"] and "[1]" in r["text"]
+    assert any(s.get("repairs") == ["a question about the meaning of a term: the agent searched the documents"] for s in r["trace"])

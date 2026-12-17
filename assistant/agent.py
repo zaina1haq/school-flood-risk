@@ -210,6 +210,14 @@ class _Run:
                 self.assists.append("empty_reply")
                 chat.append({"role": "user", "content": prompt.EMPTY})
                 continue
+            if (not self.payloads and not self.errors and "agent_made_the_call" not in self.assists and _only_asks(text)
+                    and documents.asks_meaning(self.question) and documents.question_terms(self.question)):
+                self.assists.append("agent_made_the_call")              # "what does exposure mean" is never answered or asked back without the documents
+                call = ToolCall("search_documents", {"query": self.question[:500]})
+                chat += [{"role": "assistant", "content": "", "tool_calls": [call]}]
+                self._execute([call], chat)
+                self.trace[-1]["repairs"] = ["a question about the meaning of a term: the agent searched the documents"]
+                continue
             if not self.payloads and not self.errors and not _only_asks(text) and not arabic.mentions(self.question, *SMALL_TALK):
                 if not nudged:
                     nudged = True
@@ -829,8 +837,9 @@ def _summary(r: ToolResult) -> str:
 
 
 def _private(text: str) -> str:
-    """No home folder in anything shown to a user."""
-    return re.sub(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s'\"]+", "~", str(text))[:400]
+    """No home folder in anything shown to a user: Windows, Linux and macOS (C:\\Users\\x, /home/x, /Users/x, /root)."""
+    t = re.sub(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s'\"]+", "~", str(text))
+    return re.sub(r"(?<![\w.~])(?:/home/[^/\s'\"]+|/Users/[^/\s'\"]+|/root)(?=[/\s'\"]|$)", "~", t)[:400]
 
 
 def _short(x):

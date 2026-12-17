@@ -198,7 +198,8 @@ _FORBIDDEN = [
     ("no_flood", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا)\s+(?:يحدث|تحدث|يكون هناك|تتعرض|يتعرض)\s+(?:\w+\s+){0,2}(?:فيضان|للفيضان|لفيضان)")),
     ("will_flood", re.compile(r"(?<!\w)(?:و|ف)?(?:سوف\s+|س)(?:يحدث|تغرق|يغرق|تتعرض|يفيض)\w*\s*(?:\w+\s+){0,2}(?:فيضان|للفيضان|للغرق)?")),
     ("probability", re.compile(r"(?:احتمال\w*|فرصه)\s+(?:\w+\s+){0,3}\d")),
-    ("water_path", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا|سوف|س)\s*(?:ت|ي)تجمع")),
+    ("water_path", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا|سوف|س)\s*(?:ت|ي)تجمع|(?<!\w)(?:ب|ل)?(?:ال)?تجمع\s+(?:ال)?(?:ماء|مياه|المي)(?!\w)")),
+    ("at_risk", re.compile(r"(?<!\w)(?:معرض|معرضه|عرضه)\s+(?:لل|ل)?(?:خطر|مخاطر|خطوره)|(?<!\w)في\s+خطر(?!\w)")),
     ("danger", re.compile(r"(?:عاليه|شديده|مرتفعه|عالي|مرتفع)\s+(?:جدا\s+)?(?:ال)?خطوره")),
     ("depth", re.compile(r"(?:عمق|ارتفاع|منسوب)\s+(?:ال)?(?:مياه|ماء|فيضان|غمر)")),
 ]
@@ -269,7 +270,7 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
     s = re.sub(r"\[\d{1,2}\]", " ", s)
     from_document = _about_documents(sentence, s, cites, ev)
     for code, rx in _FORBIDDEN:
-        if from_document and code in ("depth", "water_path", "will_flood"):      # documents may speak of water levels
+        if from_document and code in ("depth", "water_path", "will_flood", "at_risk"):      # documents may speak of water levels
             continue
         for m in rx.finditer(s):
             before = s[max(0, m.start() - 30):m.start()]

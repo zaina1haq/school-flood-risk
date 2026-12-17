@@ -18,7 +18,7 @@ One row per dataset in `data/raw/`. Files live on the shared Drive (`school-floo
 
 ## Documents for the RAG index (Step 7.1)
 
-Listed with URL, licence and the pages used in `rag/corpus/manifest.json`. Downloaded 2026-12-14.
+Listed with URL, licence and the pages used in `rag/corpus/manifest.json`. Downloaded 2026-12-14; the last three on 2026-12-17 (`docs/EMBEDDING_COMPARISON.md` §5).
 
 | Document | URL | Licence | Used |
 | --- | --- | --- | --- |
@@ -26,6 +26,9 @@ Listed with URL, licence and the pages used in `rag/corpus/manifest.json`. Downl
 | Shadeed, S. (2023). The potential use of the SCS-CN method to estimate extreme floods in the West Bank data-scarce catchments. An-Najah Univ. J. Res. - A 37(2), doi:10.35552/anujr.a.37.2.2104 | https://journals.najah.edu/media/journals/full_texts/3_yqwo4u3.pdf | open-access article; cited, not redistributed | all 16 pages |
 | FEMA (2010). FEMA P-424, Design Guide for Improving School Safety in Earthquakes, Floods, and High Winds | https://www.wbdg.org/FFC/DHS/femap424.pdf | U.S. federal publication, public domain | Chapter 5 "Making Schools Safe From Flooding", PDF pages 151–239 |
 | GADRRRES (2022). Comprehensive School Safety Framework 2022–2030 for Child Rights and Resilience in the Education Sector | https://gadrrres.net/files/cssf_2022-2030_en.pdf | free download; cited, not redistributed | all 30 pages |
+| UNISDR (2009). 2009 UNISDR Terminology on Disaster Risk Reduction (added 17 Dec, concept coverage) | https://digitallibrary.un.org/record/3967528/files/2009_UNISDR_Terminology_E.pdf | UN publication, "may be freely quoted or reprinted, but acknowledgement of the source is requested" | PDF pages 8–34 (the terms; cover and contents left out) |
+| UNISDR (2009). The same terminology, official Arabic edition (مصطلحات الاستراتيجية الدولية للحد من الكوارث) (added 17 Dec) | https://digitallibrary.un.org/record/3967528/files/2009_UNISDR_Terminology_A.pdf | as above | PDF pages 8–28 |
+| USDA NRCS (2004). National Engineering Handbook, Part 630 Hydrology, Chapter 10: Estimation of Direct Runoff from Storm Rainfall (added 17 Dec) | https://directives.nrcs.usda.gov/sites/default/files2/1712930608/7300.pdf | U.S. federal publication, public domain | PDF pages 7–26 (the text, 10-1 to 10-20; references and the runoff tables of appendix 10A left out) |
 
 ## Embedding model for the RAG index (added 15 Dec, integration review)
 

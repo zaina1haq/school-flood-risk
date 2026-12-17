@@ -20,14 +20,15 @@ SCHEMA_SQL = config.ROOT / "db" / "schema_sfr.sql"
 NO_POLYGON = {"12410000"}        # "Jerusalem J1": PCBS publishes population estimates for it, but no locality polygon (so it is not in the crosswalk)
 SCHEMA_MARK = "school-flood-risk: built by scripts/load_postgis.py"
 ORDER = ("data_source", "import_file", "governorate", "locality", "school", "school_locality", "place", "indicator",
-         "indicator_value", "forecast_run")
+         "indicator_level", "indicator_value", "forecast_run")
 KEYS = {"data_source": ["source_key"], "import_file": ["file_key"], "governorate": ["pcode"], "locality": ["loc_code"],
         "school": ["school_id"], "school_locality": ["school_id"], "place": ["place_id"], "indicator": ["indicator"],
-        "indicator_value": ["indicator", "geography_code", "period"], "forecast_run": ["run_id"]}
+        "indicator_level": ["indicator", "geography_level"], "indicator_value": ["indicator", "geography_code", "period"],
+        "forecast_run": ["run_id"]}
 REFERENCES = [("locality", "gov_code", "governorate", "pcbs_code"), ("school_locality", "school_id", "school", "school_id"),
               ("school_locality", "loc_code", "locality", "loc_code"), ("place", "gov_pcode", "governorate", "pcode"),
               ("place", "loc_code", "locality", "loc_code"), ("place", "school_id", "school", "school_id"),
-              ("indicator_value", "indicator", "indicator", "indicator")] + [
+              ("indicator_value", "indicator", "indicator", "indicator"), ("indicator_level", "indicator", "indicator", "indicator")] + [
     (t, "source_key", "data_source", "source_key") for t in ("import_file", "governorate", "locality", "school", "place", "forecast_run")]
 
 
@@ -111,11 +112,12 @@ def frames(pcbs: bool = False) -> dict[str, pd.DataFrame]:
     known = set(cw.pcbs_code) | {"PS", "WB", "GS"} | NO_POLYGON
     if unknown := sorted(set(val.geography_code) - known):
         raise ValueError(f"PCBS geography codes that are not in the crosswalk: {unknown[:10]}")
+    lvl = val[["indicator", "geography_level"]].drop_duplicates().reset_index(drop=True)   # published levels (Basmala, 17 Dec)
     if not pcbs:
-        ind, val = ind.iloc[:0], val.iloc[:0]
+        ind, lvl, val = ind.iloc[:0], lvl.iloc[:0], val.iloc[:0]
 
     tables = {"governorate": gov, "locality": loc, "school": school, "school_locality": school_loc, "place": place,
-              "indicator": ind.reset_index(drop=True), "indicator_value": val, "forecast_run": forecast_runs()}
+              "indicator": ind.reset_index(drop=True), "indicator_level": lvl, "indicator_value": val, "forecast_run": forecast_runs()}
     used = sorted(set().union(*(t.source_key for t in tables.values() if "source_key" in t)))
     tables["data_source"] = pd.DataFrame([{"source_key": k, "name": SOURCES[k]["name"], "licence": SOURCES[k].get("licence"),
                                            "source_date": SOURCES[k].get("date"), "url": SOURCES[k].get("url")} for k in used])
@@ -234,4 +236,8 @@ def check(conn, tables: dict) -> list[dict]:
     add("schools inside the polygon of Nablus governorate", one("SELECT count(*) FROM sfr.school s JOIN sfr.governorate g ON ST_Covers(g.geom, s.geom) WHERE g.pcode = %s", config.NABLUS_ADM2_PCODE), len(t))
     add("schools inside the polygon of their verified locality", one("SELECT count(*) FROM sfr.school s JOIN sfr.school_locality USING (school_id) JOIN sfr.locality l USING (loc_code) WHERE ST_Covers(l.geom, s.geom)"), len(t))
     add("PCBS values that are not available (NULL, not 0)", one("SELECT count(*) FROM sfr.indicator_value WHERE value IS NULL"), int(tables["indicator_value"].value.isna().sum()))
+    v = tables["indicator_value"]                         # every PCBS value exactly as in the file (Basmala, 17 Dec)
+    stored = {(a, b, c): x for a, b, c, x in conn.execute("SELECT indicator, geography_code, period, value FROM sfr.indicator_value").fetchall()}
+    add("PCBS values identical to the file (exact)", sum(stored.get((a, b, c), "missing") == x for a, b, c, x in
+                                                         zip(v.indicator, v.geography_code, v.period, v.value)), len(v))
     return out
