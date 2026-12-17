@@ -33,3 +33,70 @@ Your code 12410000 ("Jerusalem J1", 10 population values) has no locality polygo
 ## 5. Later merge
 
 `mcp_server/tools/library_tools.py` merges without conflict. `docs/SETUP_GUIDE.md` has one conflict in section 8.2: your text is the right one. `requirements.txt` gets lines from both sides: keep all of them.
+
+---
+
+# Answers from Basmala (17 December 2026)
+
+Branch `basmala`: `b3503bf` merges `integration-2026-12-15` (`096c8c9`); the answers below are in the commit after it.
+
+## 1. H9
+
+Changed as proposed: only `freshness_status == "past"` needs `archived_forecast` (`app/contract.py`). New test `test_only_a_past_day_is_an_archived_forecast` (past, today, later, tomorrow). `docs/INTERFACE_CONTRACT.md` §4 and §5 updated. Your `H9_3` exception in `tests/test_assistant_agent.py` can go once this is merged.
+
+## 2. Interface
+
+- `postgis_unavailable_files_used` is in `WARNINGS_AR` with your sentence.
+- `technical.school_selection` is shown as one line under "خطوات التحليل" (agent: `technical.results[*].technical.school_selection`; test assistant: `mcp_technical`), e.g. "اختيار المدارس: قاعدة البيانات PostGIS (ST_DWithin)", or the files and the reason of the fallback.
+- The real assistant is now the default in the sidebar. Without Ollama it shows its own error message; the headless app test switches to the test assistant.
+- **Checked on a Linux copy** (PostgreSQL 16, PostGIS 3.4, your `create_database.py` and `load_postgis.py` unchanged; all 24 checks passed): full suite with the files 903 passed, with `SFR_VECTOR_BACKEND=postgis` and `SFR_VECTOR_FALLBACK=none` 917 passed. The same 12 tests fail in both runs because they need your local data: the forecast runs of 16/17 December (`NOW` in `test_assistant_agent.py` is 16 Dec 15:00, so they ask for 17 Dec) and the GeoNames snapshot of 13 December.
+- One of the 12 is real, off Windows only: `_private()` in `assistant/agent.py` removes `C:\Users\<name>` but not `/home/<name>`, `/Users/<name>` or `/root` (`test_no_private_paths_in_answers`). Not a problem for the demo on Windows; replacing `str(Path.home())` as well would close it.
+
+## 3. PCBS tables
+
+**Agreed, with three additions** (tried on the Linux copy, in a transaction):
+
+```sql
+CREATE TABLE sfr.indicator_level (                 -- the levels at which PCBS publishes each indicator (16 rows)
+  indicator       text NOT NULL REFERENCES sfr.indicator,
+  geography_level text NOT NULL CHECK (geography_level IN ('country','region','governorate','locality')),
+  PRIMARY KEY (indicator, geography_level));
+ALTER TABLE sfr.indicator_value
+  ADD FOREIGN KEY (indicator, geography_level) REFERENCES sfr.indicator_level,
+  ADD CHECK (period ~ '^\d{4}(/\d{4})?$'),
+  ADD CHECK (value IS NULL OR value >= 0);
+```
+
+- With `indicator_level`, the database itself refuses a value at a level PCBS does not publish: a school count for a locality and a census value for a governorate were both refused. This is the "never distribute values" rule of `pcbs_indicator`, now also in the data model. The rows come from the data: school counts at country, region and governorate; the four population indicators at locality.
+- `load_postgis.py --pcbs --rebuild` loaded 8 + 8,221 rows. I compared every value with the CSV (exact float comparison): **0 differences**, 56 NULL. Suggestion: let `--check` compare the values too; now it counts the NULLs only.
+- **12410000 "Jerusalem J1": intended.** PCBS divides Jerusalem Governorate into J1 (the part annexed by Israel in 1967) and J2, and publishes J1 as one row in the estimates. It has no locality polygon, so no crosswalk row. Keep the 10 values; your `NO_POLYGON` handling is right. Now in `docs/DATA_DICTIONARY.md`, with the decimals of Khallet al Maiyya (13503115), which PCBS published that way.
+
+You can fill the tables with `--pcbs` once the three additions are in.
+
+## 4. Documents and vectors
+
+**Agreed:** builds side by side with `is_active`, exact search without HNSW or IVFFlat, BM25 in Python, your order (store the current index and prove the same results, then change the model). Changes:
+
+- Counts now: **181 passages, 946 windows** (reference lists left out on 16 Dec, AUD2-F09). The index was rebuilt on 17 Dec after the merge, because `docs/TEAM_DECISIONS_2026-12-11.md` changed (the LLM row); the freshness check reported it, as designed.
+- `index_build`: add `model_revision` (Hugging Face snapshot), `model_file` (the ONNX file), `max_tokens`, `window_words`, `window_step`. The same model name can give other vectors without them.
+- `passage.page`: `int` (PDF page), NULL for the project documents, and `CHECK (page IS NOT NULL OR section <> '')`: every passage can be cited.
+- `passage_window.input_text`: the exact text that was embedded (title, section, window, and `passage: ` for E5), so that a vector can be checked from the database alone.
+- `document`: add `licence` and `language` (from `rag/corpus/manifest.json`).
+- Import checks: `vector_dims(embedding)` = `dimensions` of the build, length 1 ± 1e-4. Equality test: same passages, same order, scores within 1e-6 of NumPy, for the benchmark and the acceptance questions.
+
+## 5. PostgreSQL on my laptop
+
+- **PostgreSQL 17.11, 64-bit**, "compiled by msvc-19.44.35229", the same build as yours. PostGIS 3.6.2. `include\server\postgres.h` and `lib\postgres.lib` are there. No pgvector yet.
+- **Visual Studio 2022 Community is already installed on my laptop**, with the C++ tools (MSVC 14.44.35207) and Windows SDK 10.0.26100. Proposal: build pgvector on my laptop (no Build Tools download on yours), then copy `vector.dll`, `vector.control` and the `vector--*.sql` files to yours with their SHA-256.
+- The database is not created on my laptop yet. I will run `create_database.py` and `load_postgis.py` myself.
+
+## 6. My part, status
+
+| Item | Status |
+| --- | --- |
+| H9 rule, warning, store line, agent as default | done (this commit) |
+| PCBS schema review and load check | done; waiting for the three additions |
+| rag schema review | done (section 4) |
+| Embedding comparison MiniLM vs multilingual-e5-base | running, on files only: e5-base works through fastembed as a custom ONNX model from the official `intfloat/multilingual-e5-base` repository (revision `d1287505`), no PyTorch. A new held-out question set, not the benchmark of 10 and not the blind questions |
+| RAG index rebuilt after the merge | done; new index files to install (the 17 Dec zip); your agent evaluation used the old 188-passage index |
+| pgvector build and the rag tables | after the comparison |

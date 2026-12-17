@@ -104,6 +104,13 @@ Built by `scripts/import_pcbs.py` (after `scripts/download_pcbs_hub.py`) into `d
 
 54 localities have no estimate in the PCBS layer: they get no `population_estimate` rows, and the tool answers "not published".
 
+Two codes need a word (checked 17 Dec, when the table was copied into PostGIS):
+
+- **`12410000` "Jerusalem J1" (القدس J1):** PCBS divides Jerusalem Governorate into J1, the part annexed by Israel in 1967, and J2, the rest, and its estimates layer publishes J1 as one row (10 values, 2017–2026). It is a statistical area, not a locality with a boundary: the PCBS localities layer has no polygon for it, so it has no crosswalk row. Kept as published; no school or map point can reach it. The database import lists it in `NO_POLYGON`.
+- **`13503115` Khallet al Maiyya (Hebron):** the 2017 census layer gives males 1,076.649 and females 1,072.351 (both sexes 2,149). PCBS published the split with decimals; the values are kept exactly as published.
+
+In PostGIS (`sfr.indicator`, `sfr.indicator_value`, filled with `load_postgis.py --pcbs`), all 8,221 values are identical to this file (exact comparison, 17 Dec), and the 56 empty values are NULL.
+
 ### `crosswalk_geography.csv`
 
 | Column | Meaning |
