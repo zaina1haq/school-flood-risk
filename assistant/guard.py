@@ -37,6 +37,9 @@ HERE = (r"(?<!\w)هون(?!\w)", r"(?<!\w)هنا(?!\w)", r"هاي\s+(?:ال)?(?:�
 NEWER = (r"احدث", r"اخر\s+(?:توقع|تحديث|تشغيل)", r"حدث\s+(?:ال)?توقع", r"latest", r"توقع\s+جديد")
 QUESTION_WORDS = set("Which What Where How Show Give List Is Are Do Does If In Can Tell Find The For And".split())
 FOLLOW_UP = (r"^\s*(?:و|ف(?!ي\s)|طيب|خلي|كمان|نفس|بس\s|غير|بدل)", r"(?:رتب|اعرض|صنف|قارن|احسب|ورجي)\w*(?:هم|ها|هن|هي)(?!\w)", r"(?<!\w)نفس")
+# A question without any of these words is about places or the general susceptibility: it does not need a forecast.
+RAIN_WORDS = (r"مطر", r"امطار", r"هطول", r"جريان", r"توقع", r"متوقع", r"شتا", r"شتت", r"سيول", r"ملم", r"(?<!\w)rain", r"runoff", r"forecast", r"tomorrow")
+WITHOUT_RAIN = (r"(?:بدون|بلا|دون|without)\s+(?:\w+\s+)?(?:ال)?(?:مطر|توقع|rain|forecast)",)
 FORECAST_WORDS = (r"توقع", r"متوقع", r"forecast")
 HYPOTHETICAL = (r"(?<!\w)(?:اذا|لو|في حال|افترض|سيناريو|if)(?!\w)", r"نزل", r"هطل", r"بنزل")
 
@@ -109,6 +112,9 @@ class Guard:
         for k, v in list(args.items()):
             spec = props.get(k) or {}
             types = {spec.get("type")} | {s.get("type") for s in spec.get("anyOf", [])}
+            allowed = spec.get("enum") or [e for s in spec.get("anyOf", []) for e in s.get("enum", [])]
+            if isinstance(v, str) and v in allowed:        # rain_mode "none" is a value, not "no value" (17 Dec: it was removed here)
+                continue
             if v is None or (isinstance(v, str) and v.strip().lower() in ("", "null", "none")):
                 if k not in self.schemas[name].get("required", []):
                     args.pop(k)
@@ -457,8 +463,11 @@ class Guard:
                 return Decision("reject", reason="scenario_mode", message=(
                     "The user gives a hypothetical rain amount: use rain_mode='scenario' with scenario_mm."))
             repairs.append("scenario_mm removed (not used without rain_mode='scenario')")
-        if mode == "none":
-            return None
+        if mode == "none":                                           # rain that the user asked about is never left out silently
+            if not (v.dates or v.rain_mm) and (arabic.mentions(q, *WITHOUT_RAIN) or not arabic.mentions(q, *RAIN_WORDS)):
+                return None
+            args.pop("rain_mode")
+            repairs.append("rain_mode: 'none' replaced by the forecast (the user asks about rain or runoff)")
         if v.rain_mm and asks_if and not v.dates:
             mm = sorted(v.rain_mm)[0]
             return Decision("reject", reason="scenario_mode", message=(

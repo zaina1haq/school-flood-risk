@@ -210,7 +210,7 @@ The server never contacts the provider: it reads `data/processed/forecast_refres
 - `geometry`: query point + outline of its 100 m cell.
 
 **Data / functions:** S, FHI, forecast or scenario R and Q; `resolve_location`, `cell_report` = `src.schools.i1_values` + `neighbourhood_stats` + `src.screening.runoff_status` (the Step 5.1 / T13 code).
-**Errors:** `invalid_input` (also a governorate given as a point), `ambiguous_place`, `unknown_place`, `outside_coverage`, `no_data`, `no_forecast`, `data_unavailable`.
+**Errors:** `invalid_input` (also a governorate given as a point), `ambiguous_place`, `unknown_place`, `outside_coverage`, `no_data`, `no_forecast`, `data_unavailable`. With `no_forecast`, `details.static_result` holds the part that needs no rain: place and FHI class, no rain or runoff value (17 Dec).
 **Limitations:** `static_vs_forecast`, `no_routing`, `no_drainage`, `dry_soil_S`, `not_validated`, `cell_100m` + forecast (`rain_9km`, `no_intensity`, `single_run`, `archived_forecast`) or `scenario_hypothetical` + `school_point` / `named_points`.
 **Validation:** NBL-1145 = QGIS §5.1 (cell 365/356, FHI 6.99 class 5, S 90, Ia 18, R 0.9 mm on 12 Dec, Q 25.289474 mm at 80 mm); all 323 schools of the Step 5.1 tables reproduced. At 18.1 mm: Q ≈ 0.000111 mm, status `runoff_at_school`, shown as `"< 0.001 mm"` (F07).
 

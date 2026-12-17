@@ -1,0 +1,120 @@
+{
+ "questions": "development set v2",
+ "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "model": "qwen3.5:4b",
+ "model_info": {
+  "provider": "ollama",
+  "model": "qwen3.5:4b",
+  "capabilities": [
+   "completion",
+   "vision",
+   "tools",
+   "thinking"
+  ],
+  "family": "qwen35",
+  "parameter_size": "4.2B",
+  "quantization_level": "Q4_K_M"
+ },
+ "agent_code": "b8d8827567cf",
+ "harness": "f1caea20c090",
+ "settings": {
+  "num_ctx": 12288,
+  "num_predict": 500,
+  "temperature": 0.0,
+  "think": false,
+  "num_gpu": 99
+ },
+ "start": {
+  "at": "2026-12-17T01:01:03+02:00",
+  "cold_start_s": 7.5,
+  "warm_prompt": {
+   "seconds": 4.27,
+   "load_s": 0.07,
+   "prompt_tokens": 6701,
+   "prompt_s": 2.04,
+   "output_tokens": 46,
+   "output_s": 1.2,
+   "done_reason": "stop"
+  },
+  "error": null,
+  "loaded": [
+   {
+    "model": "qwen3.5:4b",
+    "size_mib": 3259,
+    "vram_mib": 3259,
+    "gpu_share": 1.0,
+    "context": 12288,
+    "digest": "d8b0f5e9760c"
+   }
+  ],
+  "num_gpu_used": 99,
+  "before_loading": {
+   "vram_mib": 3917,
+   "gpu_pct": 0,
+   "ram_free_mib": 2358,
+   "cpu_pct": null
+  }
+ },
+ "cases": 13,
+ "unassisted": 2,
+ "unassisted_clean": 1,
+ "assisted_passed": 13,
+ "rescued_by_agent": [
+  "S6",
+  "D07",
+  "D08",
+  "D13",
+  "D14",
+  "D15",
+  "D20",
+  "D24",
+  "E02",
+  "E03",
+  "E12"
+ ],
+ "failed": [],
+ "dimensions": {
+  "tool": "19.2/20",
+  "args": "10.9/20",
+  "grounded": "17.5/20",
+  "citations": "15.0/15",
+  "context": "10.0/10",
+  "arabic": "9.2/10",
+  "stability": "5.0/5"
+ },
+ "total_100": 86.9,
+ "first_try": {
+  "tool": 0.923,
+  "args": 0.091
+ },
+ "after_checks": {
+  "tool": 1.0,
+  "args": 1.0
+ },
+ "agent_help": {
+  "asked_again_for_a_tool": 1,
+  "tool_choice_from_labels": 0,
+  "agent_made_the_call": 0,
+  "asked_for_citations": 0,
+  "empty_reply": 0
+ },
+ "rejected_calls": 3,
+ "cases_with_repaired_arguments": 11,
+ "sentences": 47,
+ "sentences_removed": 8,
+ "errors": [],
+ "latency_s": {
+  "mean": 14.0,
+  "median": 12.100000000000001,
+  "p90": 19.9,
+  "max": 31.2,
+  "answers": 16
+ },
+ "generation_tokens_per_s": 37.2,
+ "machine": {
+  "vram_max_mib": 3917,
+  "ram_free_min_mib": 1557,
+  "gpu_pct_mean": 95,
+  "cpu_pct_mean": 12
+ }
+}

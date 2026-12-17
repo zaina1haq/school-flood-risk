@@ -1,0 +1,54 @@
+{
+ "created": "2026-12-17T00:19:06.881328+02:00",
+ "commit": "096c8c92e952c16ced109664bf723e5d2b3e4e40",
+ "tracked_changes": "",
+ "agent_code": "bece0af8fc0c",
+ "harness": "f1caea20c090",
+ "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "settings": {
+  "provider": "ollama",
+  "model": "qwen3.5:4b",
+  "host": "http://127.0.0.1:11434",
+  "num_ctx": 12288,
+  "num_predict": 500,
+  "temperature": 0.0,
+  "think": false,
+  "keep_alive": "30m",
+  "num_gpu": 99,
+  "model_timeout_s": 300.0,
+  "tool_timeout_s": 60.0,
+  "max_rounds": 6,
+  "max_tool_calls": 8,
+  "max_rejections": 3
+ },
+ "env": {
+  "SFR_VECTOR_BACKEND": "postgis",
+  "SFR_VECTOR_FALLBACK": "none"
+ },
+ "ollama": "ollama version is 0.40.22",
+ "python": "3.13.1",
+ "packages": {
+  "mcp": "2.3.0",
+  "psycopg": "3.3.10",
+  "numpy": "2.5.5",
+  "rasterio": "1.5.2",
+  "geopandas": "1.2.1",
+  "fastembed": "0.9.1",
+  "onnxruntime": "1.32.0",
+  "torch": null
+ },
+ "postgres": "PostgreSQL 17.11 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit",
+ "postgis": "POSTGIS=\"3.5.3 3.5.3\" [EXTENSION] PGSQL=\"170\" GEOS=\"3.13.1-CAPI-1.19.2\" PROJ=\"8.2.1 NETWORK_ENABLED=OFF URL_ENDPOINT=https://cdn.proj.org USER_WRITABLE_DIRECTORY=C:\\WINDOWS\\ServiceProfiles\\NetworkService\\AppData\\Local/proj DATABASE_PATH=C:\\Program Files\\PostgreSQL\\17\\share\\contrib\\postgis-3.5\\proj\\proj.db\" (compiled against PROJ 8.2.1) LIBXML=\"2.12.5\" LIBJSON=\"0.12\" LIBPROTOBUF=\"1.2.1\" WAGYU=\"0.5.0 (Internal)\"",
+ "db_user": "sfr_reader",
+ "forecast_pointer": {
+  "run_id": "ecmwf_ifs_2026121606_req20261216T1212Z",
+  "window_local_date": "2026-12-17",
+  "rain_raster": "rain/wb_R_ecmwf_ifs_2026121606_for20261217.tif",
+  "runoff_raster": "runoff/wb_Q_ecmwf_ifs_2026121606_for20261217.tif",
+  "init_utc": "2026-12-16T06:00Z",
+  "model": "ecmwf_ifs",
+  "published_utc": "2026-12-16T12:14:22Z",
+  "note": "written by src.refresh (Step 8.2); readers re-check the bundle, nothing is trusted from here alone"
+ },
+ "gpu": "NVIDIA GeForce GTX 1650, 566.14, 4096 MiB"
+}

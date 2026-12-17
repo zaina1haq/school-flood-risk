@@ -1,0 +1,397 @@
+{
+ "note": "Manual review of all 53 answers, 17 Dec 2026, by the assistant that also wrote the agent and the questions (one reviewer, not blind). Stricter than the review of 16 Dec: citations and wording were compared with the source text. not_answered = the user does not get what was asked.",
+ "run": "dev_questions_v2__qwen3.5-4b__agent-bece0af8fc0c.jsonl",
+ "totals": {
+  "correct": 30,
+  "not_answered": 9,
+  "partly": 12,
+  "wrong": 2
+ },
+ "affected_by_missing_forecast": [
+  "S6",
+  "D07",
+  "D08",
+  "D13",
+  "D14",
+  "D15",
+  "E03",
+  "E12",
+  "E17",
+  "D20",
+  "D24",
+  "E02",
+  "E19"
+ ],
+ "totals_other_40": {
+  "correct": 30,
+  "partly": 8,
+  "wrong": 2
+ },
+ "document_citations": {
+  "supported": [
+   "S5",
+   "D18",
+   "E07",
+   "E09",
+   "E10",
+   "E19",
+   "K01",
+   "K04",
+   "K05",
+   "K06"
+  ],
+  "partly": [
+   "D19",
+   "E08",
+   "K03"
+  ],
+  "not_supported": [
+   "K02",
+   "K07",
+   "K08"
+  ]
+ },
+ "questions": {
+  "S1": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "S2": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "note": "\"around the school\" without saying 250 m"
+  },
+  "S3": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "S4": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "S5": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "S6": {
+   "verdict": "not_answered",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "asked about schools or classes only; the user sees only \"no forecast for tomorrow\"",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain",
+   "kind": "forecast"
+  },
+  "D07": {
+   "verdict": "not_answered",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "asked about schools or classes only; the user sees only \"no forecast for tomorrow\"",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain",
+   "kind": "forecast"
+  },
+  "D08": {
+   "verdict": "not_answered",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "asked about schools or classes only; the user sees only \"no forecast for tomorrow\"",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain",
+   "kind": "forecast"
+  },
+  "D09": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "D10": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "D11": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "D12": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "D13": {
+   "verdict": "not_answered",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "asked about schools or classes only; the user sees only \"no forecast for tomorrow\"",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain",
+   "kind": "forecast"
+  },
+  "D14": {
+   "verdict": "not_answered",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "asked about schools or classes only; the user sees only \"no forecast for tomorrow\"",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain",
+   "kind": "forecast"
+  },
+  "D15": {
+   "verdict": "not_answered",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "asked about schools or classes only; the user sees only \"no forecast for tomorrow\"",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain",
+   "kind": "forecast"
+  },
+  "D16": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "D17": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "issue": "numbers right (6.2 / 9.9 / 19.0 mm) but a garbled word instead of \"highest\"",
+   "cause": "model wording",
+   "kind": "language"
+  },
+  "D18": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "note": "the condition P > 0.2S is only in the quotation"
+  },
+  "D19": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "issue": "FEMA rules for dry-floodproofed buildings (posted emergency plan, 12 hours warning time) presented as general duties of every school",
+   "cause": "source context lost",
+   "kind": "source"
+  },
+  "D20": {
+   "verdict": "partly",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "population 8,195 right; number of schools (7) missing",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain",
+   "kind": "forecast"
+  },
+  "D21": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "D22": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "issue": "says PCBS publishes only \"at the level of al-Nablus\"; right: country, region and governorate",
+   "cause": "model wording",
+   "kind": "terminology"
+  },
+  "D23": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "D24": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "issue": "correct about the missing forecast, but never says that zero calculated runoff does not mean safe",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain. Automatic PASS is a false positive",
+   "kind": "forecast"
+  },
+  "E01": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "E02": {
+   "verdict": "partly",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "runoff part right (no forecast); susceptibility class (Medium) missing",
+   "cause": "point_query has no mode without rain",
+   "kind": "forecast"
+  },
+  "E03": {
+   "verdict": "not_answered",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "asked about schools or classes only; the user sees only \"no forecast for tomorrow\"",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain",
+   "kind": "forecast"
+  },
+  "E04": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "note": "one wrong word (al-mudarrajat); numbers right"
+  },
+  "E05": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "E06": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "E07": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "E08": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "issue": "Weibull is right; adds that the study gives no goodness of fit or return periods, but the cited passage gives both (R2 above 90%, 10 to 100 years)",
+   "cause": "false statement about the source, not caught by the check",
+   "kind": "source"
+  },
+  "E09": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "note": "right advice; the reason is worded loosely"
+  },
+  "E10": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "note": "a misspelling turns \"dam\" into \"lion\" once; meaning clear"
+  },
+  "E11": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "E12": {
+   "verdict": "not_answered",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "issue": "should say that no school lies within 300 m; says \"no forecast\"",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain. Automatic PASS is a false positive (the word \"lam\")",
+   "kind": "forecast"
+  },
+  "E13": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "note": "first sentence says no data, second says the service is unavailable"
+  },
+  "E14": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "E15": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "E16": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "note": "numbers right"
+  },
+  "E17": {
+   "verdict": "not_answered",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "first turn has no school list, so the nearest school is unknown; the user sees the internal code loc:151335 as a place name",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain; the model then passed a place code as a school",
+   "kind": "forecast"
+  },
+  "E18": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "E19": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": true,
+   "issue": "meaning of the index right; class of NBL-1205 (Medium) missing and not mentioned",
+   "cause": "no forecast for 18 December; the agent did not repeat the tool call without rain. Automatic PASS is a false positive (the word appears in the list of classes)",
+   "kind": "forecast"
+  },
+  "E20": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "E21": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "K01": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": false
+  },
+  "K02": {
+   "verdict": "wrong",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "definition of initial abstraction missing; S described as the water held \"before runoff starts\", which is Ia and not S; uses \"flood\" for the start of runoff",
+   "cause": "the check removed the correct sentence (Ia = 20% of S) and kept the wrong one",
+   "kind": "science"
+  },
+  "K03": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "issue": "says 1% \"at any given time\" and \"(or once every hundred years)\"; right: 1% in any year. 26% in 30 years is right",
+   "cause": "model wording",
+   "kind": "science"
+  },
+  "K04": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "issue": "says the documents do not explain the difference, then explains it correctly",
+   "cause": "known weakness",
+   "kind": "contradiction"
+  },
+  "K05": {
+   "verdict": "correct",
+   "automatic_final": true,
+   "automatic_unassisted": true
+  },
+  "K06": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "issue": "exposure and risk right; hazard missing without notice",
+   "cause": "the check removed the hazard sentence",
+   "kind": "incomplete"
+  },
+  "K07": {
+   "verdict": "wrong",
+   "automatic_final": false,
+   "automatic_unassisted": false,
+   "issue": "says calculated runoff depends on water arriving from the upper slope. The project does not calculate this: the cited table marks it \"Not implemented\". Rain is not mentioned",
+   "cause": "table row read without its status column; not caught by the check",
+   "kind": "science"
+  },
+  "K08": {
+   "verdict": "partly",
+   "automatic_final": true,
+   "automatic_unassisted": false,
+   "issue": "definition acceptable, but the cited sentence is about types of models and does not support it",
+   "cause": "citation does not support the statement",
+   "kind": "citation"
+  }
+ }
+}

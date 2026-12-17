@@ -63,7 +63,41 @@ One agent, plain Python, no agent framework. The loop is short enough to read an
 
 These rules contain no benchmark question, place or answer; a test checks this. They cost time: document questions need more requests to the model.
 
+### 3.1 No forecast is published for the day (17 December)
+
+**Before:** the school tools use tomorrow's forecast unless told otherwise, and stop when there is none. "Which schools are within 1 km?" therefore got no answer every night until the next refresh. Two causes were in the agent: the argument check removed `rain_mode = "none"` as if it were an empty value, and after `no_forecast` nothing else was tried.
+
+| Question | Answer |
+| --- | --- |
+| Schools, distances, counts, susceptibility | the result without rain, and one line that rain and runoff are not included |
+| Schools or a place **and** rain or runoff | the part without rain, the full "no forecast" text with the latest available day, and buttons for a scenario or that day |
+| Only rain or runoff | the "no forecast" text and the buttons |
+| Ranking by runoff | all schools, with the sentence that they are **not** ranked |
+
+- Code does this, not the model: the same call is repeated once with `rain_mode = "none"` (visible in `trace` and in `grounding.assists`). No archived run, other day or scenario is ever used instead.
+- `rain_mode = "none"` is not accepted when the user asks about rain, runoff or a day.
+- The missing forecast is written by code and stays in the answer even if a later call of the same tool succeeds (for example two days, one missing).
+- Sentences of the model about rain or runoff are removed in this state, because unknown is not zero.
+- The context keeps the original request, so the next question asks for the forecast again.
+- `point_query` has no mode without rain. Its answer is still the error `no_forecast`, now with the susceptibility of the cell in `error.details.static_result`. Names, inputs and output schema of the tools did not change.
+
+Tests: `tests/test_no_forecast.py`, with the files and with PostGIS without fallback.
+
 **Limits of these checks.** They read words and numbers, not full meaning. A correct sentence with unusual wording can be removed, and a wrong explanation without a number, name or forbidden phrase can pass. Tables, maps, sources and limitations do not depend on them.
+
+### 3.2 A passage that was found is not yet an answer (17 December)
+
+The search always returns the nearest passages, also when the documents do not cover the question (it refused 0 of 4 such questions in Basmala's evaluation). The model could then build a confident sentence on a passage about a neighbouring subject. Five rules, mostly in `assistant/verify.py`, work against that:
+
+| Rule | What happens |
+| --- | --- |
+| **The quoted sentence must say it** | Every statement that passed the first check is judged again, this time with only the quoted sentence and its neighbours. "No" counts only if the statement, alone with its sentence, gets it a second time. Then it is removed (`by: proof` in the record) |
+| **Planned is not done** | If the source line is marked "not implemented", "not adopted" or "future work", it cannot support a statement about what the project does |
+| **Not checked is not shown** | If a check fails (for example a timeout), its statements are withheld and the user sees the original text of the nearest passages. Before, unchecked statements stayed |
+| **Is it what was asked?** | True and cited sentences are compared with the question. If they do not answer it, the answer starts with "لم أجد في الوثائق إجابة مباشرة عن هذا السؤال …"; if only a part is answered, or this could not be checked, it says so. Recorded as `answers_question` |
+| **Equations come from a source** | Every equation in a statement must stand in a retrieved passage with the same symbols in the same order; brackets are taken from the passage in which they survived the PDF. For a question that asks for an equation, the two best passages with a readable one stay among the five |
+
+The rules are general: no question, place or answer is named in them. Search, index and thresholds are unchanged. Measurements: `docs/STEP2_REPORT_2026-12-17.md`. Tests: `tests/test_unsupported_passages.py`.
 
 ## 4. Conversation state
 
@@ -81,7 +115,7 @@ Keys as in her contract `app/contract.py` on branch `basmala`: `status, text, op
 | --- | --- |
 | `selection` | `{"type":"point","lat","lon"}`, `{"type":"polygon","geometry"}` (EPSG:4326), `{"type":"school","school_id"}`; needed only with the question it belongs to, the agent remembers it |
 | `status` | `ok`; `clarify` = one question, with `options` as buttons; `error` = technical failure, never "no risk" |
-| `no_forecast` | `status = ok`, fixed text, and `options`; her interface shows them |
+| `no_forecast` | `status = ok`, fixed text, and `options`; her interface shows them. Results that need no rain are included (section 3.1) |
 | `limitations` | all sentences, the ones that must be read first; keys in `technical.limitation_keys` |
 | `technical` | `crs`, `distance_method`, `forecast`, `scenario`, `grounding`, `documents`, `performance`, `results`, `model` |
 

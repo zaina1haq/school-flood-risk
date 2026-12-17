@@ -14,8 +14,8 @@ import threading
 import time
 
 from assistant import arabic, compose, documents, prompt, settings, state, verify
-from assistant.evidence import Evidence, check_text, collect, fix_school_names, fix_wording, recite, split_sentences, tidy
-from assistant.guard import Decision, Guard, Turn, model_schema
+from assistant.evidence import NO_FORECAST_CLAIM, Evidence, check_text, collect, fix_school_names, fix_wording, recite, split_sentences, tidy
+from assistant.guard import FOLLOW_UP, RAIN_WORDS, Decision, Guard, Turn, model_schema
 from assistant.llm import ChatModel, ModelError, ModelTimeout, ModelUnavailable, ToolCall, create
 from assistant.mcp_client import McpTools, McpUnavailable, ToolResult
 
@@ -30,10 +30,19 @@ SMALL_TALK = (r"^\s*(?:مرحبا|اهلا|السلام عليكم|صباح|مس
               r"(?:مين انت|من انت|شو بتعمل|ماذا تستطيع|كيف تساعد|شو بتقدر)")
 # The project's own sentence replaces a removed claim about safety or water depth, so that the question is still answered.
 NOT_A_PROMISE = "النتائج لا تعني أن المكان آمن ولا أن فيضانًا سيحدث."
+NOT_THE_ANSWER = {                                                      # true sentences from the documents that are not (all of) what was asked
+    "no": "لم أجد في الوثائق إجابة مباشرة عن هذا السؤال. ما يلي مذكور فيها عن موضوع قريب، ولا يكفي كإجابة:",
+    "partly": "وجدت في الوثائق إجابة عن جزء من السؤال فقط:",
+    "unknown": "لم أتمكن من التأكد من أن ما يلي يجيب عن سؤالك، لكنه مذكور في الوثائق:"}
 NOT_A_DEPTH = "الجريان المحسوب ليس ارتفاع المياه أو عمقها عند المدرسة: هو كمية الماء التي لا تحتجزها التربة في كل خلية (بالملم)، ولا يُحسب إلى أين تنتقل."
 DEPTH_WORDS = (r"ارتفاع\s+(?:ال)?(?:مي|ميه|ماء|مياه|فيضان)", r"عمق\s+(?:ال)?(?:مي|ميه|ماء|مياه|فيضان|غمر)", r"منسوب", r"water (?:level|depth)", r"flood depth")
 PROJECT_WORDS = (r"مدرس", r"مدارس", r"مطر", r"امطار", r"شتت?", r"نزل", r"هطل", r"ملم", r"جريان", r"فيضان", r"قابلي", r"سكان", r"احصا", r"سيول", r"غرق")
 AREA_WORDS = (r"مساح", r"منطق", r"محيط", r"حول", r"حوال", r"ضمن", r"نطاق", r"قريب", r"area", r"around", r"within")
+STATIC_WORDS = (r"قابلي", r"مؤشر", r"fhi", r"susceptib", r"(?<!\w)وين(?!\w)", r"(?<!\w)اين(?!\w)")
+SAFETY_WORDS = (r"(?<!\w)(?:ال)?(?:امن|امنه|امان|بامان|سليمه)(?!\w)", r"(?<!\w)(?:ال)?خطر(?!\s+الفيضان)", r"(?<!\w)safe")
+RANK_WORDS = (r"رتب", r"ترتيب", r"(?<!\w)(?:ال)?(?:اعلي|اعلى|اكثر|اكبر)(?!\w)", r"(?<!\w)(?:rank|sort|highest|most)(?!\w)")
+RAIN_ARGS = ("rain_mode", "scenario_mm", "forecast_date", "run_id")
+RAIN_FREE = ("schools_near", "school_profile", "schools_in_area", "aggregate")      # tools with rain_mode "none"
 EXACT = ("no_forecast", "no_results", "unknown_place", "outside_coverage")   # shown in the project's own words
 
 
@@ -56,6 +65,12 @@ def _error_text(payload: dict) -> str:
         if e.get("code") == "data_unavailable":
             return "البحث في الوثائق غير متوفر الآن (مشكلة تقنية)، وهذا لا يعني أن الموضوع غير مغطى."
     return e.get("message_ar") or "تعذّر تنفيذ الطلب."
+
+
+def _no_rain_note(payload: dict) -> str:
+    """One short line for a question that did not ask about rain: why the answer has no runoff column."""
+    day = ((payload.get("error") or {}).get("details") or {}).get("requested_date")
+    return "هذه النتيجة لا تشمل المطر والجريان، لأن توقع " + (f"يوم {day}" if day else "يوم الغد") + " غير متوفر."
 
 
 class Agent:
@@ -119,6 +134,7 @@ class _Run:
         self.calls = self.rejections = self.protocol_failures = 0
         self.rounds: list = []
         self.done: set = set()
+        self.places_done: set = set()                                    # successful calls without their rain arguments
         self.corrected = False
         self.hinted = False
         self.statistic: dict | None = None                               # a PCBS question rejected only for its place name
@@ -244,6 +260,8 @@ class _Run:
         """One more try for a document answer that contradicts its sources, has nothing left, or overlooked the subject in the passages."""
         kept, removed, claims = self.checked = self._clean(text)
         self.checked_text = text
+        if any(c.get("error") for c in claims):
+            return None                                             # the check itself failed: another answer could not be checked either
         bad = [r for r in removed if r["problems"][0].startswith("document check")]
         lines = [f"- {r['sentence'][:200]} ({r['problems'][0].split(': ')[-1]}" + (f"; the passage says: \"{r['source_says'][:250]}\"" if r.get("source_says") else "") + ")"
                  for r in removed[:4]]
@@ -344,14 +362,20 @@ class _Run:
                 tell(c.name, {"ok": False, "error": "tool_failure", "message": "technical failure, no result"})
                 continue
             self.done.add(key)
-            p = r.payload
+            p, missing = r.payload, None
+            if not p.get("ok") and p["error"]["code"] == "no_forecast":
+                missing, p = p, self._without_rain(c.name, d.args, p) or p
             self._learn_ids(p)
             if p.get("ok"):
-                self.errors = [e for e in self.errors if e["tool"] != c.name]
+                self.errors = [e for e in self.errors if e["tool"] != c.name or e["code"] == "no_forecast"]      # a missing forecast stays said
                 self.payloads.append(p)
+                self.places_done.add(_place_key(c.name, d.args))
                 collect(self.evidence, p)
                 self._remember(c.name, d.args, p)
-                tell(c.name, compose.for_model(p, self.passages if c.name == "search_documents" else None, self.queries))
+                if missing:                                         # the next question asks for the forecast again: it may be published by then
+                    self.ctx["rain_mode"], self.ctx["scenario_mm"] = "forecast", None
+                tell(c.name, compose.for_model(p, self.passages if c.name == "search_documents" else None, self.queries)
+                     + (prompt.NO_RAIN if missing else ""))
                 if c.name == "search_places" and self.statistic and self.turn.unconfirmed:
                     self._statistic_instead(d.args.get("query"), chat)
                 continue
@@ -367,7 +391,12 @@ class _Run:
                 continue
             if code == "invalid_input":
                 self.rejections += 1
-            self.errors = [e for e in self.errors if e["tool"] != c.name]
+            if missing and p is not missing:                        # the repeated call has its own answer, e.g. no school within this distance
+                self.errors.insert(0, {"tool": c.name, "code": code, "text": _error_text(p), "details": _short(p["error"].get("details"))})
+                continue
+            if missing:
+                continue
+            self.errors = [e for e in self.errors if e["tool"] != c.name or e["code"] == "no_forecast"]
             for day in re.findall(r"20\d\d-\d\d-\d\d", json.dumps(p["error"].get("details") or {}, default=str)):
                 self.evidence.dates.add(day)                        # "no forecast for this day" may name the day
             self.errors.append({"tool": c.name, "code": code, "text": _error_text(p), "details": _short(p["error"].get("details"))})
@@ -377,6 +406,61 @@ class _Run:
             src, c, d, p = ask
             self.errors.append({"tool": c.name, "code": "question", "text": d.message if src == "guard" else p["error"]["message_ar"]})
         return None
+
+    def _without_rain(self, tool: str, args: dict, failed: dict) -> dict | None:
+        """No forecast is published for the day: keep everything that needs no rain (schools, distances, susceptibility).
+
+        The same call is repeated once with the tool's own rain_mode "none". The missing forecast is always written by code next to the
+        result; another day, a scenario or an archived run is never used instead. None = nothing can be said without rain."""
+        details = {k: v for k, v in (failed["error"].get("details") or {}).items() if k != "static_result"}
+        static = (failed["error"].get("details") or {}).get("static_result")
+        ranked = tool in ("schools_in_area", "schools_near") and (args.get("sort_by") not in (None, "fhi") or (
+            arabic.mentions(self.question, *RANK_WORDS) and arabic.mentions(self.question, r"جريان", r"runoff")))
+        asked = self._asks_rain(tool) or ranked or args.get("group_by") == "runoff_status" or bool(details.get("requested_run_id"))
+        for day in re.findall(r"20\d\d-\d\d-\d\d", json.dumps(details, default=str)):
+            self.evidence.dates.add(day)                            # "no forecast for this day" may name the day
+        self.evidence.no_rain = True
+        entry = {"tool": tool, "code": "no_forecast", "text": _error_text(failed), "details": _short(details), "rain_asked": True}
+        if entry["text"] not in [e["text"] for e in self.errors]:
+            self.errors.append(entry)
+        if _place_key(tool, args) in self.places_done:              # the same schools are already here, with the rain of another day
+            return None
+        new = {k: v for k, v in args.items() if k not in RAIN_ARGS}
+        if tool == "point_query" and isinstance(static, dict) and static.get("ok"):
+            self.trace[-1]["repairs"] = [*self.trace[-1].get("repairs", []), "no forecast: only the static part of the result is used"]
+            p = static
+        elif tool in RAIN_FREE and args.get("group_by") != "runoff_status":
+            new["rain_mode"] = "none"
+            if ranked:                                              # an unranked "top 5" would look like a ranking: give all of them
+                new.pop("sort_by", None)
+                new["limit"] = 323
+                entry["text"] += " لذلك لا يمكن ترتيب المدارس حسب الجريان؛ المدارس المعروضة غير مرتبة حسبه."
+            r = self.a.tools.call(tool, new)
+            self.calls += 1
+            self._log(tool, new, _status(r), _summary(r), r.ms, None)
+            self.trace[-1]["repairs"] = ["no forecast is published for this day; the agent repeated the call without rain"]
+            if r.protocol_error:
+                self.protocol_failures += 1
+                return None
+            p = r.payload
+        else:
+            return None
+        self.assists.append("result_without_rain")
+        if not asked:                                               # nobody asked about rain: one short line, or none when there is nothing to show
+            entry["rain_asked"] = False
+            entry["text"] = _no_rain_note(failed) if p.get("ok") else ""
+        return p
+
+    def _asks_rain(self, tool: str) -> bool:
+        """Does the question need rain? When in doubt yes: the missing forecast is then said in full."""
+        q = self.question
+        if self.values.dates or self.values.run_ids or self.values.rain_mm or arabic.mentions(q, *RAIN_WORDS):
+            return True
+        if arabic.mentions(q, *FOLLOW_UP):                          # "and 1 km?" continues a question that asked about rain
+            old = [m["content"] for m in self._history() if m["role"] == "user"][-1:]
+            if old and (arabic.read(old[0], self.now.date()).dates or arabic.mentions(old[0], *RAIN_WORDS)):
+                return True
+        return tool in ("school_profile", "point_query") and not arabic.mentions(q, *STATIC_WORDS)      # "what is the state of this school?"
 
     def _places_named(self) -> str:
         """The place the user wrote, found with the gazetteer, as a hint for a model that overlooked it (names with "in" attached, dialect). Once per answer."""
@@ -424,13 +508,15 @@ class _Run:
         self._log("point_query", new, _status(r), _summary(r), r.ms, None)
         self.trace[-1]["repairs"] = [f"{tool} needs a distance and the user asked about the place itself; the agent asked for the point"]
         self.assists.append("point_instead_of_area")
-        p = r.payload or {}
+        p, missing = r.payload or {}, False
+        if p and not p.get("ok") and p["error"]["code"] == "no_forecast":
+            missing, p = True, self._without_rain("point_query", new, p) or p
         if p.get("ok"):
             self._learn_ids(p)
             self.payloads.append(p)
             collect(self.evidence, p)
             self._remember("point_query", new, p)
-            chat.append({"role": "tool", "tool_name": "point_query", "content": compose.for_model(p)})
+            chat.append({"role": "tool", "tool_name": "point_query", "content": compose.for_model(p) + (prompt.NO_RAIN if missing else "")})
         else:
             self.errors.append({"tool": "point_query", "code": (p.get("error") or {}).get("code", "protocol"), "text": _error_text(p) if p else "تعذّر تنفيذ إحدى الأدوات."})
 
@@ -462,7 +548,7 @@ class _Run:
                 used.append(weight)
         if not results:
             return broken
-        found, report = documents.fuse(results, weights=used)
+        found, report = documents.fuse(results, weights=used, equation=documents.asks_equation(self.question))
         self.fusion = {"queries": queries, "english_query_rejected": note, **report}
         if not found:
             bad = next((r for r in results if not r.get("ok") and r["error"]["code"] != "no_results"), None)
@@ -626,12 +712,19 @@ class _Run:
         main = [p for p in self.payloads if p.get("tool") != "search_places"] or self.payloads
         if any(p.get("tool") == "describe_layer" for p in main):            # the list was only the way to the layer asked about
             main = [p for p in main if p.get("tool") != "list_layers"]
-        facts = [x for p in main for x in compose.headline(p)]
+        facts = list(dict.fromkeys(x for p in main for x in compose.headline(p)))
         data = [p for p in self.payloads if p.get("tool") != "search_documents"]
         has_number = bool(re.search(r"\d", re.sub(r"\[\d+\]", "", arabic.digits(kept))))
         has_cite = bool(re.search(r"\[\d{1,2}\]", kept))
         nothing = bool(self.passages) and any(verify.nothing_found(s) for s in split_sentences(kept))
+        direct = None                                               # "yes", "partly", "no" or "unknown"
+        if kept and has_cite and not nothing and not data:          # every sentence is in the sources, but is it what was asked?
+            t0 = time.perf_counter()
+            direct = verify.answers_question(self.a.model, self.question, kept)
+            self.rounds.append({"answers_question": direct, "seconds": round(time.perf_counter() - t0, 2)})
         parts, fallback, options, status = [], None, [], "ok"
+        if direct in NOT_THE_ANSWER:
+            parts.append(NOT_THE_ANSWER[direct])
         if kept and (data or has_cite or nothing or not self.passages):
             parts.append(kept)
         note = self._own_sentence(kept, removed, data)
@@ -643,7 +736,8 @@ class _Run:
                 quotes.setdefault(c["passage"], c["quote"])
         if quotes and has_cite:
             parts.append(QUOTES_TITLE + "\n" + "\n".join(f"- [{n}] «{q}»" for n, q in sorted(quotes.items())))
-        if data and facts and (not kept or removed or not has_number):
+        lost = [r for r in removed if r["problems"] != [NO_FORECAST_CLAIM]]         # what those say is written by code anyway
+        if data and facts and (not kept or lost or not has_number):
             fallback = "facts_added"
             parts.append(FACTS_TITLE + "\n\n" + _lines(facts))
         if self.passages and not has_cite and not nothing:
@@ -653,6 +747,8 @@ class _Run:
             parts.append("لم أتمكن من صياغة إجابة موثّقة من الوثائق. هذه أقرب المقاطع بنصها الأصلي:\n\n" + "\n\n".join(quotes))
         if not self.payloads and any(e["code"] in EXACT for e in self.errors):
             parts = []                                              # the exact message, not a paraphrase
+        if self.evidence.no_rain and arabic.mentions(self.question, *SAFETY_WORDS) and NOT_A_PROMISE not in parts:
+            parts.append(NOT_A_PROMISE)                             # "is it safe?" is never left open because a forecast is missing
         for e in self.errors:
             if e["text"] and e["text"] not in " ".join(parts):
                 parts.append(e["text"])
@@ -663,15 +759,13 @@ class _Run:
             codes = {e["code"] for e in self.errors}
             status = ("error" if codes <= {"data_unavailable", "internal_error", "protocol"}
                       else "clarify" if codes & {"too_large", "question"} else "ok")
-            if "no_forecast" in codes:
-                options = ["سيناريو افتراضي: 50 ملم"]
-                for e in self.errors:
-                    last = ((e.get("details") or {}).get("latest_available") or {}).get("forecast_day")
-                    if e["code"] == "no_forecast" and last:
-                        options.append(f"توقع يوم {last}")
         elif not self.payloads and _only_asks(kept):
             status = "clarify"
-        grounding = {"model_text": self.raw_text, "first_text": self.first_text, "assists": self.assists, "removed_sentences": removed, "fallback": fallback, "document_claims": claims,
+        missing = [e for e in self.errors if e["code"] == "no_forecast" and e.get("rain_asked", True)]
+        if missing and status == "ok":                              # the user decides what to look at instead
+            options = list(dict.fromkeys(["سيناريو افتراضي: 50 ملم", *(
+                f"توقع يوم {day}" for e in missing if (day := ((e.get("details") or {}).get("latest_available") or {}).get("forecast_day")))]))
+        grounding = {"model_text": self.raw_text, "first_text": self.first_text, "assists": self.assists, "removed_sentences": removed, "fallback": fallback, "document_claims": claims, "answers_question": direct,
                      "cited": sorted({int(n) for n in re.findall(r"\[(\d{1,2})\]", kept)})}
         grounding["cited_documents"] = [self.evidence.passages[n].get("chunk_id") for n in grounding["cited"] if n in self.evidence.passages]
         return self.result(status, "\n\n".join(parts), options, grounding=grounding, model=self._model_info())
@@ -709,6 +803,11 @@ def _asks(text: str) -> bool:
 def _only_asks(text: str) -> bool:
     """A question to the user, not an answer that happens to end with one."""
     return _asks(text) and len(split_sentences(text)) <= 2 and len(text) < 250
+
+
+def _place_key(tool: str, args: dict) -> str:
+    """The call without its rain: the same schools or place for every day and every scenario."""
+    return f"{tool} {json.dumps({k: v for k, v in args.items() if k not in (*RAIN_ARGS, 'limit', 'sort_by')}, ensure_ascii=False, sort_keys=True, default=str)}"
 
 
 def _status(r: ToolResult) -> str:

@@ -298,12 +298,19 @@ def test_formulas_are_compared_symbol_by_symbol():
         assert verify.formula_source(wrong, p) is None
 
 
+def proofs(messages, says="yes"):
+    """The second look at the quoted sentence alone: these fake models find that it says what the statement says."""
+    return json.dumps({"proofs": [{"n": i, "says": says} for i in range(1, messages[-1]["content"].count("STATEMENT: ") + 1)]})
+
+
 class Judge:
     """A model whose verdicts are given."""
     def __init__(self, *checks):
         self.checks = checks
 
     def structured(self, messages, schema):
+        if "proofs" in schema["properties"]:
+            return proofs(messages)
         return json.dumps({"checks": [{"n": i, "evidence": e, "verdict": v} for i, (v, e) in enumerate(self.checks, 1)]})
 
 
@@ -537,6 +544,8 @@ def test_a_statement_is_kept_with_the_right_passage_number():
     class Second(Judge):
         n = 0
         def structured(self, messages, schema):
+            if "proofs" in schema["properties"]:
+                return proofs(messages)
             self.n += 1
             v = ("not_stated", "") if self.n == 1 else ("supported", "poor choice for new schools")
             return json.dumps({"checks": [{"n": 1, "evidence": v[1], "verdict": v[0]}]})
@@ -578,6 +587,8 @@ def test_a_list_is_confirmed_by_the_sentence_that_lists():
     class Short(Judge):
         n = 0
         def structured(self, messages, schema):
+            if "proofs" in schema["properties"]:
+                return proofs(messages)
             self.n += 1
             listing = "The maps were derived" not in messages[1]["content"]
             return json.dumps({"checks": [{"n": 1, "evidence": "building age, storey height, yard size", "verdict": "supported" if listing else "not_stated"}]})
@@ -647,6 +658,8 @@ def test_the_right_half_of_a_sentence_is_kept():
     p = {1: {"passage": "Wet floodproofing allows water to enter the building to avoid structural damage."}}
     class Half(Judge):
         def structured(self, messages, schema):
+            if "proofs" in schema["properties"]:
+                return proofs(messages)
             whole = "أرخص" in messages[1]["content"].split("STATEMENTS:")[1]
             return json.dumps({"checks": [{"n": 1, "evidence": "allows water to enter the building", "verdict": "not_stated" if whole else "supported"}]})
     kept, _, removed = verify.check_claims(Half(), "العزل الرطب يسمح بدخول المياه للمبنى لتجنب أضرار الهيكل، وهو أرخص من العزل الجاف [1].", p, [])

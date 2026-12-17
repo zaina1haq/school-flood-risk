@@ -84,8 +84,8 @@ def say(text="", *calls):
 class Script:
     """A language model that gives prepared replies (an exception is raised). It keeps what it was shown."""
 
-    def __init__(self, *replies, route="outside_project", verdict="supported"):
-        self.replies, self.seen, self.route, self.verdict = list(replies), [], route, verdict
+    def __init__(self, *replies, route="outside_project", verdict="supported", proof="yes", gives="yes"):
+        self.replies, self.seen, self.route, self.verdict, self.proof, self.gives = list(replies), [], route, verdict, proof, gives
 
     def chat(self, messages, tools=None):
         self.seen.append(json.loads(json.dumps(messages, default=lambda c: {"name": c.name, "arguments": c.arguments})))
@@ -98,6 +98,10 @@ class Script:
         if "label" in schema["properties"]:
             return json.dumps({"label": self.route})
         body = messages[-1]["content"]
+        if "proofs" in schema["properties"]:
+            return json.dumps({"proofs": [{"n": i, "says": self.proof} for i in range(1, body.count("STATEMENT: ") + 1)]})
+        if "gives" in schema["properties"]:
+            return json.dumps({"asked_for": "", "gives": self.gives})
         words = " ".join(body.split("]:\n", 1)[1].split()[3:9])
         if "answers" in schema.get("properties", {}):                # "is it covered?": this fake model finds nothing
             return json.dumps({"quote": "", "passage": 1, "answers": False})

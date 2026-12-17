@@ -110,7 +110,11 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | G4, G7 | ✅ Part B 15 Dec (`aggregate` by PCBS locality polygon; `school_profile` card) | `docs/MCP_PART_B.md` |
 | M3c, M3d agent side (16 Dec): H9 answers, one focused question | ✅ agent checked with Basmala's final contract; one rule of her checker open; her interface ☐ not connected | `docs/AGENT_ARCHITECTURE.md` §5.1, `tests/test_assistant_agent.py` |
 | PostgreSQL / PostGIS (approved 16 Dec; supports M2 spatial queries, M4 nearby schools, M7b) | ✅ on Zaina's computer, 16 Dec: import, read-only roles, switch in 3 tools, equal to the files and to QGIS; 917 / 917 tests with each store. Basmala's computer ☐; PCBS tables empty until she agrees. Not named in the course brief | `docs/DATABASE.md` §8–9, `db/`, `tests/test_postgis.py` |
-| pgvector for the document search | ☐ investigated, not installed; tables proposed to Basmala | `docs/PGVECTOR_PLAN.md`, `docs/POSTGIS_DESIGN.md` §4.2 |
+| Questions without a forecast (17 Dec; M2, M4, M3d) | ✅ spatial and susceptibility answers work without a forecast; the missing part is named; both stores | `docs/AGENT_ARCHITECTURE.md` §3.1, `tests/test_no_forecast.py` |
+| Embedding model (17 Dec; M2i, M6) | ✅ decided: Multilingual MiniLM with the hybrid search, as a practical engineering decision; limitations disclosed | `docs/EMBEDDING_DECISION_2026-12-17.md`; raw results on Basmala's branch |
+| Passages that do not support an answer (17 Dec; M7e "no matching passage") | ✅ statements need a sentence that says them; unanswered questions are marked; unchecked statements are withheld | `docs/AGENT_ARCHITECTURE.md` §3.2, `tests/test_unsupported_passages.py` |
+| Memory of the complete application (17 Dec) | ✅ measured on Zaina's computer | `docs/STEP2_REPORT_2026-12-17.md` §4, `results/memory_2026-12-17/` |
+| pgvector for the document search | ☐ not installed. Basmala's tables and loader are ready on her branch; the index gives 1,223 vectors of length 384. Needs the built files, administrator rights and the `postgres` password | `docs/PGVECTOR_INSTALL_PROCEDURE.md`, her `db/schema_rag.sql`, `scripts/load_rag_pgvector.py` |
 | G5, G8, G9 | ☐ (Basmala / later) | — |
 
 Details: `docs/MCP_PART_A_REVIEW.md` §14. Tests: 303 passed (14 Dec).

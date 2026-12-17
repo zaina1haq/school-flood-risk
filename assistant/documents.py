@@ -126,8 +126,23 @@ def _order_of(result: dict, usable: dict) -> list[str]:
     return [t["chunk_id"] for t in result["technical"].get("passages") or [] if t.get("chunk_id") in usable]
 
 
-def fuse(results: list[dict], k: int = 5, weights: list[float] | None = None) -> tuple[list[dict], dict]:
-    """(best passages, report) from several `search_documents` payloads."""
+_ASKS_EQUATION = re.compile(r"(?<!\w)(?:و|ب|ال|بال|لل)?(?:معادل\w*|قانون|صيغه)(?!\w)|\b(?:equation|formula)s?\b")
+_READABLE = re.compile(r"\b[A-Z][A-Za-z]{0,2}\s*=\s*[(\[][^()\[\]=]*[A-Za-z][^()\[\]=]*[-−–+*/][^()\[\]=]*[)\]]")
+
+
+def asks_equation(question: str) -> bool:
+    return bool(_ASKS_EQUATION.search(plain(question)))
+
+
+def has_equation(text: str) -> bool:
+    """An equation whose brackets survived the PDF: "Q = (P − 0.2S)2 ...", not "CN S= + 1000 10"."""
+    return bool(_READABLE.search(re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text or ""))))
+
+
+def fuse(results: list[dict], k: int = 5, weights: list[float] | None = None, equation: bool = False) -> tuple[list[dict], dict]:
+    """(best passages, report) from several `search_documents` payloads.
+
+    `equation`: the question asks for one, so the two best passages that contain a readable equation stay among the `k`."""
     score, best, found, dropped = {}, {}, {}, []
     for i, r in enumerate(results):
         if not r or not r.get("ok"):
@@ -147,6 +162,8 @@ def fuse(results: list[dict], k: int = 5, weights: list[float] | None = None) ->
     ranked = sorted(score, key=lambda c: -score[c])
     first = [next((c for c in _order_of(r, best)), None) for r in results]           # the best passage of every query stays
     keep = {c for c in first if c}
+    if equation:
+        keep |= set([c for c in ranked if has_equation(best[c]["passage"])][:2])
     order = sorted(keep, key=ranked.index) + [c for c in ranked if c not in keep]
     order = order[:max(k, len(keep))]
     return [best[c] for c in order], {"candidates": len(score), "reference_lists_dropped": dropped,

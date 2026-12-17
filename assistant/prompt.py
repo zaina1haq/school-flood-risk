@@ -83,6 +83,8 @@ CITE = ("[SYSTEM CHECK] Write the answer again in Arabic and end every statement
 CORRECT = ("[SYSTEM CHECK] The source check refused these statements:\n{problems}\nWrite the whole answer again in Arabic, at most 4 short "
            "statements. Say only what the passages say, keep their conditions and negative judgements, and end each statement with the number "
            "of the passage that says it. If the passages really do not answer the question, say only that.")
+NO_RAIN = ("\nNOTE: no forecast is published for this day, so this result has no rain and no runoff (unknown, not zero). The program tells the "
+           "user that. Answer the rest of the question from this result now and write nothing about rain or runoff.")
 EMPTY = "[SYSTEM CHECK] Write the answer for the user now, in Arabic, from the tool results."
 
 

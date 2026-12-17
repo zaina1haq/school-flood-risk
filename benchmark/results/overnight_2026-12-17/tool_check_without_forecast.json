@@ -1,0 +1,141 @@
+[
+ {
+  "q": "S6",
+  "tool": "schools_near",
+  "ok": true,
+  "error": null,
+  "found": 25,
+  "selection": {
+   "requested": "postgis",
+   "used": "postgis",
+   "predicate": "ST_DWithin, ST_Distance",
+   "fallback_reason": null
+  },
+  "message": "25 school(s) of the Ministry list (2015) within 1000 m of 'Ein Beit el Ma Camp; the 20 nearest are listed."
+ },
+ {
+  "q": "D07",
+  "tool": "schools_near",
+  "ok": true,
+  "error": null,
+  "found": 11,
+  "selection": {
+   "requested": "postgis",
+   "used": "postgis",
+   "predicate": "ST_DWithin, ST_Distance",
+   "fallback_reason": null
+  },
+  "message": "11 school(s) of the Ministry list (2015) within 2000 m of Yatmā."
+ },
+ {
+  "q": "D08/D20",
+  "tool": "schools_near",
+  "ok": true,
+  "error": null,
+  "found": 7,
+  "selection": {
+   "requested": "postgis",
+   "used": "postgis",
+   "predicate": "ST_DWithin, ST_Distance",
+   "fallback_reason": null
+  },
+  "message": "7 school(s) of the Ministry list (2015) within 1000 m of Qabalān."
+ },
+ {
+  "q": "D14",
+  "tool": "schools_near",
+  "ok": true,
+  "error": null,
+  "found": 3,
+  "selection": {
+   "requested": "postgis",
+   "used": "postgis",
+   "predicate": "ST_DWithin, ST_Distance",
+   "fallback_reason": null
+  },
+  "message": "3 school(s) of the Ministry list (2015) within 1200 m of point 32.19050, 35.27120."
+ },
+ {
+  "q": "D15",
+  "tool": "schools_near",
+  "ok": true,
+  "error": null,
+  "found": 3,
+  "selection": {
+   "requested": "postgis",
+   "used": "postgis",
+   "predicate": "ST_DWithin, ST_Distance",
+   "fallback_reason": null
+  },
+  "message": "3 school(s) of the Ministry list (2015) within 1000 m of Bayt Dajan."
+ },
+ {
+  "q": "E12",
+  "tool": "schools_near",
+  "ok": false,
+  "error": "no_results",
+  "found": null,
+  "selection": {
+   "requested": "postgis",
+   "used": "postgis",
+   "predicate": "ST_DWithin, ST_Distance",
+   "fallback_reason": null
+  },
+  "message": "No school of the Ministry list (2015) lies within 300 m of point 32.24000, 35.41000."
+ },
+ {
+  "q": "E03",
+  "tool": "schools_in_area",
+  "ok": true,
+  "error": null,
+  "found": 73,
+  "selection": {
+   "requested": "postgis",
+   "used": "postgis",
+   "predicate": "ST_Covers (the given polygon)",
+   "fallback_reason": null
+  },
+  "message": "73 school(s) of the Ministry list (2015) in Drawn area; 50 listed."
+ },
+ {
+  "q": "D13",
+  "tool": "aggregate",
+  "ok": true,
+  "error": null,
+  "found": 323,
+  "selection": null,
+  "message": null
+ },
+ {
+  "q": "E02",
+  "tool": "point_query",
+  "ok": null,
+  "error": null,
+  "found": null,
+  "selection": null,
+  "message": null
+ },
+ {
+  "q": "E19",
+  "tool": "school_profile",
+  "ok": true,
+  "error": null,
+  "found": null,
+  "selection": null,
+  "message": null
+ },
+ {
+  "q": "E04",
+  "tool": "schools_in_area",
+  "ok": true,
+  "error": null,
+  "found": 323,
+  "selection": {
+   "requested": "postgis",
+   "used": "postgis",
+   "predicate": "ST_Covers (join with the stored governorate boundary)",
+   "fallback_reason": null
+  },
+  "message": "323 school(s) of the Ministry list (2015) in Nablus Governorate; 50 listed."
+ }
+]

@@ -195,6 +195,25 @@ def rain_error(tool, err, query):
     return error(tool, code, en, ar, query=query, details=details)
 
 
+def _static_result(loc: dict, row: int, col: int, q: dict) -> dict:
+    """The part of the answer that needs no rain (17 Dec): the susceptibility of the cell, without any rain or runoff value."""
+    g = data.static_grids()
+    fhi, cls = _r(g["FHI"][row, col]), int(g["FHI_class"][row, col])
+    gov = governorate_of_cell(row, col)
+    lon, lat = A.to_wgs84(loc["x"], loc["y"])
+    return ok(TOOL, {**q, "rain_mode": "none", "forecast_date": None, "run_id": None, "location_normalized": loc["normalized"]},
+              {"place_en": loc["label_en"], "place_ar": loc["label_ar"], "governorate_en": gov["name_en"], "governorate_ar": gov["name_ar"],
+               "static_susceptibility": {"fhi_class": cls, "class_en": FHI_CLASS_TEXT[cls][0], "class_ar": FHI_CLASS_TEXT[cls][1], "fhi": fhi}},
+              {"row": row, "col": col, "fhi": fhi, "fhi_class": cls},
+              units={"fhi": "index (no unit)", "fhi_class": "class 1-5"}, fields=["fhi", "fhi_class"],
+              warnings=[] if cls else ["partial_nodata"],
+              limitations=["static_vs_forecast", "cell_100m"] + ([("school_point" if loc["kind"] == "school" else "named_points")] if loc["place"] else []),
+              sources=[source("fhi")] + ([source(loc["place"]["technical"]["source"])] if loc["place"] else []),
+              geometry={"type": "FeatureCollection", "features": [
+                  {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
+                   "properties": {"role": "query_point", "label_en": loc["label_en"], "label_ar": loc["label_ar"]}}]})
+
+
 def point_query(location: dict, rain_mode: str = "forecast", scenario_mm=None, forecast_date=None,
                 run_id=None, now=None) -> dict:
     q = {"location": location, "rain_mode": rain_mode, "scenario_mm": scenario_mm,
@@ -216,7 +235,10 @@ def point_query(location: dict, rain_mode: str = "forecast", scenario_mm=None, f
                      details={"row": row, "col": col})
     ctx, err = data.rain_context(rain_mode, scenario_mm, forecast_date, run_id, now=now)
     if err:
-        return rain_error(TOOL, err, q)
+        r = rain_error(TOOL, err, q)
+        if err[0] == "no_forecast":                        # still an error: only the rain part is missing
+            r["error"].setdefault("details", {})["static_result"] = _static_result(loc, row, col, q)
+        return r
     rep = cell_report(row, col, ctx)[0]
     cx, cy = (float(v) for v in cell_center(row, col))
     st_en, st_ar = status_sentence(rep)

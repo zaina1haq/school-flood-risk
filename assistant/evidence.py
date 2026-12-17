@@ -50,6 +50,7 @@ class Evidence:
     groups: list = field(default_factory=list)          # {"total", "by_fhi_class", "by_runoff_status"} of school lists
     schools: dict = field(default_factory=dict)         # school id -> {"class", "runoff", "rain"} of the last list
     names: dict = field(default_factory=dict)           # school id -> its name as in the source
+    no_rain: bool = False                               # a forecast was needed and none is published: rain and runoff are unknown
     searched: bool = False                              # a document search was made in this answer
     words: str = ""                                     # normalised text of the results and of the user's question
     people: list = field(default_factory=list)          # "Sameer Shadeed": persons named with a title in the results
@@ -203,6 +204,8 @@ _FORBIDDEN = [
 ]
 _INTERNAL = re.compile(r"(?<![a-z_])[a-z]+_[a-z_]+(?![a-z_])")          # describe_layer, rain_mode, ...
 _NO_INFO = re.compile(r"(?<!\w)(?:و|ف)?(?:لا|ما)\s+(?:توجد|يوجد|تتوفر|يتوفر|في|املك|نملك|لدي|لدينا)\s+(?:\w+\s+){0,3}?(?:معلومات|وثائق|دراسات|نصائح|ارشادات)")
+NO_FORECAST_CLAIM = "speaks about rain or runoff, but no forecast is available"
+_RAIN_OR_RUNOFF = re.compile(r"(?:مطر|امطار|هطول|جريان|توقع|تنبؤ)")
 _CAUSE = re.compile(r"(?<!\w)(?:بسبب|نتيجه\s+ل\w*|لان\w*|يعود\s+(?:ذلك\s+)?(?:ال[يى]|ل)\w*)(?!\w)")
 _KNOWN_CAUSE = re.compile(r"(?:مطر|امطار|هطول|تحتجز|تحجز|تمتص|امتصاص|بيانات|النموذج|نموذج|سيناريو|افتراض|مؤرشف|تغطيه|حدود|fhi|مؤشر)")
 _FUTURE = re.compile(r"(?<!\w)(?:غدا|الغد|بكرا|بكره|يوم غد)(?!\w)")
@@ -285,6 +288,8 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
             break
     if not ev.searched and _NO_INFO.search(s):
         problems.append("says that documents or information are missing, but no document search was made")
+    if ev.no_rain and not ev.modes and not from_document and _RAIN_OR_RUNOFF.search(s) and not _CAUTION.search(s):
+        problems.append(NO_FORECAST_CLAIM)
     cause = _CAUSE.search(s)
     if cause and ev.facts and not ev.passages and not _KNOWN_CAUSE.search(s[cause.start():]) and not (
             _CAUTION.search(s[:cause.start()]) and _NOT_MODELLED.search(s[cause.start():])):
