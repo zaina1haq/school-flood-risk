@@ -195,7 +195,7 @@ def search_documents(query: str, k: int = 5) -> dict:
                      "اكتب سؤالًا قصيرًا.", query=q)
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= MAX_K:
         return error(tool, "invalid_input", f"k must be an integer from 1 to {MAX_K}.", f"k بين 1 و{MAX_K}.", query=q)
-    from src import rag
+    from src import rag, rag_store
     from src.model_cache import ModelUnavailable
     if not (rag.INDEX_DIR / "chunks.jsonl").exists():
         raise data.DataUnavailable(f"missing dataset: {public_path(rag.INDEX_DIR)} (RAG index)")
@@ -204,6 +204,10 @@ def search_documents(query: str, k: int = 5) -> dict:
     except ModelUnavailable as exc:
         # AUD2-F01: the model is not provisioned in the resolved cache folder (message names the variable,
         # never the home path); the server never downloads during a request
+        raise data.DataUnavailable(str(exc)) from None
+    except rag_store.StoreUnavailable as exc:      # SFR_RAG_FALLBACK=none and pgvector cannot be used (Basmala, 17 Dec)
+        raise data.DataUnavailable(f"the document store in PostgreSQL (pgvector) cannot be used now ({exc.reason})") from None
+    except ValueError as exc:                      # wrong SFR_RAG_BACKEND / SFR_RAG_FALLBACK: an error, never a guess
         raise data.DataUnavailable(str(exc)) from None
     except (ImportError, OSError) as exc:
         raise data.DataUnavailable(f"document search cannot run ({exc.__class__.__name__}: the embedding model library "
@@ -226,5 +230,7 @@ def search_documents(query: str, k: int = 5) -> dict:
                             f"{rag.NO_MATCH_SCORE} or cosine below {rag.MIN_COSINE}",
                  "model": rag.MODEL, "index": index}
     warnings = ["documents_index_outdated"] if index.get("corpus_changed") else []
+    if (index.get("store") or {}).get("fallback_reason"):
+        warnings.append(rag_store.FALLBACK_WARNING)             # pgvector was asked for; the files answered (reason in technical.index.store)
     return ok(tool, q, simple, technical, warnings=warnings, limitations=["documents_limited"],
               sources=_doc_sources(passages))

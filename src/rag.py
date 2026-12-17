@@ -261,11 +261,17 @@ class Index:
         chunks = [json.loads(line) for line in (folder / "chunks.jsonl").read_text(encoding="utf-8").splitlines()]
         return cls(chunks, np.load(folder / "embeddings.npy"), np.load(folder / "window_owner.npy"))
 
-    def search(self, query: str, k: int = 5) -> dict:
+    def search(self, query: str, k: int = 5, cosines: np.ndarray | None = None) -> dict:
+        """`cosines`: best-window cosine of every passage computed elsewhere (pgvector, src/rag_store.py); the rest of
+        the score, the limits and the result are the same."""
         if not query or not query.strip():
             return {"status": "no_matching_passage", "query": query, "passages": []}
-        q = self.embed_query(query)
-        cos = np.maximum.reduceat(self.vectors @ q, self.starts)     # best window of each passage
+        if cosines is None:
+            q = self.embed_query(query)
+            cos = np.maximum.reduceat(self.vectors @ q, self.starts)     # best window of each passage
+        else:
+            cos = np.asarray(cosines, dtype="float64")
+            assert cos.shape == (len(self.chunks),)
         bm = self.bm25.scores(tokens(expand_query(query)))
         bm = bm / bm.max() if bm.max() > 0 else bm
         score = cos + BM25_WEIGHT * bm
@@ -297,10 +303,25 @@ def _index() -> Index:
 
 def search_documents(query: str, k: int = 5) -> dict:
     """Top-k passages with document, page (or section) and citation; or status 'no_matching_passage'.
-    Every result carries `index`: when the index was built and whether the corpus changed since (index_status)."""
+    Every result carries `index`: when the index was built and whether the corpus changed since (index_status), and
+    `index.store`: whether the cosines came from the files or from pgvector (SFR_RAG_BACKEND, src/rag_store.py).
+    With SFR_RAG_FALLBACK=none a pgvector failure raises rag_store.StoreUnavailable instead of using the files."""
     if not (INDEX_DIR / "chunks.jsonl").exists():
         return {"status": "index_missing", "message_en": "Build the index: python scripts/build_rag_index.py"}
-    return {**_index().search(query, k), "index": index_status()}
+    from src import rag_store
+    idx = _index()
+    backend, fallback = rag_store.settings()
+    store = {"requested": backend, "used": "files", "build_id": None, "fallback_reason": None}
+    cos = None
+    if backend == "pgvector" and query and query.strip():
+        try:
+            cos, store["build_id"] = rag_store.STORE.cosines(idx.embed_query(query), len(idx.chunks))
+            store["used"] = "pgvector"
+        except rag_store.StoreUnavailable as exc:
+            if fallback == "none":
+                raise
+            store["fallback_reason"] = exc.reason
+    return {**idx.search(query, k, cosines=cos), "index": {**index_status(), "store": store}}
 
 
 # ---------------------------------------------------------------- index freshness (audit AUD2-F08, 16 Dec)

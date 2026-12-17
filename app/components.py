@@ -38,6 +38,7 @@ WARNINGS_AR = {
     "forecast_runs_skipped": "تم تجاهل تشغيلات توقع غير مكتملة.", "forecast_pointer_invalid": "ملف مؤشر التوقع غير صالح.",
     "documents_index_outdated": "تغيّرت بعض الوثائق بعد بناء فهرس البحث؛ قد لا تظهر آخر التعديلات.",
     "postgis_unavailable_files_used": "قاعدة البيانات غير متاحة الآن؛ استُخدمت الملفات المحلية بالقواعد نفسها.",
+    "pgvector_unavailable_files_used": "قاعدة بيانات الوثائق غير متاحة الآن؛ استُخدم فهرس الملفات نفسه.",
 }
 
 CREDITS_HTML = (
@@ -300,6 +301,26 @@ def school_selection_notes(technical: dict) -> list[str]:
         if s.get("fallback_reason"):
             line += f" — طُلبت قاعدة البيانات ولم تُستخدم: {s['fallback_reason']}"
         out.append(f"{tool}: {line}" if tool else line)
+    return list(dict.fromkeys(out))
+
+
+DOC_STORE_AR = {"pgvector": "قاعدة البيانات (pgvector)", "files": "ملفات الفهرس"}
+
+
+def document_store_notes(technical: dict) -> list[str]:
+    """One line when the documents were searched: from pgvector or from the index files, and why a fallback happened.
+    Reads technical.results[*].technical.index.store (agent) or technical.mcp_technical.index.store (test assistant)."""
+    found = [(x.get("technical") or {}).get("index") for x in technical.get("results") or [] if isinstance(x, dict)]
+    found.append((technical.get("mcp_technical") or {}).get("index"))
+    out = []
+    for idx in found:
+        s = (idx or {}).get("store") if isinstance(idx, dict) else None
+        if not isinstance(s, dict) or not s.get("used"):
+            continue
+        line = f"البحث في الوثائق: {DOC_STORE_AR.get(s['used'], s['used'])}"
+        if s.get("fallback_reason"):
+            line += f" — طُلبت قاعدة البيانات ولم تُستخدم: {s['fallback_reason']}"
+        out.append(line)
     return list(dict.fromkeys(out))
 
 

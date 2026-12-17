@@ -83,6 +83,12 @@ def test_school_selection_and_postgis_warning():
     assert "no_connection" in ui.school_selection_notes(fallback)[0]
     assert ui.warning_notes(fallback) == ["قاعدة البيانات غير متاحة الآن؛ استُخدمت الملفات المحلية بالقواعد نفسها."]
     assert ui.school_selection_notes({"results": [{"tool": "point_query", "technical": {}}]}) == []
+    docs = {"results": [{"tool": "search_documents", "technical": {"index": {"store": {
+        "requested": "pgvector", "used": "files", "build_id": None, "fallback_reason": "no_connection"}}}}],
+        "warnings": ["pgvector_unavailable_files_used"]}
+    assert "no_connection" in ui.document_store_notes(docs)[0] and len(ui.warning_notes(docs)) == 1
+    assert ui.document_store_notes({"mcp_technical": {"index": {"store": {"used": "pgvector"}}}}) == [
+        "البحث في الوثائق: قاعدة البيانات (pgvector)"]
 
 
 def test_normalize_accepts_plan_key_names():

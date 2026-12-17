@@ -82,8 +82,8 @@ The interface shows these as warnings and the other limitations in a closed "ح�
 - **The interface never selects forecast files** (AUD2-F10): the base map shows only static layers (FHI overlay,
   schools coloured by FHI class, boundary); every rain result, its day and its freshness come from the answer.
   The line above the map repeats the rain of the layers shown. Warnings `forecast_newer_model_run_exists`,
-  `forecast_newer_local_run_exists`, `forecast_archived`, `forecast_today`, `forecast_later` and `postgis_unavailable_files_used` are shown as notes under the answer.
-- **Which store selected the schools:** `technical.results[*].technical.school_selection` (`used`: `postgis` or `files`, the spatial predicate, the reason of a fallback) is shown as one line under "خطوات التحليل" (17 Dec).
+  `forecast_newer_local_run_exists`, `forecast_archived`, `forecast_today`, `forecast_later` and `postgis_unavailable_files_used` and `pgvector_unavailable_files_used` are shown as notes under the answer.
+- **Which store selected the schools:** `technical.results[*].technical.school_selection` (`used`: `postgis` or `files`, the spatial predicate, the reason of a fallback) is shown as one line under "خطوات التحليل" (17 Dec). The same for the documents: `technical.results[*].technical.index.store` (pgvector or the index files).
 - A new question uses tomorrow's forecast unless it names a scenario or a date; only a follow-up reuses the rain
   of the previous answer.
 

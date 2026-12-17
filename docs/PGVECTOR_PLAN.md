@@ -1,6 +1,6 @@
 # pgvector: how to install it, and how the document search would use it
 
-**Written for:** Zaina and Basmala. **Status, 16 December 2026:** investigation only. Nothing was installed or built. The embedding model, the corpus and the index are Basmala's; this file does not change them.
+**Written for:** Zaina and Basmala. **Status, 16 December 2026:** investigation only. Nothing was installed or built. **17 December:** implemented and checked on a Linux copy; see section 5. The embedding model, the corpus and the index are Basmala's; this file does not change them.
 
 ## 1. The safe way to install it
 
@@ -68,3 +68,36 @@ Tables `rag.index_build`, `document`, `passage` and `passage_window`, as propose
 The document search works today from its index files. If pgvector is not ready in time, it stays that way and is described that way: a file index, not a vector database.
 
 **Source:** [pgvector README](https://github.com/pgvector/pgvector) and [Visual Studio system requirements](https://learn.microsoft.com/en-us/visualstudio/releases/2022/system-requirements), read on 16 December 2026.
+
+## 5. Implemented (Basmala, 17 December 2026)
+
+The model stays MiniLM (`docs/EMBEDDING_COMPARISON.md`), so the current index is what is stored.
+
+| Part | File |
+| --- | --- |
+| Tables `rag.index_build`, `document`, `passage`, `passage_window` (section 4.2 of `docs/POSTGIS_DESIGN.md` with the changes of `docs/COORDINATION_BASMALA.md` §4: model revision and file, window settings, page as a number, every passage citable, `input_text`, licence and language, checksums of the index files) | `db/schema_rag.sql` |
+| Copy, check, search | `src/rag_store.py` |
+| Command | `scripts/load_rag_pgvector.py` (`--rebuild`, `--check`, `--inactive`) |
+| Tests | `tests/test_rag_pgvector.py` (13; the database ones are skipped without an active build) |
+| Build of pgvector on Windows | `scripts/windows/build_pgvector.bat` |
+
+**How the search uses it.** `SFR_RAG_BACKEND=pgvector` (default `files`): the cosine of the best window of each passage is computed by pgvector (`max(1 - (embedding <=> query))` per passage, exact scan, no HNSW); the word score, the limits and the result stay those of `src/rag.py`. `search_documents` keeps its input and output; `index.store` (MCP `technical.index.store`) says `requested`, `used`, `build_id` and `fallback_reason`. As for the schools, the fallback is never silent: the files answer with the warning `pgvector_unavailable_files_used`, or, with `SFR_RAG_FALLBACK=none`, the tool returns `data_unavailable`. A role that could write, a missing active build or a copy of other index files (checksums stored at the load) is refused. Both variables are forwarded by `client_env()`.
+
+**Checked on 17 December** (Linux copy: PostgreSQL 16, PostGIS 3.4, pgvector 0.6.0; `create_database.py` and `load_postgis.py` unchanged):
+
+| Check | Result |
+| --- | --- |
+| Copy = files (`load_rag_pgvector.py`) | 10 documents, 253 passages, 1,223 windows; texts, citations and window texts identical; every vector identical as float32, bit for bit; all of length 1 |
+| Same answers | 79 questions (the benchmark, its off-topic questions and the 65 held-out questions): same status, same passages in the same order; largest cosine difference 3.1 × 10⁻⁷ |
+| Reader | cannot delete, update or create in `rag`; the loader role is refused for searching (`role_is_not_read_only`); other index files → `database_copy_is_out_of_date` |
+| Full test suite | 933 passed with the files, and 933 with `SFR_RAG_BACKEND=pgvector`, `SFR_VECTOR_BACKEND=postgis` and no fallback for either; the same 12 tests fail in both runs because they need Zaina's local forecast runs and GeoNames snapshot |
+
+**Order on a Windows laptop** (once):
+
+1. `scripts\windows\build_pgvector.bat`, right-click, "Run as administrator". It finds Visual Studio's C++ tools, builds the tag `v1.0.0` (commit checked), installs it, and keeps a copy of `vector.dll`, `vector.control` and `vector--*.sql` with `SHA256.txt` in `data\external\pgvector-v1.0.0-pg17-x64\`. Basmala's laptop has the compiler (section 1); the copy goes to the second laptop (same PostgreSQL 17.11 build), into `lib` and `share\extension`.
+2. `scripts\create_database.py` and `scripts\load_postgis.py` (`docs/DATABASE.md` §5), if not done yet.
+3. pgAdmin, as `postgres`, database `school_flood_risk`: `CREATE EXTENSION vector;`
+4. `.venv\Scripts\python scripts\load_rag_pgvector.py`, then `--check`.
+5. To use it: `$env:SFR_RAG_BACKEND = "pgvector"` in the terminal that starts the assistant.
+
+After every rebuild of the index files: `load_rag_pgvector.py --rebuild` (otherwise the search refuses the old copy and uses the files, and says so).

@@ -137,6 +137,8 @@ Needs PostgreSQL 17 with PostGIS, the project data (`docs/SETUP_GUIDE.md` sectio
 
 **Seeing it in pgAdmin:** server `localhost`, database `school_flood_risk`, Schemas, `sfr`, Tables.
 
+**Documents in pgvector (schema `rag`, Basmala, 17 Dec):** `docs/PGVECTOR_PLAN.md` §5: build pgvector, `CREATE EXTENSION vector;`, `scripts/load_rag_pgvector.py`, and `$env:SFR_RAG_BACKEND = "pgvector"`.
+
 ## 6. Connection to the MCP server
 
 - All 13 tools keep their names, descriptions, inputs and results. `technical.school_selection` is new: what was requested, what was used, the spatial predicate, and the reason of a fallback.
