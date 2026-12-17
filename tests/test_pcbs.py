@@ -145,3 +145,18 @@ def test_real_every_school_has_a_locality():
                                 "polygon and MoE code DISAGREE: review"}   # ... flagged for review
     agree = s[s["moe_locid"] != ""]
     assert (agree["method"] != "polygon (no MoE code)").all()
+
+
+def test_published_levels_for_the_database():
+    """sfr.indicator_level (17 Dec): the database refuses a PCBS value at a level PCBS does not publish."""
+    pytest.importorskip("geopandas")
+    from src import config, postgis_load
+    if not (config.PCBS_INDICATORS_PATH.exists() and config.SCHOOLS_PRIMARY_PATH.exists() and config.GAZETTEER_PATH.exists()):
+        pytest.skip("project data not on this machine")
+    t = postgis_load.frames(pcbs=True)
+    assert postgis_load.problems(t) == []
+    levels = {(r.indicator, r.geography_level) for r in t["indicator_level"].itertuples()}
+    schools = {f"schools_{a}" for a in ("all_authorities", "government", "unrwa", "private")}
+    population = {"population_census", "population_census_males", "population_census_females", "population_estimate"}
+    assert levels == {(i, lv) for i in schools for lv in ("country", "region", "governorate")} | {(i, "locality") for i in population}
+    assert len(t["indicator_value"]) == 8221 and t["indicator_value"].value.isna().sum() == 56

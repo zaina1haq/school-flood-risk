@@ -81,12 +81,17 @@ CREATE TABLE sfr.place (
   source_id       text,
   geom            geometry(Point, 28191));        -- a named point, never a boundary; NULL = no verified location
 
--- Shared indicators (PCBS). Structure only: filled with --pcbs after Basmala, the owner of the PCBS part, agrees.
+-- Shared indicators (PCBS). Filled with --pcbs (Basmala agreed on 17 Dec, with indicator_level and the two checks).
 CREATE TABLE sfr.indicator (
   indicator text PRIMARY KEY,
   label_ar  text NOT NULL,
   label_en  text NOT NULL,
   unit      text NOT NULL);
+
+CREATE TABLE sfr.indicator_level (               -- the levels at which PCBS publishes each indicator (Basmala, 17 Dec):
+  indicator       text NOT NULL REFERENCES sfr.indicator,   -- a value at any other level is refused by the database
+  geography_level text NOT NULL CHECK (geography_level IN ('country','region','governorate','locality')),
+  PRIMARY KEY (indicator, geography_level));
 
 CREATE TABLE sfr.indicator_value (
   indicator       text NOT NULL REFERENCES sfr.indicator,
@@ -99,7 +104,10 @@ CREATE TABLE sfr.indicator_value (
   source_url      text NOT NULL,
   accessed        date NOT NULL,
   note            text,
-  PRIMARY KEY (indicator, geography_code, period));
+  PRIMARY KEY (indicator, geography_code, period),
+  FOREIGN KEY (indicator, geography_level) REFERENCES sfr.indicator_level,   -- only the levels PCBS publishes
+  CHECK (period ~ '^\d{4}(/\d{4})?$'),             -- calendar year 2017 or scholastic year 2024/2025
+  CHECK (value IS NULL OR value >= 0));
 
 -- Forecast runs: metadata only. The tools never choose a forecast from this table (src/refresh.py and the files do).
 CREATE TABLE sfr.forecast_run (

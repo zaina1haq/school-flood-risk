@@ -59,14 +59,18 @@ The handoff ZIP already contains the processed outputs. Rebuild only if the raw 
 
 PCBS geography is used as published (no redefinition). The PCBS import and the gazetteer are Basmala's and Zaina's respectively; see `docs/DATA_SOURCES.md`.
 
+**PCBS (Basmala).** `import_pcbs.py` reads the PCBS schools table (Excel, in the handoff ZIP: `data/raw/pcbs/pcbs_schools_2011-2024.xlsx`) and the three PCBS hub layers (`data/raw/pcbs/hub/`, downloaded by `download_pcbs_hub.py`) and writes `data/processed/pcbs/`: `pcbs_indicators.csv` (8 indicators, 8,221 values, empty = not published), `crosswalk_geography.csv`, `localities_pcbs.gpkg`, `school_locality_nablus.csv`. It needs `openpyxl` (in `requirements.txt`). Checks: `pytest tests\test_pcbs.py`, and `results/pcbs_value_checks.csv` (the 67 Nablus localities add up to the PCBS governorate total). Values are kept exactly as published, only at the levels PCBS publishes them; the column meanings, Jerusalem J1 and the NBL-1071 decision are in `docs/DATA_DICTIONARY.md`. In PostGIS the two indicator tables are filled with `load_postgis.py --pcbs --rebuild` (`docs/DATABASE.md`).
+
 ## 4. RAG corpus, index and the embedding model
 
-1. **Corpus and index.** They come with the handoff ZIP. To rebuild them (Basmala's procedure; thresholds unchanged):
+1. **Corpus and index.** They come with the handoff ZIP; since 17 Dec the corpus has 10 documents (253 passages). The three documents added on 17 Dec (UNISDR 2009 terminology in English and Arabic, NRCS NEH 630 Ch. 10) and the current index are in `rag_index_2026-12-17_253.zip` (Basmala), with `RAG_INDEX_MANIFEST.csv` (SHA-256 of every file): unzip it at the project root over the older index. To rebuild them instead (Basmala's procedure; thresholds unchanged):
 
    ```
-   .venv\Scripts\python scripts\download_rag_corpus.py
-   .venv\Scripts\python scripts\build_rag_index.py
+   .venv\Scripts\python scripts\download_rag_corpus.py     # downloads only the PDFs that are missing
+   .venv\Scripts\python scripts\build_rag_index.py         # about 4 minutes on a laptop
    ```
+
+   Rebuild whenever `docs/METHODOLOGY.md`, `docs/TEAM_DECISIONS_2026-12-11.md`, `docs/DATA_SOURCES.md` or a PDF changes: the search then warns `documents_index_outdated` until it is rebuilt. If the documents are also in PostgreSQL (§10), run `scripts\load_rag_pgvector.py --rebuild` after it.
 
 2. **Embedding model (once per machine, internet needed once):**
 
@@ -83,6 +87,8 @@ PCBS geography is used as published (no redefinition). The PCBS import and the g
    To use one shared folder, set `SFR_MODEL_CACHE` permanently for the user before provisioning.
 
 4. **Offline operation.** Document search never downloads during a request (`local_files_only`). A missing model gives `data_unavailable` with the provisioning hint; the other 12 tools are unaffected.
+
+5. **Checking the search (Basmala).** `pytest tests\test_rag.py` runs the development benchmark (10 questions, 6 Arabic; at least 8 must find the expected page in the top 3; 9 / 10 since 17 Dec) and 4 off-topic questions. The held-out evaluation and the model comparison: `scripts\compare_embeddings.py` with `rag\eval\heldout_v1.json` (65 questions), results and reasons in `docs/EMBEDDING_COMPARISON.md`. The e5 files it can compare with (about 1.4 GB) are downloaded only when asked, into `data\external\e5_cache`.
 
 ## 5. MCP server
 
@@ -161,3 +167,5 @@ Ollama is the required runtime (professor's oral requirement, 16 Dec 2026). Ever
 ## 10. PostGIS database (optional, recommended for the demonstration)
 
 Three steps, described in `docs/DATABASE.md` section 5. Without it the tools use the local files.
+
+**Documents in pgvector (optional, Basmala):** after the three steps, build and install pgvector once (`scripts\windows\build_pgvector.bat`, run as administrator, on the laptop with Visual Studio's C++ tools; the other laptop copies the three result files), run `CREATE EXTENSION vector;` as `postgres` in pgAdmin, then `scripts\load_rag_pgvector.py` and `scripts\load_rag_pgvector.py --check`. Switch the document search with `$env:SFR_RAG_BACKEND = "pgvector"`. Details: `docs/PGVECTOR_PLAN.md` §5.

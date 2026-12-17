@@ -95,7 +95,7 @@ You can fill the tables with `--pcbs` once the three additions are in.
 | Item | Status |
 | --- | --- |
 | H9 rule, warning, store line, agent as default | done (this commit) |
-| PCBS schema review and load check | done; waiting for the three additions |
+| PCBS schema review and load check | done; **the three additions are in** (later the same day, in your `db/schema_sfr.sql` and `src/postgis_load.py`: table `indicator_level`, the foreign key and the two checks, and a `--check` row that compares all 8,221 values exactly). Loaded with `--pcbs --rebuild` on the Linux copy: every check passes; a school count for a locality and a malformed period are refused; `tests/test_postgis.py` and `tests/test_pcbs.py` pass. Please look at the diff before you merge |
 | rag schema review | done (section 4) |
 | Embedding comparison MiniLM vs multilingual-e5-base | **done (later the same day): keep MiniLM**, `docs/EMBEDDING_COMPARISON.md`. 65 new held-out questions (not the benchmark, not the blind questions); e5-base through fastembed as a custom ONNX model from the official repository (revision `d1287505`), no PyTorch. No significant difference; e5 better in English, not in Arabic, and no clear "nothing found" limit |
 | Concept coverage and new sources | **done**: UNISDR 2009 terminology (English + official Arabic edition) and NRCS NEH 630 Ch. 10; nine Arabic glossary terms; METHODOLOGY §5 paragraph. Index rebuilt: **253 passages, 1,223 windows** (new zip). Benchmark 9 / 10 (reason in the report), off-topic 4 / 4 |

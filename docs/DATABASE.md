@@ -83,9 +83,9 @@ Full definitions with all rules: `db/schema_sfr.sql`.
 | `school_locality` | 323 | the verified PCBS locality of each school and how it was verified | `school_locality_nablus.csv` |
 | `place` | 4,079 | names for the search; 6 localities have no verified location (NULL) | `gazetteer.csv` |
 | `forecast_run` | 5 | day, model run, time window, raster file names | metadata of the bundles |
-| `indicator`, `indicator_value` | 0 (8 and 8,221 ready) | PCBS values exactly as published | `pcbs_indicators.csv` |
+| `indicator`, `indicator_level`, `indicator_value` | 8, 16 and 8,221 with `--pcbs` (empty without) | PCBS values exactly as published, only at the levels PCBS publishes them | `pcbs_indicators.csv` |
 
-- **The PCBS tables are empty on purpose.** Basmala owns the PCBS part. They are filled with `--pcbs` after she agrees to the structure; until then the PCBS tool reads its file.
+- **The PCBS tables are filled with `--pcbs`** (Basmala agreed on 17 Dec and added `indicator_level`: the database refuses a value at a level PCBS does not publish, a period that is not `2017` or `2024/2025` in form, and a negative value). `--check` compares every one of the 8,221 values with the file. The PCBS tool still reads its file.
 - **`forecast_run` is information only.** The tools choose tomorrow's forecast from the validated bundles, never from this table.
 - **Rules inside the database:** 13 references between tables, unique keys, valid and non-empty polygons, correct coordinate system, locality code inside its governorate, forecast window after the model run.
 
