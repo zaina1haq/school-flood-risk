@@ -1,0 +1,113 @@
+{
+ "questions": "development set v2",
+ "questions_sha256": "a2ea002aaef48425b6431f2efad537f0be2cdc425cabff7cbfc6d6e0604e4bf2",
+ "model": "ministral-3:3b",
+ "model_info": {
+  "provider": "ollama",
+  "model": "ministral-3:3b",
+  "capabilities": [
+   "completion",
+   "vision",
+   "tools"
+  ],
+  "family": "mistral3",
+  "parameter_size": "3.8B",
+  "quantization_level": "Q4_K_M"
+ },
+ "agent_code": "862d6cc383a9",
+ "harness": "f1caea20c090",
+ "settings": {
+  "num_ctx": 12288,
+  "num_predict": 500,
+  "temperature": 0.0,
+  "think": false,
+  "num_gpu": 99
+ },
+ "start": {
+  "at": "2026-12-16T19:20:16+02:00",
+  "cold_start_s": 54.6,
+  "warm_prompt": {
+   "seconds": 50.01,
+   "load_s": 6.68,
+   "prompt_tokens": 6010,
+   "prompt_s": 42.53,
+   "output_tokens": 27,
+   "output_s": 0.71,
+   "done_reason": "stop"
+  },
+  "error": null,
+  "loaded": [
+   {
+    "model": "ministral-3:3b",
+    "size_mib": 3632,
+    "vram_mib": 3632,
+    "gpu_share": 1.0,
+    "context": 12288,
+    "digest": "f04aa1c738f6"
+   }
+  ],
+  "num_gpu_used": 99,
+  "before_loading": {
+   "vram_mib": 0,
+   "gpu_pct": 0,
+   "ram_free_mib": 6782,
+   "cpu_pct": null
+  }
+ },
+ "cases": 6,
+ "unassisted": 1,
+ "unassisted_clean": 1,
+ "assisted_passed": 1,
+ "rescued_by_agent": [],
+ "failed": [
+  "S1",
+  "S2",
+  "S4",
+  "S5",
+  "S6"
+ ],
+ "dimensions": {
+  "tool": "10.0/20",
+  "args": "13.3/20",
+  "grounded": "12.4/20",
+  "citations": "0.0/15",
+  "context": "5.0/10",
+  "arabic": "10.0/10",
+  "stability": "5.0/5"
+ },
+ "total_100": 55.7,
+ "first_try": {
+  "tool": 0.5,
+  "args": 0.667
+ },
+ "after_checks": {
+  "tool": 0.5,
+  "args": 0.667
+ },
+ "agent_help": {
+  "asked_again_for_a_tool": 2,
+  "tool_choice_from_labels": 1,
+  "agent_made_the_call": 0,
+  "asked_for_citations": 0,
+  "empty_reply": 0
+ },
+ "rejected_calls": 0,
+ "cases_with_repaired_arguments": 0,
+ "sentences": 20,
+ "sentences_removed": 2,
+ "errors": [],
+ "latency_s": {
+  "mean": 26.3,
+  "median": 11.8,
+  "p90": 59.8,
+  "max": 59.8,
+  "answers": 7
+ },
+ "generation_tokens_per_s": 35.9,
+ "machine": {
+  "vram_max_mib": 3905,
+  "ram_free_min_mib": 2257,
+  "gpu_pct_mean": 92,
+  "cpu_pct_mean": 26
+ }
+}

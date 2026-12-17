@@ -13,15 +13,20 @@ from mcp_server import gazetteer as gz
 from mcp_server.responses import error, ok, source
 
 TOOL = "search_places"
-KINDS = ("governorate", "locality", "school", "populated_place")
+KINDS = ("governorate", "locality", "school", "populated_place", "refugee_camp", "university", "landmark")
 MAX_LIMIT = 50
 MAX_QUERY_LEN = 100
+
+PPLX_LABEL = ("neighbourhood or part of a city (GeoNames)", "حي أو جزء من مدينة (GeoNames)")
 
 KIND_LABEL = {
     "governorate": ("governorate", "محافظة"),
     "locality": ("locality (Ministry of Education list, PCBS code)", "تجمع سكاني (قائمة وزارة التربية، رمز الإحصاء)"),
     "school": ("school (Ministry of Education 2015)", "مدرسة (وزارة التربية 2015)"),
     "populated_place": ("city, town or village (GeoNames)", "مدينة أو بلدة أو قرية (GeoNames)"),
+    "refugee_camp": ("refugee camp (PCBS locality)", "مخيم (تجمع سكاني حسب الجهاز المركزي للإحصاء)"),
+    "university": ("university campus (OpenStreetMap)", "حرم جامعي (OpenStreetMap)"),
+    "landmark": ("landmark (OpenStreetMap)", "معلم (OpenStreetMap)"),
 }
 GEOM_LABEL = {
     "polygon": ("area with a boundary: can be analysed directly",
@@ -53,6 +58,8 @@ def place_record(p) -> dict:
         "in_school_layer_coverage": _val(p.get("in_nablus_governorate")),
         "location_method": _val(p.get("location_method")),
     }
+    if kind == "populated_place" and p.get("fcode") == "PPLX":                         # section of a populated place
+        simple["kind_en"], simple["kind_ar"] = PPLX_LABEL
     if simple["location_method"] == "pcbs_polygon_representative_point":          # F08 (15 Dec)
         simple["what_it_is_en"] = ("a point inside the PCBS locality boundary (a representative point, not the town "
                                    "centre): give a distance (e.g. 500 m) to analyse around it")
@@ -71,7 +78,7 @@ def place_record(p) -> dict:
         "linked_to": _val(p.get("linked_to")), "link_status": _val(p.get("link_status")),
         "link_distance_m": _val(p.get("link_distance_m")), "notes": _val(p.get("notes")),
         "location_method": _val(p.get("location_method")), "location_check": _val(p.get("location_check")),
-        "name_en_source": _val(p.get("name_en_source")),
+        "name_en_source": _val(p.get("name_en_source")), "name_ar_source": _val(p.get("name_ar_source")),
         "aliases": json.loads(p.get("aliases") or "[]")[:15],
     }
     return {"simple": simple, "technical": technical}
@@ -167,10 +174,11 @@ def search_places(query: str, kinds=None, governorate: str | None = None, mode: 
     meta = ix.meta or {}
     used = ({x["technical"]["source"] for x in recs}
             | {"geonames" for x in recs if str(x["technical"]["linked_to"] or "").startswith("gn:")}
-            | {"pcbs_localities" for x in recs if str(x["technical"]["linked_to"] or "").startswith("pcbs:")})
+            | {"pcbs_localities" for x in recs if str(x["technical"]["linked_to"] or "").startswith("pcbs:")}
+            | {"osm" for x in recs if x["technical"]["name_ar_source"] == "osm"})
     snap = (meta.get("sources") or {}).get("geonames_snapshot")
     srcs = [source(k, f"snapshot {PureWindowsPath(snap).name}" if (k == "geonames" and snap) else None)
-            for k in ("codab", "moe_schools", "geonames", "pcbs_localities") if k in used]
+            for k in ("codab", "moe_schools", "geonames", "pcbs_localities", "osm") if k in used]
     limitations = ["named_points"] if any(x["technical"]["geometry_type"] != "polygon" for x in recs) else []
     return ok(TOOL, q_echo,
               {"resolution": r["resolution"], "message_en": en, "message_ar": ar,

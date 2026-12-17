@@ -244,3 +244,12 @@ rag/index/*
 results/school_screening_nablus_ecmwf_ifs_*.csv
 !results/school_screening_nablus_ecmwf_ifs_2026121106_for20261212.csv
 scripts/scheduling/*.generated.xml
+
+# Held-out evaluation material (acceptance and blind questions, expected answers, results) stays local: the
+# repository is public.
+benchmark/acceptance_*
+benchmark/blind_*
+benchmark/results/**/acceptance_*
+benchmark/results/**/blind_*
+# Raw run that quotes an author's email address; its summary is tracked
+benchmark/results/dev_questions_v2__qwen3.5-4b__agent-2cc35f9fd318.jsonl

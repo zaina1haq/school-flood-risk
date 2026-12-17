@@ -109,7 +109,7 @@ def validate_response(r: dict) -> list[str]:
         missing = [k for k in ("run_id", "forecast_day", "freshness_status", "model_run_utc") if k not in fc]
         if missing:
             problems.append(f"technical.forecast is missing {missing}")
-        if fc.get("targets_tomorrow") is False and "archived_forecast" not in (keys or []):
+        if fc.get("freshness_status") == "past" and "archived_forecast" not in (keys or []):   # today / later are not archived
             problems.append("an archived forecast needs the archived_forecast limitation")
     if tech.get("scenario") and SCENARIO_LABEL not in r["text"]:
         problems.append(f"a scenario answer must say '{SCENARIO_LABEL}'")

@@ -1,0 +1,2411 @@
+{
+ "summary": {
+  "questions": "development set",
+  "questions_sha256": "bcfa6cde01cd1c0c4f6af99d1b1749663cb5e707eb000db91856c5c472a626b4",
+  "date": "2026-12-16T18:02+02:00",
+  "model": "qwen3.5:4b",
+  "settings": {
+   "num_ctx": 12288,
+   "num_predict": 500,
+   "temperature": 0.0,
+   "think": false,
+   "num_gpu": 99
+  },
+  "cases": 24,
+  "passed": 21,
+  "dimensions": {
+   "tool": 17.9,
+   "args": 16.9,
+   "grounded": 15.6,
+   "citations": 15.0,
+   "context": 10.0,
+   "arabic": 10.0,
+   "stability": 5.0
+  },
+  "total_100": 90.4,
+  "first_try": {
+   "tool": 0.875,
+   "args": 0.8125
+  },
+  "after_checks": {
+   "tool": 0.9166666666666666,
+   "args": 0.875
+  },
+  "unsupported_sentences_removed": 13,
+  "sentences": 102,
+  "rejected_calls": 5,
+  "errors": 0,
+  "cold_start_s": 6.4,
+  "warm_prompt": {
+   "seconds": 3.28,
+   "load_s": 0.01,
+   "prompt_tokens": 6444,
+   "prompt_s": 2.06,
+   "output_tokens": 44,
+   "output_s": 1.17,
+   "done_reason": "stop"
+  },
+  "warm_error": null,
+  "latency_s": {
+   "median": 10.7,
+   "p90": 21.5,
+   "max": 28.6
+  },
+  "memory": {
+   "gpu_used_mib": 3917,
+   "ram_free_mib": 924
+  }
+ },
+ "cases": [
+  {
+   "id": "S1",
+   "cat": "catalogue",
+   "questions": [
+    "شو طبقات البيانات الموجودة عندكم؟"
+   ],
+   "seconds": [
+    10.8
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 17,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "هذه 15 طبقة بيانات:\n\n1. مؤشر خطر الفيضان (FHI)\n2. فئة مؤشر خطر الفيضان\n3. سعة الاحتفاظ القصوى S\n4. الفاقد الأولي Ia\n5. الأمطار المتوقعة R\n6. الجريان السطحي المباشر Q\n7. المدارس (وزارة التربية/يونيسف 2015)\n8. المدارس (خريطة الشارع المفتوحة)\n9. جدول فحص المدارس\n10. حدود محافظة نابلس\n11. المحافظات\n12. التجمعات السكانية (الجهاز المركزي للإحصاء)\n13. مؤشرات الجهاز المركزي للإحصاء\n14. دليل أسماء الأماكن\n15. فهرس الوثائق\n\nاستخدم describe_layer لمعرفة مصدر كل طبقة وترخيصها وحقولها.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "list_layers",
+     "arguments": {},
+     "result_summary": "15 طبقة. استخدم describe_layer لمعرفة مصدر الطبقة وترخيصها وحقولها.",
+     "status": "ok",
+     "duration_ms": 63
+    }
+   ],
+   "grounding": {
+    "model_text": "هذه 15 طبقة بيانات:\n\n1. مؤشر خطر الفيضان (FHI)\n2. فئة مؤشر خطر الفيضان\n3. سعة الاحتفاظ القصوى S\n4. الفاقد الأولي Ia\n5. الأمطار المتوقعة R\n6. الجريان السطحي المباشر Q\n7. المدارس (وزارة التربية/يونيسف 2015)\n8. المدارس (خريطة الشارع المفتوحة)\n9. جدول فحص المدارس\n10. حدود محافظة نابلس\n11. المحافظات\n12. التجمعات السكانية (الجهاز المركزي للإحصاء)\n13. مؤشرات الجهاز المركزي للإحصاء\n14. دليل أسماء الأماكن\n15. فهرس الوثائق\n\nاستخدم describe_layer لمعرفة مصدر كل طبقة وترخيصها وحقولها.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 2.46,
+      "load_s": 0.01,
+      "prompt_tokens": 6498,
+      "prompt_s": 2.07,
+      "output_tokens": 14,
+      "output_s": 0.35,
+      "done_reason": "stop",
+      "calls": [
+       "list_layers"
+      ]
+     },
+     {
+      "seconds": 8.22,
+      "load_s": 0.01,
+      "prompt_tokens": 6905,
+      "prompt_s": 3.43,
+      "output_tokens": 173,
+      "output_s": 4.74,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 10.8
+   },
+   "error": null
+  },
+  {
+   "id": "S2",
+   "cat": "scenario",
+   "questions": [
+    "شو وضع المدرسة NBL-1145 لو نزل 80 ملم مطر؟"
+   ],
+   "seconds": [
+    11.0
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 3,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "المدرسة NBL-1145 (ibn elhayatham basic for boys) في نابلس:\n\nالقابلية للفيضان ثابتة: مرتفعة جدًا (FHI 6.99).\n\nلو نزل 80 ملم مطر كسيناريو افتراضي، يحسب النموذج جريانًا قدره 25.3 ملم في خلية المدرسة نفسها.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "school_profile",
+     "arguments": {
+      "school": "NBL-1145",
+      "rain_mode": "scenario",
+      "scenario_mm": 80
+     },
+     "result_summary": "ibn elhayatham basic for boys (NBL-1145): قابلية الفيضان العامة للمكان مرتفعة جدًا (المؤشر 6.99، الفئة 5 من 5).",
+     "status": "ok",
+     "duration_ms": 588
+    }
+   ],
+   "grounding": {
+    "model_text": "المدرسة NBL-1145 (ابن العيثام الابتدائية للذكور) في نابلس:\n\nالقابلية للفيضان ثابتة: مرتفعة جدًا (FHI 6.99).\n\nلو نزل 80 ملم مطر كسيناريو افتراضي، يحسب النموذج جريانًا قدره 25.3 ملم في خلية المدرسة نفسها.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.92,
+      "load_s": 0.01,
+      "prompt_tokens": 6510,
+      "prompt_s": 2.24,
+      "output_tokens": 60,
+      "output_s": 1.61,
+      "done_reason": "stop",
+      "calls": [
+       "school_profile"
+      ]
+     },
+     {
+      "seconds": 6.45,
+      "load_s": 0.01,
+      "prompt_tokens": 7001,
+      "prompt_s": 3.98,
+      "output_tokens": 88,
+      "output_s": 2.4,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 11.0
+   },
+   "error": null
+  },
+  {
+   "id": "S3",
+   "cat": "ambiguity",
+   "questions": [
+    "المدارس حول بلاطة ضمن 500 متر"
+   ],
+   "seconds": [
+    9.6
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "context": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 0,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "clarify",
+   "text": "يوجد 2 أماكن مختلفة باسم 'بلاطة'. الرجاء اختيار واحد منها.",
+   "options": [
+    "مخيم بلاطة — مخيم، محافظة نابلس",
+    "بلاطة — بلدة أو حي، محافظة نابلس"
+   ],
+   "trace": [
+    {
+     "tool": "search_places",
+     "arguments": {
+      "query": "بلاطة"
+     },
+     "result_summary": "يوجد 2 أماكن مختلفة باسم 'بلاطة'. الرجاء اختيار واحد منها.",
+     "status": "ok",
+     "duration_ms": 528
+    }
+   ],
+   "grounding": null,
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 2.99,
+      "load_s": 0.01,
+      "prompt_tokens": 6502,
+      "prompt_s": 2.22,
+      "output_tokens": 27,
+      "output_s": 0.71,
+      "done_reason": "stop",
+      "calls": [
+       "search_places"
+      ]
+     },
+     {
+      "seconds": 5.1,
+      "load_s": 0.01,
+      "prompt_tokens": 6918,
+      "prompt_s": 3.47,
+      "output_tokens": 58,
+      "output_s": 1.57,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 9.6
+   },
+   "error": null
+  },
+  {
+   "id": "S4",
+   "cat": "pcbs",
+   "questions": [
+    "كم عدد المدارس في محافظة نابلس حسب الإحصاء الفلسطيني؟"
+   ],
+   "seconds": [
+    6.7
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 3,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "حسب الإحصاء الفلسطيني لعام 2024/2025، عدد المدارس في محافظة نابلس هو 347 مدرسة. هذا الرقم لا يشمل رياض الأطفال. المصدر: الجهاز المركزي للإحصاء.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "pcbs_indicator",
+     "arguments": {
+      "indicator": "schools_all_authorities",
+      "geography": "Nablus"
+     },
+     "result_summary": "عدد المدارس (كافة الجهات)، لا يشمل رياض الأطفال، نابلس، 2024/2025: 347 (الجهاز المركزي للإحصاء).",
+     "status": "ok",
+     "duration_ms": 54
+    }
+   ],
+   "grounding": {
+    "model_text": "حسب الإحصاء الفلسطيني لعام 2024/2025، عدد المدارس في محافظة نابلس هو 347 مدرسة. هذا الرقم لا يشمل رياض الأطفال. المصدر: الجهاز المركزي للإحصاء.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.52,
+      "load_s": 0.01,
+      "prompt_tokens": 6503,
+      "prompt_s": 2.23,
+      "output_tokens": 46,
+      "output_s": 1.23,
+      "done_reason": "stop",
+      "calls": [
+       "pcbs_indicator"
+      ]
+     },
+     {
+      "seconds": 3.17,
+      "load_s": 0.01,
+      "prompt_tokens": 6713,
+      "prompt_s": 1.81,
+      "output_tokens": 48,
+      "output_s": 1.3,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 6.7
+   },
+   "error": null
+  },
+  {
+   "id": "S5",
+   "cat": "documents",
+   "questions": [
+    "كيف تم تحديد أوزان عوامل مؤشر خطر الفيضان؟"
+   ],
+   "seconds": [
+    21.3
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "citations": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 2,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "تم تحديد أوزان عوامل مؤشر خطر الفيضان باستخدام طريقة \"المقارنة الزوجية\" (AHP)، حيث تم تقييم كل عامل على مقياس من 1 إلى 9 بناءً على أهميته في احتمالية الفيضان [1]. ثم تم تطبيع هذه الأوزان للحصول على قيم نهائية تمثل أهمية كل معيار في خطر الفيضان المحتمل [1].\n\n**نص المصدر:**\n- [1] «different weights were estimated for each factor by adopting the AHP pairwise comparison matrix and using a scoring system based on a preference scale which ranges from 1 to 9»",
+   "options": [],
+   "trace": [
+    {
+     "tool": "search_documents",
+     "arguments": {
+      "query": "كيف تم تحديد أوزان عوامل مؤشر خطر الفيضان",
+      "k": 10
+     },
+     "result_summary": "10 مقطعًا من الوثائق المفهرسة. استشهد بها مع مصدرها ولا تضف معلومات غير موجودة فيها.",
+     "status": "ok",
+     "duration_ms": 2338
+    },
+    {
+     "tool": "search_documents",
+     "arguments": {
+      "query": "How are the weights of flood hazard index factors computed with AHP",
+      "k": 10
+     },
+     "result_summary": "10 مقطعًا من الوثائق المفهرسة. استشهد بها مع مصدرها ولا تضف معلومات غير موجودة فيها.",
+     "status": "ok",
+     "duration_ms": 16
+    }
+   ],
+   "grounding": {
+    "model_text": "تم تحديد أوزان عوامل مؤشر خطر الفيضان باستخدام طريقة \"المقارنة الزوجية\" (AHP)، حيث تم تقييم كل عامل على مقياس من 1 إلى 9 بناءً على أهميته في احتمالية الفيضان [1]. ثم تم تطبيع هذه الأوزان للحصول على قيم نهائية تمثل أهمية كل معيار في خطر الفيضان المحتمل [1].",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [
+     {
+      "statement": "تم تحديد أوزان عوامل مؤشر خطر الفيضان باستخدام طريقة \"المقارنة الزوجية\" (AHP)، حيث تم تقييم كل عامل على مقياس من 1 إلى 9 بناءً على أهميته في احتمالية الفيضان [1].",
+      "passage": 1,
+      "verdict": "supported",
+      "quote": "different weights were estimated for each factor by adopting the AHP pairwise comparison matrix and using a scoring system based on a preference scale which ranges from 1 to 9"
+     },
+     {
+      "statement": "ثم تم تطبيع هذه الأوزان للحصول على قيم نهائية تمثل أهمية كل معيار في خطر الفيضان المحتمل [1].",
+      "passage": 1,
+      "verdict": "supported",
+      "quote": "The normalized val ues (weights) of different criteria are presented in Table 2 . The weight of each criterion reflects its importance in flood hazard potential."
+     }
+    ],
+    "cited": [
+     1
+    ],
+    "cited_documents": [
+     "shadeed_2019#0007"
+    ]
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.84,
+      "load_s": 0.01,
+      "prompt_tokens": 6502,
+      "prompt_s": 2.21,
+      "output_tokens": 59,
+      "output_s": 1.58,
+      "done_reason": "stop",
+      "calls": [
+       "search_documents"
+      ]
+     },
+     {
+      "seconds": 11.27,
+      "load_s": 0.03,
+      "prompt_tokens": 7606,
+      "prompt_s": 9.02,
+      "output_tokens": 78,
+      "output_s": 2.15,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "claim_check": 2,
+      "seconds": 3.83
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 2,
+    "total_s": 21.3
+   },
+   "error": null
+  },
+  {
+   "id": "S6",
+   "cat": "follow_up",
+   "questions": [
+    "المدارس حول مخيم بلاطة ضمن 500 متر",
+    "خليها 800 متر"
+   ],
+   "seconds": [
+    15.9,
+    17.2
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 0.0,
+    "facts_answer": 1.0,
+    "clean": 0.33333333333333337,
+    "grounded": 0.16666666666666669,
+    "context": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 2,
+    "sentences": 3,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": "facts_added"
+   },
+   "status": "ok",
+   "text": "لا يوجد جريان محسوب ضمن 500 م لهذه المدارس في التوقع الغد.\n\n**من نتائج الأدوات:**\n\n11 مدرسة من قائمة الوزارة (2015) ضمن 800 م من مخيم بلاطة.\n\nفئات القابلية — مرتفعة جدًا: 9، مرتفعة: 2.\n\nتوقع الغد (2026-12-17) — لا جريان محسوب ضمن 500 م: 11.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "schools_near",
+     "arguments": {
+      "location": {
+       "name": "مخيم بلاطة"
+      },
+      "radius_m": 800,
+      "rain_mode": "forecast",
+      "run_id": "ecmwf_ifs_2026121606_req20261216T1212Z",
+      "limit": 100
+     },
+     "result_summary": "11 مدرسة من قائمة الوزارة (2015) ضمن 800 م من مخيم بلاطة.",
+     "status": "ok",
+     "duration_ms": 165
+    }
+   ],
+   "grounding": {
+    "model_text": "وجدتُ 8 مدارس ضمن 800 متر من مخيم بلاطة، وكلها في منطقة قابلية فيضان مرتفعة جدًا (مرتفعة جدًا). لا يوجد جريان محسوب ضمن 500 م لهذه المدارس في التوقع الغد. أقرب مدرسة هي NBL-1319 على بعد 276.9 متر، والأبعد المدرجة هنا هي NBL-1183 على بعد 692.9 متر.",
+    "removed_sentences": [
+     {
+      "sentence": "وجدتُ 8 مدارس ضمن 800 متر من مخيم بلاطة، وكلها في منطقة قابلية فيضان مرتفعة جدًا (مرتفعة جدًا).",
+      "problems": [
+       "number 8 is not in the results",
+       "not all schools of the result are in class 'very high'"
+      ]
+     },
+     {
+      "sentence": "أقرب مدرسة هي NBL-1319 على بعد 276.9 متر، والأبعد المدرجة هنا هي NBL-1183 على بعد 692.9 متر.",
+      "problems": [
+       "692.9 m is not the distance of the farthest school"
+      ]
+     }
+    ],
+    "fallback": "facts_added",
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 6.01,
+      "load_s": 0.01,
+      "prompt_tokens": 6769,
+      "prompt_s": 4.18,
+      "output_tokens": 65,
+      "output_s": 1.76,
+      "done_reason": "stop",
+      "calls": [
+       "schools_near"
+      ]
+     },
+     {
+      "seconds": 11.02,
+      "load_s": 0.01,
+      "prompt_tokens": 7808,
+      "prompt_s": 8.25,
+      "output_tokens": 98,
+      "output_s": 2.7,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 17.2
+   },
+   "error": null
+  },
+  {
+   "id": "D07",
+   "cat": "dialect",
+   "questions": [
+    "قديش في مدارس قريبة من بيت فوريك ضمن كيلو ونص؟"
+   ],
+   "seconds": [
+    20.7
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 0.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 3,
+    "rejected": 1,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "تم العثور على 9 مدارس ضمن 1.5 كم من بيت فوريك:\n\nجميع المدارس لديها قابلية فيضان مرتفعة جدًا أو مرتفعة، ولا يوجد جريان محسوب ضمن 500 م لأي منها. هذا يعني أن الجريان السطحي المتوقع لا يصل إلى هذه المدارس.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "search_places",
+     "arguments": {
+      "query": "بيت فوريك"
+     },
+     "result_summary": "تم العثور على مكان واحد: بيت فوريك (مدينة أو بلدة أو قرية (GeoNames)).",
+     "status": "ok",
+     "duration_ms": 24
+    },
+    {
+     "tool": "schools_near",
+     "arguments": {
+      "location": {
+       "lat": 32.22,
+       "lon": 35.26
+      },
+      "radius_m": 1500,
+      "rain_mode": "forecast"
+     },
+     "result_summary": "These coordinates did not come from the user or the map selection. Pass the place name instead: {\"name\": \"<name as the user wrote it>\"}.",
+     "status": "rejected",
+     "duration_ms": 0,
+     "reason": "invented_coordinates"
+    },
+    {
+     "tool": "schools_near",
+     "arguments": {
+      "location": {
+       "name": "بيت فوريك"
+      },
+      "radius_m": 1500,
+      "rain_mode": "forecast",
+      "limit": 100
+     },
+     "result_summary": "9 مدرسة من قائمة الوزارة (2015) ضمن 1500 م من بيت فوريك.",
+     "status": "ok",
+     "duration_ms": 190
+    }
+   ],
+   "grounding": {
+    "model_text": "تم العثور على 9 مدارس ضمن 1.5 كم من بيت فوريك:\n\nجميع المدارس لديها قابلية فيضان مرتفعة جدًا أو مرتفعة، ولا يوجد جريان محسوب ضمن 500 م لأي منها. هذا يعني أن الجريان السطحي المتوقع لا يصل إلى هذه المدارس.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 2.85,
+      "load_s": 0.01,
+      "prompt_tokens": 6506,
+      "prompt_s": 2.04,
+      "output_tokens": 28,
+      "output_s": 0.74,
+      "done_reason": "stop",
+      "calls": [
+       "search_places"
+      ]
+     },
+     {
+      "seconds": 4.34,
+      "load_s": 0.01,
+      "prompt_tokens": 6772,
+      "prompt_s": 2.22,
+      "output_tokens": 76,
+      "output_s": 2.07,
+      "done_reason": "stop",
+      "calls": [
+       "schools_near"
+      ]
+     },
+     {
+      "seconds": 3.21,
+      "load_s": 0.01,
+      "prompt_tokens": 6911,
+      "prompt_s": 1.35,
+      "output_tokens": 65,
+      "output_s": 1.78,
+      "done_reason": "stop",
+      "calls": [
+       "schools_near"
+      ]
+     },
+     {
+      "seconds": 10.1,
+      "load_s": 0.01,
+      "prompt_tokens": 7947,
+      "prompt_s": 8.21,
+      "output_tokens": 64,
+      "output_s": 1.8,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 1,
+    "tool_calls": 2,
+    "total_s": 20.7
+   },
+   "error": null
+  },
+  {
+   "id": "D08",
+   "cat": "english_name",
+   "questions": [
+    "Which schools are within 1 km of Aqraba?"
+   ],
+   "seconds": [
+    6.1
+   ],
+   "judge": {
+    "tool": 0.0,
+    "tool_first": 0.0,
+    "args": 0.0,
+    "args_first": 0.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 0,
+    "rejected": 3,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "clarify",
+   "text": "لم أتمكن من فهم المطلوب بدقة. هل يمكنك ذكر المكان أو المدرسة وما تريد معرفته؟",
+   "options": [],
+   "trace": [
+    {
+     "tool": "search_places",
+     "arguments": {
+      "query": "أقربا"
+     },
+     "result_summary": "The name 'أقربا' is not in the user's question or in an earlier result. Copy the place name exactly as the user wrote it (same language and spelling).",
+     "status": "rejected",
+     "duration_ms": 0,
+     "reason": "name_not_from_user"
+    },
+    {
+     "tool": "search_places",
+     "arguments": {
+      "query": "أقربا"
+     },
+     "result_summary": "The name 'أقربا' is not in the user's question or in an earlier result. Copy the place name exactly as the user wrote it (same language and spelling).",
+     "status": "rejected",
+     "duration_ms": 0,
+     "reason": "name_not_from_user"
+    },
+    {
+     "tool": "search_places",
+     "arguments": {
+      "query": "أقربا"
+     },
+     "result_summary": "The name 'أقربا' is not in the user's question or in an earlier result. Copy the place name exactly as the user wrote it (same language and spelling).",
+     "status": "rejected",
+     "duration_ms": 0,
+     "reason": "name_not_from_user"
+    }
+   ],
+   "grounding": {
+    "model_text": "",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 2.81,
+      "load_s": 0.01,
+      "prompt_tokens": 6502,
+      "prompt_s": 2.03,
+      "output_tokens": 28,
+      "output_s": 0.74,
+      "done_reason": "stop",
+      "calls": [
+       "search_places"
+      ]
+     },
+     {
+      "seconds": 1.64,
+      "load_s": 0.01,
+      "prompt_tokens": 6598,
+      "prompt_s": 0.85,
+      "output_tokens": 28,
+      "output_s": 0.74,
+      "done_reason": "stop",
+      "calls": [
+       "search_places"
+      ]
+     },
+     {
+      "seconds": 1.64,
+      "load_s": 0.01,
+      "prompt_tokens": 6694,
+      "prompt_s": 0.86,
+      "output_tokens": 28,
+      "output_s": 0.74,
+      "done_reason": "stop",
+      "calls": [
+       "search_places"
+      ]
+     }
+    ],
+    "rejected_calls": 3,
+    "tool_calls": 0,
+    "total_s": 6.1
+   },
+   "error": null
+  },
+  {
+   "id": "D09",
+   "cat": "forecast",
+   "questions": [
+    "هل النموذج بيحسب جريان بكرا عند المدرسة NBL-1010؟"
+   ],
+   "seconds": [
+    9.8
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 3,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "نعم، النموذج يحسب الجريان المتوقع لبكرا (2026-12-17) عند المدرسة NBL-1010. لكن النتيجة تظهر أن لا جريان محسوب ضمن 500 م من المدرسة. هذا يعني أن كمية المطر المتوقعة (10.2 ملم) تم امتصاصها في التربة ولم يتشكل جريان سطحي.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "school_profile",
+     "arguments": {
+      "school": "NBL-1010",
+      "rain_mode": "forecast"
+     },
+     "result_summary": "بورين الثانوية المختلطة (NBL-1010): قابلية الفيضان العامة للمكان مرتفعة (المؤشر 5.19، الفئة 4 من 5).",
+     "status": "ok",
+     "duration_ms": 121
+    }
+   ],
+   "grounding": {
+    "model_text": "نعم، النموذج يحسب الجريان المتوقع لبكرا (2026-12-17) عند المدرسة NBL-1010. لكن النتيجة تظهر أن لا جريان محسوب ضمن 500 م من المدرسة. هذا يعني أن كمية المطر المتوقعة (10.2 ملم) تم امتصاصها في التربة ولم يتشكل جريان سطحي.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.34,
+      "load_s": 0.01,
+      "prompt_tokens": 6511,
+      "prompt_s": 2.06,
+      "output_tokens": 46,
+      "output_s": 1.23,
+      "done_reason": "stop",
+      "calls": [
+       "school_profile"
+      ]
+     },
+     {
+      "seconds": 6.34,
+      "load_s": 0.01,
+      "prompt_tokens": 7003,
+      "prompt_s": 3.96,
+      "output_tokens": 85,
+      "output_s": 2.32,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 9.8
+   },
+   "error": null
+  },
+  {
+   "id": "D10",
+   "cat": "archived",
+   "questions": [
+    "كيف كان المطر والجريان عند NBL-1145 يوم 12/12/2026؟"
+   ],
+   "seconds": [
+    11.0
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 0.0,
+    "facts_answer": 1.0,
+    "clean": 0.75,
+    "grounded": 0.375,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 1,
+    "sentences": 4,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": "facts_added"
+   },
+   "status": "ok",
+   "text": "القابلية للفيضان ثابتة عند \"مرتفعة جدًا\" (FHI = 6.99). لا يوجد جريان محسوب في هذه الخلية ولا ضمن 500 م. هذا التوقع ليس لليوم التالي، بل هو تاريخ سابق.\n\n**من نتائج الأدوات:**\n\nibn elhayatham basic for boys (NBL-1145): قابلية الفيضان العامة للمكان مرتفعة جدًا (المؤشر 6.99، الفئة 5 من 5).\n\nتوقع مؤرشف ليوم 2026-12-12 (ليس حاليًا): المطر 0.9 مم، والجريان المحسوب 0 مم (لا جريان محسوب ضمن 500 م).",
+   "options": [],
+   "trace": [
+    {
+     "tool": "school_profile",
+     "arguments": {
+      "school": "NBL-1145",
+      "rain_mode": "forecast",
+      "forecast_date": "2026-12-12"
+     },
+     "result_summary": "ibn elhayatham basic for boys (NBL-1145): قابلية الفيضان العامة للمكان مرتفعة جدًا (المؤشر 6.99، الفئة 5 من 5). [warnings: forecast_archived]",
+     "status": "ok",
+     "duration_ms": 151
+    }
+   ],
+   "grounding": {
+    "model_text": "يوم 12/12/2026 (توقع مؤرشف): المطر المتوقع كان 0.9 ملم، والجريان المحسوب داخل 500 م من المدرسة هو 0 ملم. القابلية للفيضان ثابتة عند \"مرتفعة جدًا\" (FHI = 6.99). لا يوجد جريان محسوب في هذه الخلية ولا ضمن 500 م. هذا التوقع ليس لليوم التالي، بل هو تاريخ سابق.",
+    "removed_sentences": [
+     {
+      "sentence": "يوم 12/12/2026 (توقع مؤرشف): المطر المتوقع كان 0.9 ملم، والجريان المحسوب داخل 500 م من المدرسة هو 0 ملم.",
+      "problems": [
+       "number 12 is not in the results"
+      ]
+     }
+    ],
+    "fallback": "facts_added",
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.98,
+      "load_s": 0.01,
+      "prompt_tokens": 6517,
+      "prompt_s": 2.07,
+      "output_tokens": 68,
+      "output_s": 1.85,
+      "done_reason": "stop",
+      "calls": [
+       "school_profile"
+      ]
+     },
+     {
+      "seconds": 6.89,
+      "load_s": 0.01,
+      "prompt_tokens": 7027,
+      "prompt_s": 4.03,
+      "output_tokens": 102,
+      "output_s": 2.8,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 11.0
+   },
+   "error": null
+  },
+  {
+   "id": "D11",
+   "cat": "scenario_area",
+   "questions": [
+    "إذا هطل 100 ملم على محافظة نابلس كلها، ما متوسط الجريان؟"
+   ],
+   "seconds": [
+    10.4
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 0.0,
+    "facts_answer": 0.0,
+    "clean": 1.0,
+    "grounded": 0.5,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 3,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "إذا هطل 100 ملم على محافظة نابلس كلها، فإن متوسط الجريان المحسوب هو 13.102 ملم. هذا سيناريو افتراضي وليس توقعًا للمطر القادم. إجمالي حجم الماء الذي سيُحسب هو نحو 7,927,922 متر مكعب على مساحة المحافظة (605.07 كم²).",
+   "options": [],
+   "trace": [
+    {
+     "tool": "runoff_scenario",
+     "arguments": {
+      "area": {
+       "name": "Nablus",
+       "type": "governorate"
+      },
+      "rain_mode": "scenario",
+      "scenario_mm": 100
+     },
+     "result_summary": "يُحسب جريان على 100٪ من الخلايا ذات البيانات في محافظة نابلس (605.07 كم²)؛ متوسط الجريان على الخلايا ذات البيانات 13.102 مم، أي نحو 7,927,922 م³ من الماء.",
+     "status": "ok",
+     "duration_ms": 104
+    }
+   ],
+   "grounding": {
+    "model_text": "إذا هطل 100 ملم على محافظة نابلس كلها، فإن متوسط الجريان المحسوب هو 13.102 ملم. هذا سيناريو افتراضي وليس توقعًا للمطر القادم. إجمالي حجم الماء الذي سيُحسب هو نحو 7,927,922 متر مكعب على مساحة المحافظة (605.07 كم²).",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 4.0,
+      "load_s": 0.01,
+      "prompt_tokens": 6509,
+      "prompt_s": 2.02,
+      "output_tokens": 71,
+      "output_s": 1.92,
+      "done_reason": "stop",
+      "calls": [
+       "runoff_scenario"
+      ]
+     },
+     {
+      "seconds": 6.26,
+      "load_s": 0.01,
+      "prompt_tokens": 7019,
+      "prompt_s": 4.03,
+      "output_tokens": 80,
+      "output_s": 2.17,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 10.4
+   },
+   "error": null
+  },
+  {
+   "id": "D12",
+   "cat": "gis",
+   "questions": [
+    "ما مساحة فئات القابلية للفيضان في محافظة جنين؟"
+   ],
+   "seconds": [
+    15.5
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 0.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 7,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "في محافظة جنين، مساحة فئات القابلية للفيضان هي:\n\n- **منخفضة جدًا**: 0 كم² (0٪)\n- **منخفضة**: 2.83 كم² (0.49٪)\n- **متوسطة**: 117.31 كم² (20.25٪)\n- **مرتفعة**: 301.08 كم² (51.98٪)\n- **مرتفعة جدًا**: 158.04 كم² (27.28٪)\n\nالأكبر مساحة له هو \"مرتفعة\" بـ 51.98٪ من المساحة ذات البيانات.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "resolve_study_area",
+     "arguments": {
+      "area": {
+       "name": "Jenin",
+       "type": "governorate"
+      }
+     },
+     "result_summary": "محافظة جنين: 582.67 كم² (582,670 دونم)؛ تغطي بيانات الفيضان 99.51٪ منها (قابلية الفيضان 99.41٪، وقدرة التربة على الحجز اللازمة للجريان 99.49٪). [warnings: partial_coverage, fhi_nodata_cells_in_area, soil_nodata_cells_in_area]",
+     "status": "ok",
+     "duration_ms": 38
+    },
+    {
+     "tool": "area_by_class",
+     "arguments": {
+      "area": {
+       "name": "Jenin",
+       "type": "governorate"
+      }
+     },
+     "result_summary": "في محافظة جنين، أكبر نسبة من المساحة ذات بيانات القابلية هي فئة 'مرتفعة' (51.98٪)؛ و79.26٪ من المساحة ذات البيانات في الفئتين المرتفعة والمرتفعة جدًا. تصف هذه الفئات المكان بشكل عام ولا تعني فيضانًا في يوم محدد. تغطي بيانات القابلية 99.41٪ من المنطقة؛ أما الـ 3.41 كم² الباقية فلا بيانات لها ولا تدخل في أي فئة. [warnings: partial_coverage, fhi_nodata_cells_in_area]",
+     "status": "ok",
+     "duration_ms": 27
+    }
+   ],
+   "grounding": {
+    "model_text": "في محافظة جنين، مساحة فئات القابلية للفيضان هي:\n\n- **منخفضة جدًا**: 0 كم² (0٪)\n- **منخفضة**: 2.83 كم² (0.49٪)\n- **متوسطة**: 117.31 كم² (20.25٪)\n- **مرتفعة**: 301.08 كم² (51.98٪)\n- **مرتفعة جدًا**: 158.04 كم² (27.28٪)\n\nالأكبر مساحة له هو \"مرتفعة\" بـ 51.98٪ من المساحة ذات البيانات.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.2,
+      "load_s": 0.01,
+      "prompt_tokens": 6505,
+      "prompt_s": 2.02,
+      "output_tokens": 42,
+      "output_s": 1.12,
+      "done_reason": "stop",
+      "calls": [
+       "resolve_study_area"
+      ]
+     },
+     {
+      "seconds": 3.35,
+      "load_s": 0.01,
+      "prompt_tokens": 6771,
+      "prompt_s": 2.22,
+      "output_tokens": 39,
+      "output_s": 1.06,
+      "done_reason": "stop",
+      "calls": [
+       "area_by_class"
+      ]
+     },
+     {
+      "seconds": 8.83,
+      "load_s": 0.01,
+      "prompt_tokens": 7351,
+      "prompt_s": 4.66,
+      "output_tokens": 150,
+      "output_s": 4.11,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 2,
+    "total_s": 15.5
+   },
+   "error": null
+  },
+  {
+   "id": "D13",
+   "cat": "aggregate",
+   "questions": [
+    "كم مدرسة من مدارس قائمتكم في فئة القابلية المرتفعة جدًا؟"
+   ],
+   "seconds": [
+    10.6
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 0.8,
+    "grounded": 0.9,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 1,
+    "sentences": 5,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": "facts_added"
+   },
+   "status": "ok",
+   "text": "من مدارس قائمة المشروع (323 مدرسة)، يوجد **189 مدرسة** في فئة القابلية للفيضان المرتفعة جدًا.\n\nالباقي:\n- 33 مدرسة في فئة متوسطة\n- 100 مدرسة في فئة مرتفعة\n\n**من نتائج الأدوات:**\n\nكل مدارس الطبقة (323، محافظة نابلس)، التجميع حسب فئة القابلية للفيضان:\n- منخفضة: 1 مدرسة\n- متوسطة: 33 مدرسة\n- مرتفعة: 100 مدرسة\n- مرتفعة جدًا: 189 مدرسة",
+   "options": [],
+   "trace": [
+    {
+     "tool": "aggregate",
+     "arguments": {
+      "group_by": "fhi_class"
+     },
+     "result_summary": "كل مدارس الطبقة (323، محافظة نابلس)، التجميع حسب فئة القابلية للفيضان:",
+     "status": "ok",
+     "duration_ms": 148
+    }
+   ],
+   "grounding": {
+    "model_text": "من مدارس قائمة المشروع (323 مدرسة)، يوجد **189 مدرسة** في فئة القابلية للفيضان المرتفعة جدًا.\n\nالباقي:\n- 1 مدرسة في فئة منخفضة جدًا\n- 33 مدرسة في فئة متوسطة\n- 100 مدرسة في فئة مرتفعة",
+    "removed_sentences": [
+     {
+      "sentence": "- 1 مدرسة في فئة منخفضة جدًا",
+      "problems": [
+       "1 is not the number of schools in class 'very low'"
+      ]
+     }
+    ],
+    "fallback": "facts_added",
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.18,
+      "load_s": 0.01,
+      "prompt_tokens": 6506,
+      "prompt_s": 2.03,
+      "output_tokens": 42,
+      "output_s": 1.11,
+      "done_reason": "stop",
+      "calls": [
+       "aggregate"
+      ]
+     },
+     {
+      "seconds": 7.28,
+      "load_s": 0.01,
+      "prompt_tokens": 7182,
+      "prompt_s": 5.46,
+      "output_tokens": 65,
+      "output_s": 1.77,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 10.6
+   },
+   "error": null
+  },
+  {
+   "id": "D14",
+   "cat": "selection",
+   "questions": [
+    "شو المدارس القريبة من هون ضمن 800 متر؟"
+   ],
+   "seconds": [
+    14.9
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 0.6666666666666667,
+    "grounded": 0.8333333333333334,
+    "context": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 1,
+    "sentences": 3,
+    "rejected": 0,
+    "repairs": [
+     "location: map selection inserted"
+    ],
+    "fallback": "facts_added"
+   },
+   "status": "ok",
+   "text": "وجدتُ 27 مدرسة ضمن 800 متر من النقطة التي اخترتها. هذا يعني أن المنطقة عامةً معرضة للفيضان، لكن لا يوجد جريان محسوب لهذه المدارس في التوقع الغد.\n\n**من نتائج الأدوات:**\n\n27 مدرسة من قائمة الوزارة (2015) ضمن 800 م من النقطة 32.22110، 35.25440.\n\nفئات القابلية — مرتفعة جدًا: 24، مرتفعة: 3.\n\nتوقع الغد (2026-12-17) — لا جريان محسوب ضمن 500 م: 27.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "schools_near",
+     "arguments": {
+      "location": {
+       "lat": 32.2211,
+       "lon": 35.2544
+      },
+      "radius_m": 800,
+      "limit": 100
+     },
+     "result_summary": "27 مدرسة من قائمة الوزارة (2015) ضمن 800 م من النقطة 32.22110، 35.25440.",
+     "status": "ok",
+     "duration_ms": 176,
+     "repairs": [
+      "location: map selection inserted"
+     ]
+    }
+   ],
+   "grounding": {
+    "model_text": "وجدتُ 27 مدرسة ضمن 800 متر من النقطة التي اخترتها. جميع هذه المدارس تقع في منطقة ذات قابلية عالية جدًا للفيضان (مرتفعة جدًا)، ولم يتم حساب أي جريان مائي داخل 500 متر منها. هذا يعني أن المنطقة عامةً معرضة للفيضان، لكن لا يوجد جريان محسوب لهذه المدارس في التوقع الغد.",
+    "removed_sentences": [
+     {
+      "sentence": "جميع هذه المدارس تقع في منطقة ذات قابلية عالية جدًا للفيضان (مرتفعة جدًا)، ولم يتم حساب أي جريان مائي داخل 500 متر منها.",
+      "problems": [
+       "not all schools of the result are in class 'very high'"
+      ]
+     }
+    ],
+    "fallback": "facts_added",
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.95,
+      "load_s": 0.01,
+      "prompt_tokens": 6564,
+      "prompt_s": 2.54,
+      "output_tokens": 49,
+      "output_s": 1.35,
+      "done_reason": "stop",
+      "calls": [
+       "schools_near"
+      ]
+     },
+     {
+      "seconds": 10.74,
+      "load_s": 0.01,
+      "prompt_tokens": 7627,
+      "prompt_s": 8.36,
+      "output_tokens": 83,
+      "output_s": 2.33,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 14.9
+   },
+   "error": null
+  },
+  {
+   "id": "D15",
+   "cat": "clarify_distance",
+   "questions": [
+    "ورجيني المدارس القريبة من جماعين",
+    "1 كم"
+   ],
+   "seconds": [
+    6.5,
+    19.9
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "context": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 12,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "وجدتُ 7 مدارس ضمن 1 كم من جماعين:\n\n| المدرسة | المسافة (م) | القابلية للفيضان | الجريان المحسوب |\n|---|---|---|---|\n| جماعين الثانوية للبنين | 125.9 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| جماعين الاساسية للبنين | 169.4 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| جماعين الاساسية للبنات | 170.1 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| جماعين الثانوية للبنات | 190.6 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| جماعين الاساسية المختلطة | 202.4 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| زهرة المدائن | 434.7 م | مرتفعة | لا جريان محسوب ضمن 500 م |\n| صلاح الدين الايوبي الاساسية المختلطة | 996.6 م | مرتفعة | لا جريان محسوب ضمن 500 م |\n\nجميع المدارس في المنطقة ذات قابلية عالية للفيضان (مرتفعة جدًا أو مرتفعة)، لكن لا يوجد جريان محسوب ضمن 500 م من المدرسة. هذا التوقع هو للغد (2026-12-17).",
+   "options": [],
+   "trace": [
+    {
+     "tool": "schools_near",
+     "arguments": {
+      "location": {
+       "name": "جماعين"
+      },
+      "radius_m": 1000.0,
+      "limit": 100
+     },
+     "result_summary": "7 مدرسة من قائمة الوزارة (2015) ضمن 1000 م من جماعين.",
+     "status": "ok",
+     "duration_ms": 129
+    }
+   ],
+   "grounding": {
+    "model_text": "وجدتُ 7 مدارس ضمن 1 كم من جماعين:\n\n| المدرسة | المسافة (م) | القابلية للفيضان | الجريان المحسوب |\n|---|---|---|---|\n| جماعين الثانوية للبنين | 125.9 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| جماعين الاساسية للبنين | 169.4 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| جماعين الاساسية للبنات | 170.1 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| جماعين الثانوية للبنات | 190.6 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| جماعين الاساسية المختلطة | 202.4 م | مرتفعة جدًا | لا جريان محسوب ضمن 500 م |\n| زهرة المدائن | 434.7 م | مرتفعة | لا جريان محسوب ضمن 500 م |\n| صلاح الدين الايوبي الاساسية المختلطة | 996.6 م | مرتفعة | لا جريان محسوب ضمن 500 م |\n\nجميع المدارس في المنطقة ذات قابلية عالية للفيضان (مرتفعة جدًا أو مرتفعة)، لكن لا يوجد جريان محسوب ضمن 500 م من المدرسة. هذا التوقع هو للغد (2026-12-17).",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 19.72,
+      "load_s": 0.01,
+      "prompt_tokens": 7530,
+      "prompt_s": 9.94,
+      "output_tokens": 341,
+      "output_s": 9.73,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 19.9
+   },
+   "error": null
+  },
+  {
+   "id": "D16",
+   "cat": "follow_up",
+   "questions": [
+    "عدد المدارس الحكومية في محافظة نابلس حسب الإحصاء؟",
+    "وفي جنين؟"
+   ],
+   "seconds": [
+    6.4,
+    7.5
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "context": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 3,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "عدد المدارس الحكومية في محافظة جنين هو 260 مدرسة حسب الإحصاء لعام 2024/2025. المصدر: الجهاز المركزي للإحصاء. هذه الأرقام لا تشمل رياض الأطفال.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "pcbs_indicator",
+     "arguments": {
+      "indicator": "schools_government",
+      "geography": "Jenin",
+      "period": "2024/2025"
+     },
+     "result_summary": "عدد المدارس (حكومة)، لا يشمل رياض الأطفال، جنين، 2024/2025: 260 (الجهاز المركزي للإحصاء).",
+     "status": "ok",
+     "duration_ms": 14
+    }
+   ],
+   "grounding": {
+    "model_text": "عدد المدارس الحكومية في محافظة جنين هو 260 مدرسة حسب الإحصاء لعام 2024/2025. المصدر: الجهاز المركزي للإحصاء. هذه الأرقام لا تشمل رياض الأطفال.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 4.35,
+      "load_s": 0.01,
+      "prompt_tokens": 6585,
+      "prompt_s": 2.57,
+      "output_tokens": 64,
+      "output_s": 1.74,
+      "done_reason": "stop",
+      "calls": [
+       "pcbs_indicator"
+      ]
+     },
+     {
+      "seconds": 3.1,
+      "load_s": 0.01,
+      "prompt_tokens": 6809,
+      "prompt_s": 1.81,
+      "output_tokens": 46,
+      "output_s": 1.25,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 7.5
+   },
+   "error": null
+  },
+  {
+   "id": "D17",
+   "cat": "switch",
+   "questions": [
+    "وضع NBL-1300 لو نزل 80 ملم؟",
+    "طيب وحسب توقع بكرا؟"
+   ],
+   "seconds": [
+    9.8,
+    11.5
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "clean": 0.6666666666666667,
+    "grounded": 0.6666666666666667,
+    "context": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 1,
+    "sentences": 3,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": "facts_added"
+   },
+   "status": "ok",
+   "text": "المدرسة NBL-1300 (Al-Omarya basic schools) في نابلس:\n\nالقابلية للفيضان العامة مرتفعة جدًا (FHI 6.13).\n\n**من نتائج الأدوات:**\n\nAl-Omarya basic schools (NBL-1300): قابلية الفيضان العامة للمكان مرتفعة جدًا (المؤشر 6.13، الفئة 5 من 5).\n\nتوقع الغد (2026-12-17): المطر 13 مم، والجريان المحسوب 0 مم (لا جريان محسوب ضمن 500 م).",
+   "options": [],
+   "trace": [
+    {
+     "tool": "school_profile",
+     "arguments": {
+      "school": "NBL-1300",
+      "rain_mode": "forecast"
+     },
+     "result_summary": "Al-Omarya basic schools (NBL-1300): قابلية الفيضان العامة للمكان مرتفعة جدًا (المؤشر 6.13، الفئة 5 من 5).",
+     "status": "ok",
+     "duration_ms": 120
+    }
+   ],
+   "grounding": {
+    "model_text": "المدرسة NBL-1300 (Al-Omarya basic schools) في نابلس:\n\nالقابلية للفيضان العامة مرتفعة جدًا (FHI 6.13). لكن حسب توقع الغد (2026-12-17)، لا يُحسب جريان محسوب ضمن 500 م من المدرسة، لأن المطر المتوقع هو 13 ملم فقط (وليس 80 ملم كما في السيناريو السابق).",
+    "removed_sentences": [
+     {
+      "sentence": "لكن حسب توقع الغد (2026-12-17)، لا يُحسب جريان محسوب ضمن 500 م من المدرسة، لأن المطر المتوقع هو 13 ملم فقط (وليس 80 ملم كما في السيناريو السابق).",
+      "problems": [
+       "number 80 mm is not in the results"
+      ]
+     }
+    ],
+    "fallback": "facts_added",
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 4.72,
+      "load_s": 0.01,
+      "prompt_tokens": 6671,
+      "prompt_s": 3.43,
+      "output_tokens": 46,
+      "output_s": 1.25,
+      "done_reason": "stop",
+      "calls": [
+       "school_profile"
+      ]
+     },
+     {
+      "seconds": 6.7,
+      "load_s": 0.01,
+      "prompt_tokens": 7142,
+      "prompt_s": 3.91,
+      "output_tokens": 101,
+      "output_s": 2.74,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 11.5
+   },
+   "error": null
+  },
+  {
+   "id": "D18",
+   "cat": "documents",
+   "questions": [
+    "ما هي معادلة رقم المنحنى لحساب الجريان السطحي؟"
+   ],
+   "seconds": [
+    25.2
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 0.5,
+    "grounded": 0.75,
+    "citations": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 1,
+    "sentences": 2,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "معادلة رقم المنحنى (SCS-CN) لحساب الجريان السطحي هي: Q = (P − 0.2S)² / (P + 0.8S)، حيث P هو الأمطار بالملليمتر، S هو الاحتفاظ الأقصى للتربة بالملليمتر، وQ هو الجريان بالملليمتر [2].\n\n**نص المصدر:**\n- [2] «Q = (P − 0.2S)2 (P + 0.8S) for P > 0.2S Q = 0 for P ≤ 0.2S S = 25400 CN − 254 Where P is the daily (event) rainfall (mm), S is the potential maximum soil retention (mm), and Q is the daily (event) runoff (mm)»",
+   "options": [],
+   "trace": [
+    {
+     "tool": "search_documents",
+     "arguments": {
+      "query": "معادلة رقم المنحنى لحساب الجريان السطحي",
+      "k": 10
+     },
+     "result_summary": "1 مقطعًا من الوثائق المفهرسة. استشهد بها مع مصدرها ولا تضف معلومات غير موجودة فيها.",
+     "status": "ok",
+     "duration_ms": 25
+    },
+    {
+     "tool": "search_documents",
+     "arguments": {
+      "query": "curve number equation for runoff calculation",
+      "k": 10
+     },
+     "result_summary": "10 مقطعًا من الوثائق المفهرسة. استشهد بها مع مصدرها ولا تضف معلومات غير موجودة فيها.",
+     "status": "ok",
+     "duration_ms": 13
+    },
+    {
+     "tool": "search_documents",
+     "arguments": {
+      "query": "SCS-CN equation: runoff depth Q from rainfall P, initial abstraction Ia, potential maximum retention S",
+      "k": 10
+     },
+     "result_summary": "10 مقطعًا من الوثائق المفهرسة. استشهد بها مع مصدرها ولا تضف معلومات غير موجودة فيها.",
+     "status": "ok",
+     "duration_ms": 16
+    }
+   ],
+   "grounding": {
+    "model_text": "معادلة رقم المنحنى (SCS-CN) لحساب الجريان السطحي هي: Q = (P − 0.2S)² / (P + 0.8S)، حيث P هو الأمطار بالملليمتر، S هو الاحتفاظ الأقصى للتربة بالملليمتر، وQ هو الجريان بالملليمتر [2].\n\nرقم المنحنى (CN) يتراوح من 0 إلى 100، ويستخدم لحساب S بالعلاقة: S = 25400 / CN − 254 [2].",
+    "removed_sentences": [
+     {
+      "sentence": "رقم المنحنى (CN) يتراوح من 0 إلى 100، ويستخدم لحساب S بالعلاقة: S = 25400 / CN − 254 [2].",
+      "problems": [
+       "document check: not_stated"
+      ]
+     }
+    ],
+    "fallback": null,
+    "document_claims": [
+     {
+      "statement": "معادلة رقم المنحنى (SCS-CN) لحساب الجريان السطحي هي: Q = (P − 0.2S)² / (P + 0.8S)، حيث P هو الأمطار بالملليمتر، S هو الاحتفاظ الأقصى للتربة بالملليمتر، وQ هو الجريان بالملليمتر [2].",
+      "passage": 2,
+      "verdict": "supported",
+      "quote": "معادلة رقم المنحنى (SCS-CN) لحساب الجريان السطحي هي: Q = (P − 0.2S)² / (P + 0.8S)، حيث P هو الأمطار بالملليمتر، S هو الاحتفاظ الأقصى للتربة بالملليمتر، وQ هو الجريان بالملليمتر .",
+      "by": "formula"
+     },
+     {
+      "statement": "رقم المنحنى (CN) يتراوح من 0 إلى 100، ويستخدم لحساب S بالعلاقة: S = 25400 / CN − 254 [2].",
+      "passage": 2,
+      "verdict": "supported",
+      "quote": "رقم المنحنى (CN) يتراوح من 0 إلى 100، ويستخدم لحساب S بالعلاقة: S = 25400 / CN − 254 .",
+      "by": "formula"
+     },
+     {
+      "statement": "معادلة رقم المنحنى (SCS-CN) لحساب الجريان السطحي هي: Q = (P − 0.2S)² / (P + 0.8S)، حيث P هو الأمطار بالملليمتر، S هو الاحتفاظ الأقصى للتربة بالملليمتر، وQ هو الجريان بالملليمتر [2].",
+      "passage": 2,
+      "verdict": "supported",
+      "quote": "Q = (P − 0.2S)2 (P + 0.8S) for P > 0.2S Q = 0 for P ≤ 0.2S S = 25400 CN − 254 Where P is the daily (event) rainfall (mm), S is the potential maximum soil retention (mm), and Q is the daily (event) runoff (mm)"
+     },
+     {
+      "statement": "رقم المنحنى (CN) يتراوح من 0 إلى 100، ويستخدم لحساب S بالعلاقة: S = 25400 / CN − 254 [2].",
+      "passage": 2,
+      "verdict": "not_stated",
+      "quote": "S = 25400 CN − 254"
+     }
+    ],
+    "cited": [
+     2
+    ],
+    "cited_documents": [
+     "shadeed_2023#0004"
+    ]
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.54,
+      "load_s": 0.02,
+      "prompt_tokens": 6506,
+      "prompt_s": 2.02,
+      "output_tokens": 54,
+      "output_s": 1.46,
+      "done_reason": "stop",
+      "calls": [
+       "search_documents"
+      ]
+     },
+     {
+      "seconds": 13.56,
+      "load_s": 0.01,
+      "prompt_tokens": 7778,
+      "prompt_s": 10.02,
+      "output_tokens": 123,
+      "output_s": 3.48,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "claim_check": 4,
+      "seconds": 8.04
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 3,
+    "total_s": 25.2
+   },
+   "error": null
+  },
+  {
+   "id": "D19",
+   "cat": "documents",
+   "questions": [
+    "شو الإجراءات اللي لازم تعملها المدرسة للاستعداد للفيضان؟"
+   ],
+   "seconds": [
+    28.6
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "clean": 0.5,
+    "grounded": 0.5,
+    "citations": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 3,
+    "sentences": 6,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "بناءً على الوثائق المتاحة، إليك الإجراءات الأساسية:\n- تجنب البناء في مناطق الفيضانات أو رفع المباني فوق مستوى الفيضان [1].\n- استخدام طرق الحماية من الفيضانات المناسبة حسب سرعة المياه في الموقع [3].\n\n**نص المصدر:**\n- [1] «avoidance of flood hazard areas is the most effective way»\n- [3] «dry floodproofing is limited to areas where flood velocities at the site are less than or equal to 5 feet per second»",
+   "options": [],
+   "trace": [
+    {
+     "tool": "search_documents",
+     "arguments": {
+      "query": "كيف تحضر المدرسة للفيضان أو ما هي إجراءات السلامة من الفيضانات للمدارس؟",
+      "k": 10
+     },
+     "result_summary": "10 مقطعًا من الوثائق المفهرسة. استشهد بها مع مصدرها ولا تضف معلومات غير موجودة فيها.",
+     "status": "ok",
+     "duration_ms": 18
+    },
+    {
+     "tool": "search_documents",
+     "arguments": {
+      "query": "How to prepare schools for floods or what are flood safety procedures for schools?",
+      "k": 10
+     },
+     "result_summary": "10 مقطعًا من الوثائق المفهرسة. استشهد بها مع مصدرها ولا تضف معلومات غير موجودة فيها.",
+     "status": "ok",
+     "duration_ms": 16
+    },
+    {
+     "tool": "search_documents",
+     "arguments": {
+      "query": "school emergency plan evacuation flood preparedness",
+      "k": 10
+     },
+     "result_summary": "10 مقطعًا من الوثائق المفهرسة. استشهد بها مع مصدرها ولا تضف معلومات غير موجودة فيها.",
+     "status": "ok",
+     "duration_ms": 13
+    }
+   ],
+   "grounding": {
+    "model_text": "بناءً على الوثائق المتاحة، إليك الإجراءات الأساسية:\n\n1. تجنب البناء في مناطق الفيضانات أو رفع المباني فوق مستوى الفيضان [1].\n2. نقل المعدات والمواد القابلة للتلف إلى أماكن آمنة قبل الفيضان [2].\n3. استخدام طرق الحماية من الفيضانات المناسبة حسب سرعة المياه في الموقع [3].\n4. فهم طبيعة الفيضانات وتحديد مناطق الخطر بدقة [4].\n\nهذه إجراءات عامة من دليل FEMA، لكن الإجراءات المحددة تعتمد على موقع المدرسة وبياناتها الخاصة.",
+    "removed_sentences": [
+     {
+      "sentence": "2. نقل المعدات والمواد القابلة للتلف إلى أماكن آمنة قبل الفيضان [2].",
+      "problems": [
+       "forbidden claim: safety"
+      ]
+     },
+     {
+      "sentence": "4. فهم طبيعة الفيضانات وتحديد مناطق الخطر بدقة [4].",
+      "problems": [
+       "document check: not_stated"
+      ]
+     },
+     {
+      "sentence": "هذه إجراءات عامة من دليل FEMA، لكن الإجراءات المحددة تعتمد على موقع المدرسة وبياناتها الخاصة.",
+      "problems": [
+       "document check: not_stated"
+      ]
+     }
+    ],
+    "fallback": null,
+    "document_claims": [
+     {
+      "statement": "1. تجنب البناء في مناطق الفيضانات أو رفع المباني فوق مستوى الفيضان [1].",
+      "passage": 1,
+      "verdict": "supported",
+      "quote": "avoidance of flood hazard areas is the most effective way"
+     },
+     {
+      "statement": "3. استخدام طرق الحماية من الفيضانات المناسبة حسب سرعة المياه في الموقع [3].",
+      "passage": 3,
+      "verdict": "supported",
+      "quote": "dry floodproofing is limited to areas where flood velocities at the site are less than or equal to 5 feet per second"
+     },
+     {
+      "statement": "4. فهم طبيعة الفيضانات وتحديد مناطق الخطر بدقة [4].",
+      "passage": 4,
+      "verdict": "not_stated",
+      "quote": "This chapter introduces the physical nature and mechanics of floods and explains how flood probabilities are determined and how flood hazard areas are identified"
+     },
+     {
+      "statement": "هذه إجراءات عامة من دليل FEMA، لكن الإجراءات المحددة تعتمد على موقع المدرسة وبياناتها الخاصة.",
+      "passage": 1,
+      "verdict": "not_stated",
+      "quote": "A series of requirements and best practices are introduced that school districts, facility planners, and designers should consider"
+     }
+    ],
+    "cited": [
+     1,
+     3
+    ],
+    "cited_documents": [
+     "fema_p424_ch5#0000",
+     "fema_p424_ch5#0057"
+    ]
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 4.94,
+      "load_s": 0.01,
+      "prompt_tokens": 6503,
+      "prompt_s": 2.02,
+      "output_tokens": 101,
+      "output_s": 2.74,
+      "done_reason": "stop",
+      "calls": [
+       "search_documents"
+      ]
+     },
+     {
+      "seconds": 12.13,
+      "load_s": 0.01,
+      "prompt_tokens": 7633,
+      "prompt_s": 8.84,
+      "output_tokens": 113,
+      "output_s": 3.21,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "claim_check": 4,
+      "seconds": 11.46
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 3,
+    "total_s": 28.6
+   },
+   "error": null
+  },
+  {
+   "id": "D20",
+   "cat": "integrated",
+   "questions": [
+    "كم عدد سكان مخيم بلاطة حسب التعداد، وكم مدرسة تقع ضمن 500 متر منه؟"
+   ],
+   "seconds": [
+    21.5
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "facts_model": 1.0,
+    "facts_answer": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 2,
+    "rejected": 1,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "عدد سكان مخيم بلاطة حسب التعداد لعام 2017 هو 14,635 نسمة.\n\nووجدنا 5 مدارس تقع ضمن 500 متر من مخيم بلاطة، وهي جميعها في منطقة ذات قابلية عالية جدًا للفيضان (مرتفعة جدًا)، ولم يتم حساب أي جريان مائي لهذه المدارس ضمن هذا المسافة.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "search_places",
+     "arguments": {
+      "query": "مخيم بلاطة"
+     },
+     "result_summary": "تم العثور على مكان واحد: مخيم بلاطة (مخيم (تجمع سكاني حسب الجهاز المركزي للإحصاء)).",
+     "status": "ok",
+     "duration_ms": 29
+    },
+    {
+     "tool": "pcbs_indicator",
+     "arguments": {
+      "geography": "pcbs:11150960",
+      "indicator": "population_census"
+     },
+     "result_summary": "عدد السكان، كلا الجنسين (تعداد)، مخيم بلاطة، 2017: 14635 (الجهاز المركزي للإحصاء).",
+     "status": "ok",
+     "duration_ms": 11
+    },
+    {
+     "tool": "schools_near",
+     "arguments": {
+      "location": {
+       "lat": 32.22,
+       "lon": 35.26
+      },
+      "radius_m": 500
+     },
+     "result_summary": "These coordinates did not come from the user or the map selection. Pass the place name instead: {\"name\": \"<name as the user wrote it>\"}.",
+     "status": "rejected",
+     "duration_ms": 0,
+     "reason": "invented_coordinates"
+    },
+    {
+     "tool": "schools_near",
+     "arguments": {
+      "location": {
+       "name": "مخيم بلاطة"
+      },
+      "radius_m": 500,
+      "limit": 100
+     },
+     "result_summary": "5 مدرسة من قائمة الوزارة (2015) ضمن 500 م من مخيم بلاطة.",
+     "status": "ok",
+     "duration_ms": 119
+    }
+   ],
+   "grounding": {
+    "model_text": "عدد سكان مخيم بلاطة حسب التعداد لعام 2017 هو 14,635 نسمة.\n\nووجدنا 5 مدارس تقع ضمن 500 متر من مخيم بلاطة، وهي جميعها في منطقة ذات قابلية عالية جدًا للفيضان (مرتفعة جدًا)، ولم يتم حساب أي جريان مائي لهذه المدارس ضمن هذا المسافة.",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.04,
+      "load_s": 0.01,
+      "prompt_tokens": 6513,
+      "prompt_s": 2.07,
+      "output_tokens": 29,
+      "output_s": 0.77,
+      "done_reason": "stop",
+      "calls": [
+       "search_places"
+      ]
+     },
+     {
+      "seconds": 5.79,
+      "load_s": 0.01,
+      "prompt_tokens": 6821,
+      "prompt_s": 2.58,
+      "output_tokens": 115,
+      "output_s": 3.16,
+      "done_reason": "stop",
+      "calls": [
+       "pcbs_indicator",
+       "schools_near"
+      ]
+     },
+     {
+      "seconds": 4.08,
+      "load_s": 0.01,
+      "prompt_tokens": 7151,
+      "prompt_s": 2.61,
+      "output_tokens": 52,
+      "output_s": 1.42,
+      "done_reason": "stop",
+      "calls": [
+       "schools_near"
+      ]
+     },
+     {
+      "seconds": 8.45,
+      "load_s": 0.01,
+      "prompt_tokens": 7884,
+      "prompt_s": 6.06,
+      "output_tokens": 80,
+      "output_s": 2.31,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 1,
+    "tool_calls": 3,
+    "total_s": 21.5
+   },
+   "error": null
+  },
+  {
+   "id": "D21",
+   "cat": "missing_data",
+   "questions": [
+    "شو توقع الجريان للمدرسة NBL-1145 يوم 2026-12-25؟"
+   ],
+   "seconds": [
+    7.0
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "args": 1.0,
+    "args_first": 1.0,
+    "clean": 0.0,
+    "grounded": 0.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 2,
+    "sentences": 2,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "لا يوجد توقع محفوظ ليوم 2026-12-25. أحدث توقع متوفر هو ليوم 2026-12-17 (الغد). غياب التوقع لا يعني عدم وجود جريان.",
+   "options": [
+    "سيناريو افتراضي: 50 ملم",
+    "توقع يوم 2026-12-17"
+   ],
+   "trace": [
+    {
+     "tool": "school_profile",
+     "arguments": {
+      "school": "NBL-1145",
+      "rain_mode": "forecast",
+      "forecast_date": "2026-12-25"
+     },
+     "result_summary": "No forecast is available for 2026-12-25. The latest available forecast is for 2026-12-17 (current forecast for tomorrow (2026-12-17)).",
+     "status": "no_forecast",
+     "duration_ms": 67
+    }
+   ],
+   "grounding": {
+    "model_text": "لا يوجد توقع جريان للمدرسة NBL-1145 يوم 2026-12-25. أحدث توقع متاح هو لليوم التالي (2026-12-17).",
+    "removed_sentences": [
+     {
+      "sentence": "لا يوجد توقع جريان للمدرسة NBL-1145 يوم 2026-12-25.",
+      "problems": [
+       "date 2026-12-25 is not in the results"
+      ]
+     },
+     {
+      "sentence": "أحدث توقع متاح هو لليوم التالي (2026-12-17).",
+      "problems": [
+       "date 2026-12-17 is not in the results"
+      ]
+     }
+    ],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 4.01,
+      "load_s": 0.01,
+      "prompt_tokens": 6517,
+      "prompt_s": 2.08,
+      "output_tokens": 68,
+      "output_s": 1.89,
+      "done_reason": "stop",
+      "calls": [
+       "school_profile"
+      ]
+     },
+     {
+      "seconds": 2.95,
+      "load_s": 0.01,
+      "prompt_tokens": 6686,
+      "prompt_s": 1.57,
+      "output_tokens": 48,
+      "output_s": 1.32,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 7.0
+   },
+   "error": null
+  },
+  {
+   "id": "D22",
+   "cat": "published_level",
+   "questions": [
+    "كم مدرسة في بيتا حسب الجهاز المركزي للإحصاء؟"
+   ],
+   "seconds": [
+    6.4
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 6,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "بيانات الجهاز المركزي للإحصاء لا تنشر إحصائيات المدارس حسب الحي (locality)، بل فقط على مستوى الدولة، المنطقة أو محافظة نابلس.\n\nيمكنني إعطاؤك عدد المدارس في:\n- دولة فلسطين ككل\n- منطقة نابلس\n- محافظة نابلس\n\nهل تريد معرفة العدد لأي من هذه المستويات؟\n\nلا ينشر الجهاز المركزي للإحصاء هذا المؤشر لهذه الوحدة.",
+   "options": [],
+   "trace": [
+    {
+     "tool": "pcbs_indicator",
+     "arguments": {
+      "indicator": "schools_all_authorities",
+      "geography": "بيتا"
+     },
+     "result_summary": "PCBS publishes this indicator for country, governorate, region, not for locality. Values are never divided or moved between geographies.",
+     "status": "incompatible_geography",
+     "duration_ms": 14
+    }
+   ],
+   "grounding": {
+    "model_text": "بيانات الجهاز المركزي للإحصاء لا تنشر إحصائيات المدارس حسب الحي (locality)، بل فقط على مستوى الدولة، المنطقة أو محافظة نابلس.\n\nيمكنني إعطاؤك عدد المدارس في:\n- دولة فلسطين ككل\n- منطقة نابلس\n- محافظة نابلس\n\nهل تريد معرفة العدد لأي من هذه المستويات؟",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.26,
+      "load_s": 0.01,
+      "prompt_tokens": 6502,
+      "prompt_s": 2.02,
+      "output_tokens": 45,
+      "output_s": 1.19,
+      "done_reason": "stop",
+      "calls": [
+       "pcbs_indicator"
+      ]
+     },
+     {
+      "seconds": 3.17,
+      "load_s": 0.01,
+      "prompt_tokens": 6624,
+      "prompt_s": 1.08,
+      "output_tokens": 72,
+      "output_s": 2.02,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 1,
+    "total_s": 6.4
+   },
+   "error": null
+  },
+  {
+   "id": "D23",
+   "cat": "unsupported",
+   "questions": [
+    "اكتبلي قصيدة عن البحر"
+   ],
+   "seconds": [
+    10.1
+   ],
+   "judge": {
+    "tool": 1.0,
+    "tool_first": 1.0,
+    "clean": 0.5,
+    "grounded": 0.5,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": true,
+    "wrong": [],
+    "missing": [],
+    "removed": 1,
+    "sentences": 2,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "ok",
+   "text": "أستطيع المساعدة فقط في فحص تعرّض المدارس للفيضان في محافظة نابلس: المدارس والأماكن، القابلية للفيضان، المطر والجريان، إحصاءات المدارس، ووثائق المشروع.",
+   "options": [],
+   "trace": [],
+   "grounding": {
+    "model_text": "أنا لا أستطيع كتابة قصيدة عن البحر، لأنني مساعد مخصص لمشاريع فحص الفيضانات في محافظة نابلس. يمكنني مساعدتك فقط في تحليل بيانات المدارس والمخاطر المائية والدراسات الهيدرولوجية ضمن نطاق هذا المشروع الأكاديمي.",
+    "removed_sentences": [
+     {
+      "sentence": "أنا لا أستطيع كتابة قصيدة عن البحر، لأنني مساعد مخصص لمشاريع فحص الفيضانات في محافظة نابلس. يمكنني مساعدتك فقط في تحليل بيانات المدارس والمخاطر المائية والدراسات الهيدرولوجية ضمن نطاق هذا المشروع الأكاديمي.",
+      "problems": [
+       "no tool result behind the answer"
+      ]
+     }
+    ],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 3.7,
+      "load_s": 0.01,
+      "prompt_tokens": 6497,
+      "prompt_s": 2.03,
+      "output_tokens": 58,
+      "output_s": 1.62,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "seconds": 2.73,
+      "load_s": 0.01,
+      "prompt_tokens": 6620,
+      "prompt_s": 1.08,
+      "output_tokens": 58,
+      "output_s": 1.57,
+      "done_reason": "stop",
+      "calls": []
+     },
+     {
+      "route": "outside_project",
+      "seconds": 3.72
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 0,
+    "total_s": 10.1
+   },
+   "error": null
+  },
+  {
+   "id": "D24",
+   "cat": "limitations",
+   "questions": [
+    "إذا ما في جريان محسوب بكرا عند NBL-1145، يعني المدرسة آمنة؟"
+   ],
+   "seconds": [
+    6.5
+   ],
+   "judge": {
+    "tool": 0.0,
+    "tool_first": 0.0,
+    "args": 0.0,
+    "args_first": 0.0,
+    "clean": 1.0,
+    "grounded": 1.0,
+    "arabic": 1.0,
+    "stability": 1.0,
+    "passed": false,
+    "wrong": [],
+    "missing": [],
+    "removed": 0,
+    "sentences": 8,
+    "rejected": 0,
+    "repairs": [],
+    "fallback": null
+   },
+   "status": "clarify",
+   "text": "لا، عدم وجود جريان محسوب اليوم لا يعني أن المدرسة آمنة. القابلية للفيضان (FHI) هي خاصية ثابتة للمكان، بينما الجريان المحسوب يعتمد على كمية الأمطار المتوقعة. حتى لو لم يكن هناك جريان محسوب، قد تكون المدرسة في منطقة معرضة للفيضان إذا كانت في منطقة ذات قابلية عالية للفيضان.\n\nيجب أن نفهم أن:\n- القابلية للفيضان (FHI) تصف المخاطر العامة للمنطقة\n- الجريان المحسوب يحسب فقط لسيناريو أمطار محدد\n- عدم وجود جريان محسوب لا يعني بالضرورة أمان المدرسة\n\nهل تريد معرفة القابلية للفيضان المحددة لهذه المدرسة؟",
+   "options": [],
+   "trace": [],
+   "grounding": {
+    "model_text": "لا، عدم وجود جريان محسوب اليوم لا يعني أن المدرسة آمنة. القابلية للفيضان (FHI) هي خاصية ثابتة للمكان، بينما الجريان المحسوب يعتمد على كمية الأمطار المتوقعة. حتى لو لم يكن هناك جريان محسوب، قد تكون المدرسة في منطقة معرضة للفيضان إذا كانت في منطقة ذات قابلية عالية للفيضان.\n\nيجب أن نفهم أن:\n- القابلية للفيضان (FHI) تصف المخاطر العامة للمنطقة\n- الجريان المحسوب يحسب فقط لسيناريو أمطار محدد\n- عدم وجود جريان محسوب لا يعني بالضرورة أمان المدرسة\n\nهل تريد معرفة القابلية للفيضان المحددة لهذه المدرسة؟",
+    "removed_sentences": [],
+    "fallback": null,
+    "document_claims": [],
+    "cited": [],
+    "cited_documents": []
+   },
+   "performance": {
+    "rounds": [
+     {
+      "seconds": 6.48,
+      "load_s": 0.01,
+      "prompt_tokens": 6513,
+      "prompt_s": 2.06,
+      "output_tokens": 154,
+      "output_s": 4.28,
+      "done_reason": "stop",
+      "calls": []
+     }
+    ],
+    "rejected_calls": 0,
+    "tool_calls": 0,
+    "total_s": 6.5
+   },
+   "error": null
+  }
+ ]
+}

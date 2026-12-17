@@ -127,8 +127,9 @@ SchoolDistance = Annotated[float | None, Field(description=(
 
 
 @server.tool(name="search_places", title="Search places (Arabic / English)", annotations=READ_ONLY, structured_output=True,
-             description=("Find governorates, cities, towns, villages, localities (PCBS codes) and schools by name in "
-                          "Arabic or English, using a local gazetteer (COD-AB, Ministry of Education 2015, GeoNames). "
+             description=("Find governorates, cities, towns, villages, localities (PCBS codes), refugee camps, schools, "
+                          "university campuses and landmarks by name in Arabic or English, using a local gazetteer "
+                          "(COD-AB, Ministry of Education 2015, PCBS, GeoNames, OpenStreetMap). "
                           "Returns resolution 'resolved' (one certain place), 'ambiguous' (several places share the name: ask "
                           "the user), 'needs_confirmation' (only similar spellings: ask the user) or 'suggestions' "
                           "(mode='autocomplete'). Each result says whether it is an area with a boundary or a point, and its "
@@ -138,7 +139,8 @@ SchoolDistance = Annotated[float | None, Field(description=(
 @guarded("search_places")
 def search_places(
     query: Annotated[str, Field(description="Place name as the user wrote it (Arabic or English), max 100 characters.")],
-    kinds: Annotated[list[Literal["governorate", "locality", "school", "populated_place"]] | None,
+    kinds: Annotated[list[Literal["governorate", "locality", "school", "populated_place", "refugee_camp",
+                                  "university", "landmark"]] | None,
                      Field(description="Optional filter on the kind of place.")] = None,
     governorate: Annotated[str | None, Field(description="Optional governorate name or pcode to narrow the search.")] = None,
     mode: Annotated[Literal["search", "autocomplete"], Field(description="'autocomplete' = prefix suggestions while typing.")] = "search",

@@ -1,4 +1,7 @@
 """Step 8.2: tests for src/refresh.py (automatic forecast refresh) with a FAKE Open-Meteo (no internet)."""
+import os
+import subprocess
+import sys
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -179,6 +182,16 @@ def test_concurrent_refresh_is_refused(dirs, small_S):
     rep = run(dirs, small_S, FakeOpenMeteo())
     assert rep["status"] == "busy" and published(dirs) == []
     assert (dirs["archive"] / ".refresh.lock").exists()                     # someone else's lock is kept
+
+
+def test_lock_of_a_killed_refresh_is_replaced_but_a_living_one_is_kept(dirs, small_S):
+    lock = dirs["archive"] / ".refresh.lock"
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    lock.write_text(json.dumps({"pid": p.pid}))                             # its process has ended
+    assert run(dirs, small_S, FakeOpenMeteo())["status"] == "published" and not lock.exists()
+    lock.write_text(json.dumps({"pid": os.getpid()}))                       # this test process is alive
+    assert run(dirs, small_S, FakeOpenMeteo())["status"] == "busy" and lock.exists()
 
 
 def test_lock_is_released_after_a_failure(dirs, small_S):

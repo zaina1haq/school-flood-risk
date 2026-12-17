@@ -12,7 +12,7 @@ The professors did **not** make the decisions in this file. They are the team's 
 | --- | --- |
 | Scope | **Confirmed.** Nablus School Flood Exposure Screening is the project the professor suggested. The Ramallah land-use questions in the course documents are only examples. Not a blocker. |
 | Course requirements | All requirements of the course brief apply to our domain: layer catalogue, read-only MCP server, PCBS indicator tool with a geography crosswalk, RAG with page citations, Arabic chat-and-map interface, 20–30 verified Arabic test queries, and the six deliverables. |
-| LLM | Free choice, and paying for API use is acceptable. We choose when we reach the assistant step (Step 9.1). Criteria: Arabic understanding, reliable tool calling and MCP integration, structured output, cost, ease of implementation, and reliability during the demo. |
+| LLM | **Changed on 16 Dec 2026: the model must run locally with Ollama** (the professor's oral requirement, reported by Zaina; it is not in the written brief). No cloud or paid model is used; a cloud comparison needs the professor's permission first. Model choice: `docs/MODEL_EVALUATION.md`. *Original decision of 11 Dec, no longer valid: free choice, paid API acceptable, chosen at Step 9.1.* Criteria: Arabic understanding, reliable tool calling and MCP integration, structured output, cost, ease of implementation, and reliability during the demo. |
 | Discussion date | **Sunday 20 December 2026** (booked). Each of us works about 8–10 h a day until then. |
 | Roadmap | Approved (`docs/PLAN.md`). We work step by step, and each step is validated before dependent steps start. |
 

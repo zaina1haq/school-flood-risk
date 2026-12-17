@@ -59,6 +59,32 @@ def test_validate_requires_the_no_runoff_sentence():
     assert validate_response(r) == []
 
 
+@pytest.mark.parametrize("status, archived_needed", [("past", True), ("today", False), ("later", False), ("tomorrow", False)])
+def test_only_a_past_day_is_an_archived_forecast(status, archived_needed):
+    """H9-3 (Zaina, 16 Dec): a forecast for today or a later day is not tomorrow's, but it is not archived either."""
+    r = empty_response("نص")
+    r["technical"] = {"forecast": {"run_id": "x", "forecast_day": "2026-12-17", "freshness_status": status,
+                                   "targets_tomorrow": status == "tomorrow", "model_run_utc": "2026-12-16T00:00Z"},
+                      "limitation_keys": []}
+    problems = " ".join(validate_response(r))
+    assert ("archived_forecast" in problems) is archived_needed
+    r["limitations"], r["technical"]["limitation_keys"] = ["مؤرشف"], ["archived_forecast"]
+    assert validate_response(r) == []
+
+
+def test_school_selection_and_postgis_warning():
+    agent_tech = {"results": [{"tool": "schools_near", "technical": {"school_selection": {
+        "requested": "postgis", "used": "postgis", "predicate": "ST_DWithin", "fallback_reason": None}}}],
+        "warnings": []}
+    assert ui.school_selection_notes(agent_tech) == ["schools_near: اختيار المدارس: قاعدة البيانات PostGIS (ST_DWithin)"]
+    fallback = {"mcp_technical": {"school_selection": {"requested": "postgis", "used": "files", "predicate": None,
+                                                       "fallback_reason": "no_connection"}},
+                "warnings": ["postgis_unavailable_files_used"]}
+    assert "no_connection" in ui.school_selection_notes(fallback)[0]
+    assert ui.warning_notes(fallback) == ["قاعدة البيانات غير متاحة الآن؛ استُخدمت الملفات المحلية بالقواعد نفسها."]
+    assert ui.school_selection_notes({"results": [{"tool": "point_query", "technical": {}}]}) == []
+
+
 def test_normalize_accepts_plan_key_names():
     r = normalize_response({"answer_text": "مرحبا", "map_layers": [], "table": None, "tool_trace": []})
     assert r["text"] == "مرحبا" and validate_response(r) == []
@@ -187,11 +213,18 @@ def test_csv_download_keeps_arabic():
     assert data.startswith(b"\xef\xbb\xbf") and "مدرسة".encode() in data
 
 
+TEST_ASSISTANT = "مساعد تجريبي (أدوات MCP بدون نموذج لغوي)"
+
+
 def test_app_runs_and_answers():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=120).run()
     assert not at.exception
     assert any("المصادر والشكر" in m.value for m in at.markdown)
+    choice = at.sidebar.radio[0]
+    if "المساعد الحقيقي" in choice.options:          # the real agent needs Ollama; this test checks the interface
+        assert choice.value == "المساعد الحقيقي"     # the real agent is the default once it exists
+        choice.set_value(TEST_ASSISTANT).run()
     at.session_state["selection"] = NABLUS_POINT
     at.chat_input[0].set_value("المدارس ضمن 500 م سيناريو 50 مم").run()
     assert not at.exception

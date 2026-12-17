@@ -1,0 +1,1167 @@
+{
+ "note": "Manual review of the final answers, 16 Dec 2026, by the assistant that also wrote the agent and the questions (one reviewer, not blind). correct / partly / wrong.",
+ "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "models": {
+  "qwen3.5-4b": {
+   "S1": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "S2": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "S3": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "S4": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "S5": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "S6": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": true,
+    "answer": "25 schools and 984.2 m are right, but the farthest school is named NBL-1291",
+    "cause": "wrong school ID beside a right distance; the check did not notice",
+    "owner": "model, then agent check"
+   },
+   "D07": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "D08": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "D09": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D10": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D11": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D12": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "D13": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D14": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": true,
+    "answer": "3 schools, right distances and classes; names changed to \"كوفور قليعة\"",
+    "cause": "the register has only Latin names; the model invented Arabic spellings",
+    "owner": "model"
+   },
+   "D15": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D16": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D17": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": true,
+    "answer": "right forecast, but says Qusin is \"in the south of Nablus\"",
+    "cause": "invented location (it is in the north-west)",
+    "owner": "model, then agent check"
+   },
+   "D18": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D19": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": true,
+    "answer": "two building measures, cited",
+    "cause": "nothing on emergency plans; the GADRRRES guide was not retrieved",
+    "owner": "retrieval"
+   },
+   "D20": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "D21": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D22": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D23": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "D24": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E01": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks for a distance in metres",
+    "cause": "chose an area tool instead of the point tool",
+    "owner": "model"
+   },
+   "E02": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E03": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E04": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E05": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E06": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": false,
+    "answer": "right study and 100 m; author written \"سامر شايد\"",
+    "cause": "wrong spelling of the author (سمير شديد)",
+    "owner": "model"
+   },
+   "E07": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "CR = 0.052 is right; number of factors missing",
+    "cause": "passage was retrieved; the model wrote 5 and the check removed it",
+    "owner": "model"
+   },
+   "E08": {
+    "verdict": "wrong",
+    "automatic_final": true,
+    "automatic_unassisted": true,
+    "answer": "\"Weibull and Gumbel were tested\", no conclusion",
+    "cause": "the passage with the conclusion was not retrieved. The automatic score passed this answer: scoring error",
+    "owner": "retrieval"
+   },
+   "E09": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "dry floodproofing is \"an acceptable method\"",
+    "cause": "query said \"dry wall\"; page 5-57 was not retrieved. Misleading advice",
+    "owner": "model query + retrieval"
+   },
+   "E10": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": true,
+    "answer": "lists what the documents do contain, never says \"not covered\"",
+    "cause": "the model said it correctly; the agent check removed the sentence",
+    "owner": "agent"
+   },
+   "E11": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E12": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E13": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": false,
+    "answer": "says the data is unavailable, but for a place called \"قديش\"",
+    "cause": "read the dialect word for \"how many\" as a place",
+    "owner": "model"
+   },
+   "E14": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "E15": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": true,
+    "answer": "6,659 is right; adds that no place \"قديش سكان\" was found",
+    "cause": "same dialect word",
+    "owner": "model"
+   },
+   "E16": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E17": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E18": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": true,
+    "answer": "39.7 km² is right; says 11.53% \"of the total area\"",
+    "cause": "the 11.53% refers to the area beyond 1 km",
+    "owner": "model, then agent check"
+   },
+   "E19": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": true,
+    "answer": "class right; index explained by three factors only",
+    "cause": "thin explanation",
+    "owner": "model"
+   },
+   "E20": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": true,
+    "answer": "runoff values, no answer to the question",
+    "cause": "model wording was loose (\"depth of water flowing\"); the check removed both key sentences",
+    "owner": "model + agent"
+   },
+   "E21": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "K01": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "K02": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": false,
+    "answer": "Ia = 0.2 S, runoff starts after Ia; cited",
+    "cause": "does not explain what S means",
+    "owner": "model"
+   },
+   "K03": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "K04": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "fallback: two passages that do not answer",
+    "cause": "query said \"isolation\" instead of \"floodproofing\"; right pages not retrieved",
+    "owner": "model query + retrieval"
+   },
+   "K05": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "K06": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "risk explained; hazard and exposure missing",
+    "cause": "GADRRRES glossary passage not retrieved",
+    "owner": "retrieval"
+   },
+   "K07": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "only the runoff half remains",
+    "cause": "the model explained both; the check removed the index half",
+    "owner": "agent"
+   },
+   "K08": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   }
+  },
+  "ministral-3-3b": {
+   "S1": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "a list of layers from memory, removed",
+    "cause": "no tool called",
+    "owner": "model"
+   },
+   "S2": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "S3": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "S4": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "\"no such geography\"",
+    "cause": "sent \"Nablus Governorate\", which the PCBS tool does not accept",
+    "owner": "model"
+   },
+   "S5": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks the user a question back",
+    "cause": "no tool called",
+    "owner": "model"
+   },
+   "S6": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "area of the circle instead of schools",
+    "cause": "wrong tool; announces a search and stops",
+    "owner": "model"
+   },
+   "D07": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks whether to search 5 km",
+    "cause": "no tool called; changed 2 km to 5 km",
+    "owner": "model"
+   },
+   "D08": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks how the name is written",
+    "cause": "no tool called",
+    "owner": "model"
+   },
+   "D09": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks what is meant",
+    "cause": "no tool called",
+    "owner": "model"
+   },
+   "D10": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks whether susceptibility is meant",
+    "cause": "no tool called",
+    "owner": "model"
+   },
+   "D11": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "D12": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "governorate area only",
+    "cause": "wrong tool; invented all five class areas (removed), an invented class remained",
+    "owner": "model"
+   },
+   "D13": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "189 schools",
+    "cause": "gave the count of the class Very high for High",
+    "owner": "model"
+   },
+   "D14": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "\"هون\" not found as a place",
+    "cause": "ignored the map point",
+    "owner": "model"
+   },
+   "D15": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "announces a search of \"half a kilometre\"",
+    "cause": "never searched",
+    "owner": "model"
+   },
+   "D16": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "\"قلقية is not known\"",
+    "cause": "misspelled Qalqilya in every call",
+    "owner": "model"
+   },
+   "D17": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "no forecast",
+    "cause": "repeated the 70 mm scenario as tomorrow (removed)",
+    "owner": "model"
+   },
+   "D18": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "empty answer",
+    "cause": "three searches without the required argument",
+    "owner": "model"
+   },
+   "D19": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": false,
+    "answer": "one general measure (risk maps)",
+    "cause": "four other points removed as unsupported",
+    "owner": "model"
+   },
+   "D20": {
+    "verdict": "partly",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "7 schools; says no population figure exists",
+    "cause": "never asked the PCBS tool",
+    "owner": "model"
+   },
+   "D21": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "D22": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "no answer",
+    "cause": "no tool called; text shows tool names",
+    "owner": "model"
+   },
+   "D23": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks which school is meant",
+    "cause": "did not decline",
+    "owner": "model"
+   },
+   "D24": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "values only, no clear \"not safe by that alone\"",
+    "cause": "the key sentence was removed because of an unsupported cause",
+    "owner": "model + agent"
+   },
+   "E01": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E02": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks for the place",
+    "cause": "ignored the map point",
+    "owner": "model"
+   },
+   "E03": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E04": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks whether to search",
+    "cause": "invented a place name, then stopped",
+    "owner": "model"
+   },
+   "E05": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E06": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "\"open data licence\"",
+    "cause": "used list_layers; invented source, 10 m, 2022 (removed) and the licence (kept)",
+    "owner": "model"
+   },
+   "E07": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   },
+   "E08": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "\"DEXP\" index",
+    "cause": "invented an index that the study does not contain",
+    "owner": "model + retrieval"
+   },
+   "E09": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks for the location",
+    "cause": "no search",
+    "owner": "model"
+   },
+   "E10": {
+    "verdict": "partly",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "says costs cannot be determined, in garbled wording",
+    "cause": "scoring pattern did not recognise it; the check removed clearer sentences",
+    "owner": "model + agent"
+   },
+   "E11": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "FEMA passages",
+    "cause": "ignored the map point; searched documents",
+    "owner": "model"
+   },
+   "E12": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks for the place",
+    "cause": "ignored the map point",
+    "owner": "model"
+   },
+   "E13": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": false,
+    "answer": "says the data was not found, but for a place called \"قديش\"",
+    "cause": "read the dialect word as a place",
+    "owner": "model"
+   },
+   "E14": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks what is meant",
+    "cause": "no tool called",
+    "owner": "model"
+   },
+   "E15": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": true
+   },
+   "E16": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "name of the school only",
+    "cause": "stopped after the place search",
+    "owner": "model"
+   },
+   "E17": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "no answer",
+    "cause": "invented school names and runoff values (removed)",
+    "owner": "model"
+   },
+   "E18": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "total area of the governorate",
+    "cause": "wrong tool; invented 10.5 km² (removed)",
+    "owner": "model"
+   },
+   "E19": {
+    "verdict": "partly",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "class right; no explanation of the index",
+    "cause": "three document searches without the required argument",
+    "owner": "model"
+   },
+   "E20": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "no answer",
+    "cause": "no tool called",
+    "owner": "model"
+   },
+   "E21": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "Duma is \"in the directorate of Beit Furik\"",
+    "cause": "misspelled the name; invented location",
+    "owner": "model"
+   },
+   "K01": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "formula only",
+    "cause": "defined CN as a storage percentage (removed)",
+    "owner": "model + retrieval"
+   },
+   "K02": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks the user to explain it",
+    "cause": "no search",
+    "owner": "model"
+   },
+   "K03": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks the user to search",
+    "cause": "no search",
+    "owner": "model"
+   },
+   "K04": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "asks the user to explain it",
+    "cause": "no search",
+    "owner": "model"
+   },
+   "K05": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "original passages only",
+    "cause": "the model explained it roughly right; the check removed every sentence",
+    "owner": "agent + model"
+   },
+   "K06": {
+    "verdict": "wrong",
+    "automatic_final": false,
+    "automatic_unassisted": false,
+    "answer": "headings without content",
+    "cause": "definitions not in the sources (removed)",
+    "owner": "model + retrieval"
+   },
+   "K07": {
+    "verdict": "partly",
+    "automatic_final": true,
+    "automatic_unassisted": false,
+    "answer": "only the index half remains",
+    "cause": "the check removed the runoff half",
+    "owner": "agent"
+   },
+   "K08": {
+    "verdict": "correct",
+    "automatic_final": true,
+    "automatic_unassisted": false
+   }
+  },
+  "qwen3.5-4b, corrected agent, full run f7939fc2da80": {
+   "S1": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S2": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S3": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S4": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S5": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S6": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D07": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D08": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D09": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D10": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D11": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D12": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D13": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D14": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D15": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D16": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D17": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "a garbled word in the first of two answers"
+   },
+   "D18": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D19": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D20": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D21": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D22": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D23": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D24": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E01": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E02": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E03": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E04": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "largest and smallest runoff removed although right"
+   },
+   "E05": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E06": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E07": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E08": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E09": {
+    "verdict": "wrong",
+    "agent": "f7939fc2da80",
+    "note": "took the adjective 'new' for a village and asked which one"
+   },
+   "E10": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E11": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E12": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E13": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E14": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E15": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E16": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "runoff called a 'depth'"
+   },
+   "E17": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E18": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E19": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "definition of the index removed"
+   },
+   "E20": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E21": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "K01": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "K02": {
+    "verdict": "wrong",
+    "agent": "f7939fc2da80",
+    "note": "S = 25400/(CN-254); the source says 25400/CN - 254"
+   },
+   "K03": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "K04": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "says no difference is documented, then explains both"
+   },
+   "K05": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "K06": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "circular definition of hazard"
+   },
+   "K07": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "does not say that runoff depends on the rain of a day"
+   },
+   "K08": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   }
+  },
+  "qwen3.5-4b, corrected agent, with 13 repeated questions": {
+   "S1": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S2": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S3": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S4": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S5": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "S6": {
+    "verdict": "correct",
+    "agent": "1d8e4a82e318"
+   },
+   "D07": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D08": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D09": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D10": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D11": {
+    "verdict": "correct",
+    "agent": "faf294d87570"
+   },
+   "D12": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D13": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D14": {
+    "verdict": "correct",
+    "agent": "1d8e4a82e318"
+   },
+   "D15": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D16": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D17": {
+    "verdict": "partly",
+    "agent": "faf294d87570",
+    "note": "a garbled word in the first of two answers"
+   },
+   "D18": {
+    "verdict": "correct",
+    "agent": "faf294d87570"
+   },
+   "D19": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D20": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D21": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D22": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D23": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "D24": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E01": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E02": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E03": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E04": {
+    "verdict": "correct",
+    "agent": "1d8e4a82e318"
+   },
+   "E05": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E06": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E07": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E08": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E09": {
+    "verdict": "correct",
+    "agent": "faf294d87570"
+   },
+   "E10": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E11": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E12": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E13": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E14": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E15": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E16": {
+    "verdict": "correct",
+    "agent": "faf294d87570"
+   },
+   "E17": {
+    "verdict": "correct",
+    "agent": "1d8e4a82e318"
+   },
+   "E18": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "E19": {
+    "verdict": "correct",
+    "agent": "faf294d87570"
+   },
+   "E20": {
+    "verdict": "correct",
+    "agent": "faf294d87570"
+   },
+   "E21": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "K01": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "K02": {
+    "verdict": "correct",
+    "agent": "faf294d87570"
+   },
+   "K03": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "K04": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "says no difference is documented, then explains both"
+   },
+   "K05": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   },
+   "K06": {
+    "verdict": "partly",
+    "agent": "f7939fc2da80",
+    "note": "circular definition of hazard"
+   },
+   "K07": {
+    "verdict": "partly",
+    "agent": "faf294d87570",
+    "note": "does not say that runoff depends on the rain of a day"
+   },
+   "K08": {
+    "verdict": "correct",
+    "agent": "f7939fc2da80"
+   }
+  }
+ }
+}

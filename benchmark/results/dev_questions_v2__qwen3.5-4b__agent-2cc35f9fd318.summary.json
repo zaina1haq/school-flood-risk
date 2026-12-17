@@ -1,0 +1,133 @@
+{
+ "questions": "development set v2",
+ "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "model": "qwen3.5:4b",
+ "model_info": {
+  "provider": "ollama",
+  "model": "qwen3.5:4b",
+  "capabilities": [
+   "completion",
+   "vision",
+   "tools",
+   "thinking"
+  ],
+  "family": "qwen35",
+  "parameter_size": "4.2B",
+  "quantization_level": "Q4_K_M"
+ },
+ "agent_code": "3226090c797f",
+ "harness": "f1caea20c090",
+ "settings": {
+  "num_ctx": 12288,
+  "num_predict": 500,
+  "temperature": 0.0,
+  "think": false,
+  "num_gpu": 99
+ },
+ "start": {
+  "at": "2026-12-16T20:17:45+02:00",
+  "cold_start_s": 61.6,
+  "warm_prompt": {
+   "seconds": 55.73,
+   "load_s": 10.2,
+   "prompt_tokens": 6469,
+   "prompt_s": 44.26,
+   "output_tokens": 44,
+   "output_s": 1.19,
+   "done_reason": "stop"
+  },
+  "error": null,
+  "loaded": [
+   {
+    "model": "qwen3.5:4b",
+    "size_mib": 3259,
+    "vram_mib": 3259,
+    "gpu_share": 1.0,
+    "context": 12288,
+    "digest": "d8b0f5e9760c"
+   }
+  ],
+  "num_gpu_used": 99,
+  "before_loading": {
+   "vram_mib": 49,
+   "gpu_pct": 0,
+   "ram_free_mib": 4203,
+   "cpu_pct": null
+  }
+ },
+ "cases": 53,
+ "unassisted": 34,
+ "unassisted_clean": 23,
+ "assisted_passed": 45,
+ "rescued_by_agent": [
+  "S3",
+  "D07",
+  "D08",
+  "D12",
+  "D20",
+  "D23",
+  "E06",
+  "E13",
+  "E14",
+  "K01",
+  "K02",
+  "K03",
+  "K08"
+ ],
+ "failed": [
+  "E01",
+  "E07",
+  "E09",
+  "E10",
+  "E20",
+  "K04",
+  "K06",
+  "K07"
+ ],
+ "dimensions": {
+  "tool": "17.9/20",
+  "args": "18.6/20",
+  "grounded": "16.9/20",
+  "citations": "13.4/15",
+  "context": "10.0/10",
+  "arabic": "9.8/10",
+  "stability": "5.0/5"
+ },
+ "total_100": 91.6,
+ "first_try": {
+  "tool": 0.811,
+  "args": 0.893
+ },
+ "after_checks": {
+  "tool": 0.981,
+  "args": 0.964
+ },
+ "agent_help": {
+  "asked_again_for_a_tool": 8,
+  "tool_choice_from_labels": 5,
+  "agent_made_the_call": 0,
+  "asked_for_citations": 1,
+  "empty_reply": 0
+ },
+ "rejected_calls": 4,
+ "cases_with_repaired_arguments": 3,
+ "sentences": 175,
+ "sentences_removed": 27,
+ "errors": [
+  "E13"
+ ],
+ "latency_s": {
+  "mean": 16.8,
+  "median": 13.8,
+  "p90": 31.3,
+  "max": 45.1,
+  "answers": 58
+ },
+ "generation_tokens_per_s": 36.3,
+ "machine": {
+  "vram_max_mib": 3917,
+  "ram_free_min_mib": 897,
+  "gpu_pct_mean": 94,
+  "cpu_pct_mean": 21
+ }
+}

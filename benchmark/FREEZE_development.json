@@ -1,0 +1,52 @@
+{
+ "frozen_at": "2026-12-16T21:58:41+02:00",
+ "purpose": "comparison of the candidate models (development stage)",
+ "agent_code": "1d8e4a82e318",
+ "harness": "f1caea20c090",
+ "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+ "settings": {
+  "num_ctx": 12288,
+  "num_predict": 500,
+  "temperature": 0.0,
+  "seed": 1,
+  "think": false,
+  "num_gpu": "99, or the automatic split when the model does not fit"
+ },
+ "replaced": [
+  {
+   "frozen_at": "2026-12-16T19:14:31+02:00",
+   "agent_code": "862d6cc383a9",
+   "harness": "f1caea20c090",
+   "questions_sha256": "a2ea002aaef48425b6431f2efad537f0be2cdc425cabff7cbfc6d6e0604e4bf2",
+   "why": "after 6 smoke answers of ministral-3:3b: the check read 'lam' inside 'mm' as a negation and removed a correct sentence; one scoring pattern of S2 rejected a correct negation"
+  },
+  {
+   "frozen_at": "2026-12-16T19:24:23+02:00",
+   "agent_code": "3226090c797f",
+   "harness": "f1caea20c090",
+   "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+   "why": "agent crashed on area_by_class with school_distance_m (E18); the fix only touches that case and unexpected exceptions, which no collected answer reached (checked), so the answers of agent 3226090c797f are carried over"
+  },
+  {
+   "frozen_at": "2026-12-16T20:29:56+02:00",
+   "agent_code": "2cc35f9fd318",
+   "harness": "f1caea20c090",
+   "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+   "why": "agent corrections after the model comparison (16 Dec, approved by Zaina); Qwen3.5-4B only"
+  },
+  {
+   "frozen_at": "2026-12-16T21:24:22+02:00",
+   "agent_code": "f7939fc2da80",
+   "harness": "f1caea20c090",
+   "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+   "why": "after the full run of f7939fc2da80: a describing word taken for a village (E09), a double negation (E04), formula brackets (K02), class names in document sentences (E19), small wording; instructions to the model unchanged"
+  },
+  {
+   "frozen_at": "2026-12-16T21:48:45+02:00",
+   "agent_code": "faf294d87570",
+   "harness": "f1caea20c090",
+   "questions_sha256": "93d6533526a0e80a8ed0e566ace758407c8d82b6f64b02847b97819674e16876",
+   "why": "after the rerun of faf294d87570: true numbers of schools with the same runoff were removed (E04); 'about 240 m', 'second nearest', a village question with a school tool; instructions to the model unchanged"
+  }
+ ]
+}

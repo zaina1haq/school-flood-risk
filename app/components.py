@@ -37,6 +37,7 @@ WARNINGS_AR = {
     "some_results_outside_coverage": "بعض النتائج خارج نطاق التغطية.",
     "forecast_runs_skipped": "تم تجاهل تشغيلات توقع غير مكتملة.", "forecast_pointer_invalid": "ملف مؤشر التوقع غير صالح.",
     "documents_index_outdated": "تغيّرت بعض الوثائق بعد بناء فهرس البحث؛ قد لا تظهر آخر التعديلات.",
+    "postgis_unavailable_files_used": "قاعدة البيانات غير متاحة الآن؛ استُخدمت الملفات المحلية بالقواعد نفسها.",
 }
 
 CREDITS_HTML = (
@@ -278,6 +279,28 @@ def forecast_badge(technical: dict) -> str | None:
 
 def warning_notes(technical: dict) -> list[str]:
     return [WARNINGS_AR[w] for w in technical.get("warnings") or [] if w in WARNINGS_AR]
+
+
+SELECTION_AR = {"postgis": "قاعدة البيانات PostGIS", "files": "الملفات المحلية"}
+
+
+def school_selection_notes(technical: dict) -> list[str]:
+    """One line per tool that selected schools: which store did it (PostGIS or the files) and why a fallback happened.
+    Reads technical.results[*].technical.school_selection (agent) or technical.mcp_technical.school_selection (test assistant)."""
+    found = [(x.get("tool"), (x.get("technical") or {}).get("school_selection")) for x in technical.get("results") or []
+             if isinstance(x, dict)]
+    found.append((None, (technical.get("mcp_technical") or {}).get("school_selection")))
+    out = []
+    for tool, s in found:
+        if not isinstance(s, dict) or not s.get("used"):
+            continue
+        line = f"اختيار المدارس: {SELECTION_AR.get(s['used'], s['used'])}"
+        if s.get("predicate"):
+            line += f" ({s['predicate']})"
+        if s.get("fallback_reason"):
+            line += f" — طُلبت قاعدة البيانات ولم تُستخدم: {s['fallback_reason']}"
+        out.append(f"{tool}: {line}" if tool else line)
+    return list(dict.fromkeys(out))
 
 
 def split_limitations(limitations: list, keys: list | None) -> tuple[list, list]:

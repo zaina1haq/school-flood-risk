@@ -94,13 +94,16 @@ def _pcbs_source(r: dict) -> dict:
 
 
 def _geo_key(geography):
-    """Accept the gazetteer ids of Part A: loc:<MoE 6-digit> -> MoE locality code; gov:<COD-AB pcode> -> pcode."""
+    """Accept the gazetteer ids of Part A: loc:<MoE 6-digit> -> MoE locality code; gov:<COD-AB pcode> -> pcode;
+    pcbs:<PCBS locality code> (camps, 16 Dec) -> that code."""
     if isinstance(geography, str):
         g = geography.strip()
         if g.lower().startswith("loc:"):
             return g[4:]
         if g.lower().startswith("gov:"):
             return g[4:]
+        if g.lower().startswith("pcbs:"):
+            return g[5:]
         return g
     return geography
 

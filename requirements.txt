@@ -146,3 +146,4 @@ streamlit==1.68.0
 folium==1.0.0
 streamlit-folium==0.28.1
 win32_setctime==1.2.1; sys_platform == "win32"
+psycopg[binary]==3.3.10

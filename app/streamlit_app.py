@@ -123,6 +123,8 @@ def render_response(r: dict, i: int) -> None:
                 st.markdown(f"- {line}" + (f" — {s['date']}" if s.get("date") else ""))
     with st.expander(f"خطوات التحليل (الأدوات المستخدمة: {len(r.get('trace') or [])})"):
         st.dataframe(ui.trace_frame(r.get("trace")), width="stretch", hide_index=True)
+        for line in ui.school_selection_notes(r.get("technical") or {}):
+            st.caption(line)
     if technical:
         with st.expander("تفاصيل تقنية"):
             st.json(r.get("technical") or {})

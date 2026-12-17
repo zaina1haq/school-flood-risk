@@ -1,0 +1,67 @@
+{
+ "about": "Verified additions to the gazetteer (16 Dec 2026). Read by scripts/build_gazetteer.py. Coordinates are copied from the named source, never estimated. Every point must fall inside the PCBS locality polygon given in expected_pcbs_locality (checked at build time).",
+ "osm_credit": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "osm_snapshot_utc": "2026-12-16T12:22:11Z",
+ "aliases": [
+  {
+   "place_id": "gn:284446",
+   "name_ar": "بلاطة",
+   "aliases": ["بلاطة", "بلاطة البلد"],
+   "evidence": "GeoNames has only the Latin name (Balāţah). Arabic spelling from OpenStreetMap way 37165967 (بلاطة البلد), in the same place.",
+   "osm": "way/37165967"
+  },
+  {
+   "place_id": "gn:282260",
+   "name_ar": "رفيديا",
+   "aliases": ["رفيديا", "رفيديا البلد", "Rafidia"],
+   "evidence": "GeoNames has only the Latin name (Rafīdīyah). Arabic spelling from OpenStreetMap node 432101379 (رفيديا البلد, suburb), 421 m from the GeoNames point.",
+   "osm": "node/432101379"
+  },
+  {
+   "place_id": "gn:284592",
+   "aliases": ["عسكر"],
+   "evidence": "GeoNames already lists the Latin short name ‘Askar for this place (عسكر البلد); the same short name in Arabic, so that 'عسكر' asks between the old village and the two camps."
+  }
+ ],
+ "places": [
+  {
+   "place_id": "osm:w349104260",
+   "kind": "landmark",
+   "name_ar": "دوار الشهداء",
+   "name_en": "Martyrs' Roundabout (Ad-Duwwar)",
+   "aliases": ["الدوار", "Martyrs Roundabout", "Ad-Duwwar"],
+   "osm": "way/349104260",
+   "osm_name": "دوار الشهداء Downtown (name:en The Martyrs' Roundabout (Ad-duwwar))",
+   "lat": 32.221102,
+   "lon": 35.260792,
+   "expected_pcbs_locality": "11150920",
+   "location_method": "osm_way_centre"
+  },
+  {
+   "place_id": "osm:w345018868",
+   "kind": "university",
+   "name_ar": "جامعة النجاح الوطنية (الحرم القديم)",
+   "name_en": "An-Najah National University (Old Campus)",
+   "aliases": ["جامعة النجاح", "جامعة النجاح الوطنية", "An-Najah National University", "An-Najah University", "Najah University"],
+   "osm": "way/345018868",
+   "osm_name": "جامعة النجاح الوطنية - الحرم القديم",
+   "lat": 32.220249,
+   "lon": 35.244259,
+   "expected_pcbs_locality": "11150920",
+   "location_method": "osm_way_centre"
+  },
+  {
+   "place_id": "osm:w345017904",
+   "kind": "university",
+   "name_ar": "جامعة النجاح الوطنية (الحرم الجديد)",
+   "name_en": "An-Najah National University (New Campus)",
+   "aliases": ["جامعة النجاح", "جامعة النجاح الوطنية", "An-Najah National University", "An-Najah University", "Najah University"],
+   "osm": "way/345017904",
+   "osm_name": "جامعة النجاح الوطنية - الحرم الجديد",
+   "lat": 32.228126,
+   "lon": 35.22272,
+   "expected_pcbs_locality": "11150920",
+   "location_method": "osm_way_centre"
+  }
+ ]
+}

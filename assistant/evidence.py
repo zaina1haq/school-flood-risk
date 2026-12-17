@@ -1,0 +1,655 @@
+"""Evidence: what the tools really returned, and the check of the model's sentences against it.
+
+A number that appears somewhere in a result does not prove a sentence. Each fact therefore keeps its subject
+(which school or place), its topic (rain, runoff, distance, ...), its unit, and for counts the class or status it
+belongs to. A sentence passes only if every number in it matches a fact with a compatible topic, unit, subject
+and group, its dates are dates of the results, and it makes no forbidden claim (safety, flood probability,
+flood depth, a scenario called a forecast).
+
+Limits of this check, stated honestly: it reads words and numbers, not full meaning. It can drop a correct
+sentence with unusual wording, and it cannot judge a wrong explanation that contains no number, name or
+forbidden claim. Numbers, tables, map layers, sources and limitations shown by the interface do not depend on it:
+they are built by code from the results (assistant/compose.py).
+"""
+from __future__ import annotations
+
+import json
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+
+from assistant.arabic import digits, month_dates, plain
+
+CLASS_AR = {"very low": "منخفضه جدا", "low": "منخفضه", "medium": "متوسطه", "high": "مرتفعه", "very high": "مرتفعه جدا"}
+CLASS_NO = {1: "very low", 2: "low", 3: "medium", 4: "high", 5: "very high"}
+STATUS_WORDS = {"runoff_at_school": ("جريان محسوب هنا", "عند المدرسه", "في موقع"), "runoff_nearby": ("قريب", "بالقرب"),
+                "no_modelled_runoff": ("لا جريان", "بدون جريان", "عدم وجود جريان", "لا يوجد جريان", "لا يحسب"),
+                "insufficient_data": ("غير كاف", "بيانات ناقصه")}
+
+
+@dataclass(frozen=True)
+class Fact:
+    value: float
+    topic: str                    # rain | runoff | ia | fhi | distance | area | share | volume | count | statistic | meta
+    unit: str | None = None       # mm | m | km2 | dunum | % | m3 | None
+    subject: str | None = None    # school id, or None = the whole result
+    group: str | None = None      # counts: class or status
+    key: str = ""
+
+
+@dataclass
+class Evidence:
+    facts: list[Fact] = field(default_factory=list)
+    dates: set = field(default_factory=set)             # ISO days that belong to the results
+    years: set = field(default_factory=set)             # 2015, 2017, 2024/2025 ...
+    subjects: dict = field(default_factory=dict)        # normalised name -> school id
+    modes: set = field(default_factory=set)             # forecast | archived | scenario
+    statuses: list = field(default_factory=list)        # runoff statuses of single results
+    classes: dict = field(default_factory=dict)         # subject (or None) -> {class word}
+    passages: dict = field(default_factory=dict)        # citation number -> passage dict
+    groups: list = field(default_factory=list)          # {"total", "by_fhi_class", "by_runoff_status"} of school lists
+    schools: dict = field(default_factory=dict)         # school id -> {"class", "runoff", "rain"} of the last list
+    names: dict = field(default_factory=dict)           # school id -> its name as in the source
+    searched: bool = False                              # a document search was made in this answer
+    words: str = ""                                     # normalised text of the results and of the user's question
+    people: list = field(default_factory=list)          # "Sameer Shadeed": persons named with a title in the results
+
+    def add(self, value, topic, unit=None, subject=None, group=None, key=""):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return
+        self.facts.append(Fact(float(value), topic, unit, subject, group, key))
+
+
+_KEYS = [   # (key pattern, topic, unit); the first match wins
+    (r"^(soil_holds_first_mm|Ia_mm)$", "ia", "mm"), (r"rain_mm$", "rain", "mm"), (r"runoff.*_mm$|^sort_value$", "runoff", "mm"),
+    (r"runoff_display", "runoff", "mm"), (r"volume_m3$", "volume", "m3"), (r"^(distance_m|radius_m)$", "distance", "m"),
+    (r"_km2$", "area", "km2"), (r"_dunum$", "area", "dunum"), (r"pct|_share", "share", "%"), (r"^fhi$", "fhi", None),
+    (r"^fhi_class$", "class", None), (r"^(schools_found|schools_shown|n_schools|n_groups|schools_with.*)$", "count", None),
+    (r"^resolution_m$", "distance", "m"), (r"^model_age_hours$", "meta", "h")]
+_KEYS = [(re.compile(p), t, u) for p, t, u in _KEYS]
+
+
+def _class_word(text) -> str | None:
+    t = str(text or "").lower()
+    return t if t in CLASS_AR else None
+
+
+def collect(ev: Evidence, payload: dict) -> None:
+    """Add the facts of one successful tool result."""
+    simple, query, tool = payload.get("simple") or {}, payload.get("query") or {}, payload.get("tool")
+    if tool != "search_documents":
+        raw = json.dumps([simple, query], ensure_ascii=False, default=str)
+        ev.words += " " + plain(raw)
+        ev.people += [n for n in re.findall(r"Dr\.?\s+([A-Z][a-z]+\s+[A-Z][a-z]+)", raw) if n not in ev.people]
+    zone = [""]                                             # "within:" / "beyond:" inside the split by distance from schools
+
+    def walk(x, key, subject, group):
+        if isinstance(x, dict):
+            sid = x.get("school_id") or subject
+            if x.get("school_id"):
+                ev.names.setdefault(sid, x.get("name_ar") or x.get("name_en"))
+                for n in (x.get("name_ar"), x.get("name_en")):
+                    if n:
+                        ev.subjects[plain(n)] = sid
+            cw = _class_word(x.get("class_en"))
+            if cw:
+                ev.classes.setdefault(sid, set()).add(cw)
+                if "area_km2" in x:
+                    group = cw
+            if "group" in x and "n_schools" in x:
+                g = x["group"]
+                group = CLASS_NO.get(g, str(g)) if isinstance(g, int) else str(g)
+            if key != "displayed_results_summary" and isinstance(x.get("by_fhi_class"), dict) and "group" not in x:
+                ev.groups.append({"total": x.get("n_schools"), "by_fhi_class": {g.lower(): n for g, n in x["by_fhi_class"].items()},
+                                  "by_runoff_status": x.get("by_runoff_status") or {}})
+            for k, v in x.items():
+                if k in ("by_fhi_class", "by_runoff_status") and isinstance(v, dict):
+                    for g, n in v.items():
+                        ev.add(n, "count", None, sid, str(g).lower(), k)
+                elif k in ("within", "beyond") and isinstance(v, list):
+                    zone[0] = f"{k}:"
+                    walk(v, k, sid, group)
+                    zone[0] = ""
+                else:
+                    walk(v, k, sid, group)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, key, subject, group)
+        elif isinstance(x, (int, float)) and not isinstance(x, bool):
+            if key == "value":
+                ev.add(x, "statistic", None, None, None, str(simple.get("indicator")))
+                return
+            for rx, topic, unit in _KEYS:
+                if rx.search(key):
+                    ev.add(x, topic, unit, subject, group, zone[0] + key)
+                    return
+            ev.add(x, "meta", None, subject, group, key)
+        elif isinstance(x, str):
+            for d in re.findall(r"20\d\d-\d\d-\d\d", x):
+                ev.dates.add(d)
+            for y in re.findall(r"(?<!\d)(?:19|20)\d\d(?:/(?:19|20)\d\d)?(?![\d-])", x):
+                ev.years.add(y)
+                ev.years |= set(y.split("/"))
+            for n in re.findall(r"(?<![\d,])\d{1,3}(?:,\d{3})+(?![\d,])", x):            # "563,470 valid cells"
+                ev.add(float(n.replace(",", "")), "meta", None, subject, group, key)
+            if "display" in key:
+                m = re.search(r"\d+(?:\.\d+)?", x)
+                if m:
+                    ev.add(float(m[0]), "runoff", "mm", subject, group, key)
+
+    walk(simple, "", None, None)
+    message = digits(plain(simple.get("message_ar") or ""))                 # e.g. "less than the soil holds first (18 mm)"
+    for clause in re.split(r"[،؛:](?!\d)|\.\s", message):
+        for m in _NUMBER.finditer(clause):
+            unit, factor = _unit_after(clause, m.end())
+            before = [(x.start(), t) for t, rx in _TOPICS for x in rx.finditer(clause[:m.start()])]
+            if unit and before:
+                ev.add(float(m[1].replace(",", "")) * factor, max(before)[1], unit, key="message")
+    if isinstance(simple.get("schools"), list):
+        from assistant.compose import school_row
+        ev.schools = {r["school_id"]: {"class": CLASS_NO.get(r["fhi_class"]), "runoff": r["runoff_mm"], "rain": r["rain_mm"]}
+                      for r in map(school_row, simple["schools"])}
+        for q, n in Counter(x["runoff"] for x in ev.schools.values() if x["runoff"] is not None).items():
+            ev.add(n, "count", None, None, str(q), "same_runoff")         # the model is told how many schools share the extreme values
+    if tool == "list_layers":
+        ev.add(len(simple.get("layers") or []), "count", None, None, None, "layers")
+    for holder in (query, query.get("area") or {}, query.get("area_normalized") or {}):
+        if isinstance(holder, dict):
+            ev.add(holder.get("radius_m"), "distance", "m", key="radius_m")
+            ev.add(holder.get("school_distance_m"), "distance", "m", key="school_distance_m")
+            ev.add(holder.get("scenario_mm"), "rain", "mm", key="scenario_mm")
+    rain = simple.get("rain_source")
+    if isinstance(rain, dict):
+        ev.modes.add("scenario" if rain.get("mode") == "scenario" else
+                     ("forecast" if rain.get("is_tomorrow") else "archived"))
+        for d in (250, 500):                                   # the two fixed neighbourhoods of every runoff result
+            ev.add(d, "distance", "m", key="neighbourhood")
+    ev.add(100, "distance", "m", key="cell size")
+    for part in (simple.get("part2_modelled_runoff"), simple.get("modelled_runoff")):
+        if isinstance(part, dict) and part.get("status"):
+            ev.statuses.append(part["status"])
+    for n in (1, 5):
+        ev.add(n, "class", None, key="scale of the classes")
+
+
+# ------------------------------------------------------------------------------------------------ the check
+_UNITS = [(r"(?:سم|سنتيمتر\w*|cm)", "cm", 1), (r"(?:ملم|مم|ملليمتر\w*|مليمتر\w*|ميليمتر\w*|mm)", "mm", 1), (r"(?:كم\s*(?:²|2|مربع)|كيلومتر\w*\s+مربع\w*|km²|km2)", "km2", 1),
+          (r"(?:م\s*(?:³|3|مكعب)|متر\w*\s+مكعب\w*)", "m3", 1), (r"(?:كم|كيلومتر\w*|كيلو|km)", "m", 1000), (r"(?:دونم\w*)", "dunum", 1),
+          (r"(?:%|في المئه|بالمئه|بالمايه|في المايه)", "%", 1), (r"(?:م|متر\w*|امتار|m)", "m", 1), (r"(?:ساعه|ساعات)", "h", 1)]
+_UNITS = [(re.compile(r"\s*" + p + r"(?![\w²³])"), u, f) for p, u, f in _UNITS]
+_TOPICS = [("ia", r"(?:تحتجز|تحجز|تمتص|يمتص|امتصاص|احتجاز|تحتفظ|احتفاظ|تخزن|قبل ان يبدا|الاستخلاص الاولي|\bia\b)"), ("rain", r"(?:مطر|امطار|هطول|المطريه)"),
+           ("volume", r"(?:حجم)"), ("runoff", r"(?:جريان|السيح)"), ("fhi", r"(?:مؤشر|قابليه|\bfhi\b)"),
+           ("distance", r"(?:مسافه|تبعد|يبعد|بعد|ضمن|نطاق|محيط|قطر|حول|خلال|دائره|خليه|شبكه)"), ("area", r"(?:مساحه)"),
+           ("share", r"(?:نسبه)"), ("statistic", r"(?:سكان|نسمه|احصاء|عدد المدارس|مدارس|مدرسه|فرد)"),
+           ("count", r"(?:مدارس|مدرسه|المدارس|طبق\w+|مجموع\w+|نتيجه|نتائج)"), ("class", r"(?:فئه|فئات|درجه|مقياس)")]
+_TOPICS = [(t, re.compile(p)) for t, p in _TOPICS]
+_NUMBER = re.compile(r"(?<![\w.\-/])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d])")
+_CLASS_RX = re.compile(r"(?:منخفض|متوسط|مرتفع|عالي)(?:ه)?(?:\s+جدا)?")
+_RAIN_NEAR = re.compile(r"(?:نزل|نزول|هطل|هطول|شتت|مطر|امطار|سيناريو|توقع)\w*\W+(?:\w+\W+){0,2}$")      # "لو نزل 80 ملم", "توقع الغد (4.8 ملم)"
+_DIRECTION = re.compile(r"(?<!\w)(?:و|ب|ل|في\s+)?(?:ال)?(شمال|جنوب|شرق|غرب)(?:ي|يه|ا)?(?!\w)")
+_UNIT_OF_PLACE = re.compile(r"(?<!\w)(?:و|ب|ل)?(?:ال)?(?:محافظه|مديريه|قضاء|بلديه)\s+(\w{3,})")
+_CAUTION = re.compile(r"(?:لا|ليس|ليست)\s+(?:يعني|تعني|يضمن|تضمن|ضمان\w*|دليل\w*)")
+_NOT_MODELLED = re.compile(r"(?:ماء|مياه|المي|تصريف|مصارف|اوديه|وادي|مرتفعات|شوارع|تربه)")        # limits of the model itself (no routing, no drains)
+_NEG = r"(?:لا|ليس|ليست|ليسا|لن|لم|غير|عدم|بدون|دون|ولا)"
+_FORBIDDEN = [
+    ("safety", re.compile(r"(?<!\w)(?:ال)?(?:ا?امن|امنه|آمن|آمنه|بامان|في مامن)(?!\w)")),
+    ("no_risk", re.compile(r"(?<!\w)(?:و|ف)?(?:لا|ما)\s+(?:يوجد|توجد|في|يشكل|تشكل)?\s*(?:اي\s+)?(?:خطر|خطوره|مخاطر)(?!\s*(?:رسمي|محسوب))")),
+    ("no_flood", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا)\s+(?:يحدث|تحدث|يكون هناك|تتعرض|يتعرض)\s+(?:\w+\s+){0,2}(?:فيضان|للفيضان|لفيضان)")),
+    ("will_flood", re.compile(r"(?<!\w)(?:و|ف)?(?:سوف\s+|س)(?:يحدث|تغرق|يغرق|تتعرض|يفيض)\w*\s*(?:\w+\s+){0,2}(?:فيضان|للفيضان|للغرق)?")),
+    ("probability", re.compile(r"(?:احتمال\w*|فرصه)\s+(?:\w+\s+){0,3}\d")),
+    ("water_path", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا|سوف|س)\s*(?:ت|ي)تجمع")),
+    ("danger", re.compile(r"(?:عاليه|شديده|مرتفعه|عالي|مرتفع)\s+(?:جدا\s+)?(?:ال)?خطوره")),
+    ("depth", re.compile(r"(?:عمق|ارتفاع|منسوب)\s+(?:ال)?(?:مياه|ماء|فيضان|غمر)")),
+]
+_INTERNAL = re.compile(r"(?<![a-z_])[a-z]+_[a-z_]+(?![a-z_])")          # describe_layer, rain_mode, ...
+_NO_INFO = re.compile(r"(?<!\w)(?:و|ف)?(?:لا|ما)\s+(?:توجد|يوجد|تتوفر|يتوفر|في|املك|نملك|لدي|لدينا)\s+(?:\w+\s+){0,3}?(?:معلومات|وثائق|دراسات|نصائح|ارشادات)")
+_CAUSE = re.compile(r"(?<!\w)(?:بسبب|نتيجه\s+ل\w*|لان\w*|يعود\s+(?:ذلك\s+)?(?:ال[يى]|ل)\w*)(?!\w)")
+_KNOWN_CAUSE = re.compile(r"(?:مطر|امطار|هطول|تحتجز|تحجز|تمتص|امتصاص|بيانات|النموذج|نموذج|سيناريو|افتراض|مؤرشف|تغطيه|حدود|fhi|مؤشر)")
+_FUTURE = re.compile(r"(?<!\w)(?:غدا|الغد|بكرا|بكره|يوم غد)(?!\w)")
+
+
+def _clean(s: str) -> str:
+    return re.sub(r"[*_`#]", "", plain(s))
+
+
+def split_sentences(text: str) -> list[str]:
+    out = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        marker = re.match(r"(?:\d{1,2}[.)\-]|[-•*])\s+", line)           # "12. " stays with its sentence
+        head = marker[0] if marker else ""
+        parts = [p.strip() for p in re.split(r"(?<=[.!؟?؛])\s+(?=\S)", line[len(head):]) if p.strip()]
+        out += [head + parts[0], *parts[1:]] if parts else []
+    return out
+
+
+def _unit_after(s: str, pos: int):
+    for rx, unit, factor in _UNITS:
+        if rx.match(s, pos):
+            return unit, factor
+    return None, 1
+
+
+def _same(value: float, shown: str, factor: float) -> bool:
+    raw = shown.replace(",", "")
+    decimals = len(raw.split(".")[1]) if "." in raw else 0
+    v = float(raw) * factor
+    return abs(value - v) <= (0.5 * 10 ** -decimals) * factor + 1e-9 if decimals or factor > 1 else (
+        abs(value - v) < 1e-9 or (abs(value - v) <= 0.5 and not float(value).is_integer() and value >= 1))
+
+
+def _class_in(text: str) -> list[tuple[int, str]]:
+    out = []
+    for m in _CLASS_RX.finditer(text):
+        w = m[0].replace("عالي", "مرتفع")
+        very = w.endswith("جدا")
+        w = w.replace(" جدا", "").strip()
+        word = {"منخفض": "low", "متوسط": "medium", "مرتفع": "high"}[w.removesuffix("ه")]
+        out.append((m.start(), f"very {word}" if very and word != "medium" else word))
+    return out
+
+
+def _about_documents(sentence: str, s: str, cites: list, ev: Evidence) -> bool:
+    """A statement taken from a document, not one about a school or place of the results. The claim check judges its meaning."""
+    return bool((cites or (ev.passages and not ev.facts)) and "nbl" not in s and not any(len(n) > 5 and n in s for n in ev.subjects))
+
+
+def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset()) -> list[str]:
+    """Reasons why the sentence is not supported ([] = supported)."""
+    s = _clean(sentence)
+    problems = []
+    cites = [int(n) for n in re.findall(r"\[(\d{1,2})\]", s)]
+    if any(n not in ev.passages for n in cites):
+        problems.append("citation to a passage that was not retrieved")
+    s = re.sub(r"\[\d{1,2}\]", " ", s)
+    from_document = _about_documents(sentence, s, cites, ev)
+    for code, rx in _FORBIDDEN:
+        if from_document and code in ("depth", "water_path", "will_flood"):      # documents may speak of water levels
+            continue
+        for m in rx.finditer(s):
+            before = s[max(0, m.start() - 30):m.start()]
+            if code == "safety" and from_document and m[0].startswith("ال") and re.search(r"(?<!\w)(?:و|ب|ل)?ال\w+\s+$", before):
+                continue                                                       # "the safe design", an attribute and not a promise
+            if code == "safety" and cites and re.search(r"(?:اماكن|مكان|مواقع|موقع|منطقه|مناطق|بشكل|بطريقه)\s*$", before):
+                continue                                                       # "move equipment to a safe place", from a document
+            if code in ("safety", "will_flood", "probability", "depth") and re.search(r"(?<!\w)" + _NEG + r"(?!\w)", before):
+                continue
+            if code == "probability" and cites and re.search(r"(?<![\d.])" + re.escape(re.findall(r"[\d.]+", s[m.start():])[0].strip(".")),
+                                                             " ".join(digits(ev.passages[n].get("passage") or "") for n in cites if n in ev.passages)):
+                continue                                                       # a published probability, quoted with its source
+            if code in ("no_risk", "no_flood") and re.search(r"(?:لا يعني|ليس معناه|لا تعني|ولا يعني|ليس دليل)", before):
+                continue
+            problems.append(f"forbidden claim: {code}")
+            break
+    if not ev.searched and _NO_INFO.search(s):
+        problems.append("says that documents or information are missing, but no document search was made")
+    cause = _CAUSE.search(s)
+    if cause and ev.facts and not ev.passages and not _KNOWN_CAUSE.search(s[cause.start():]) and not (
+            _CAUTION.search(s[:cause.start()]) and _NOT_MODELLED.search(s[cause.start():])):
+        problems.append("a cause that no tool result states")
+    if ev.modes and "forecast" not in ev.modes and _FUTURE.search(s):
+        m = _FUTURE.search(s)
+        if not re.search(_NEG + r"(?!\w)", s[max(0, m.start() - 30):m.start()]):
+            problems.append("a scenario or archived day is described as tomorrow")
+    if ev.modes and "scenario" not in ev.modes and any(
+            not re.search(r"(?<!\w)و?" + _NEG + r"(?!\w)\s*(?:\w+\s+)?$", s[:m.start()]) and not re.match(r"\w*\s+(?:ال)?سابق", s[m.end():])
+            for m in re.finditer(r"(?<!\w)(?:لهذا\s+|هذا\s+)?(?:ال|ب|وال|لل|كـ?)?سيناريو", s)):
+        problems.append("a forecast is described as a scenario")
+    if ev.modes == {"scenario"} and re.search(r"(?<!\w)(?:ال)?(?:توقع|متوقع\w*|توقعات)", s) and not re.search(_NEG, s):
+        problems.append("a scenario is described as a forecast")
+
+    mentioned = {f"NBL-{m}" for m in re.findall(r"nbl[\s-]?(\d{4})", s)}
+    mentioned |= {sid for n, sid in ev.subjects.items() if len(n) > 5 and n in s}
+    unknown = {m for m in mentioned if not any(f.subject == m for f in ev.facts)}
+    if unknown and ev.facts:
+        problems.append(f"no result for {sorted(unknown)}")
+    if _INTERNAL.search(sentence.lower()):
+        problems.append("shows an internal name")
+    problems += _pairs(s, ev) + ([] if from_document else _locations(s, ev))
+    body = month_dates(re.sub(r"nbl[\s-]?\d{4}", " ", s), ev.dates)
+
+    for d in re.findall(r"20\d\d-\d\d-\d\d", body):
+        if d not in ev.dates:
+            problems.append(f"date {d} is not in the results")
+    body = re.sub(r"20\d\d-\d\d-\d\d(?:t[\d:]+z?)?", " ", body)
+    for m in re.finditer(r"(?<!\d)(?:19|20)\d\d\s*/\s*(?:19|20)\d\d(?!\d)", body):
+        if m[0].replace(" ", "") not in ev.years:
+            problems.append(f"period {m[0]} is not in the results")
+    body = re.sub(r"(?<!\d)(?:19|20)\d\d\s*/\s*(?:19|20)\d\d(?!\d)", " ", body)
+    body = re.sub(r"^\s*(?:\d{1,2}[.)\-]|[-•])\s+", "", body)                       # list markers
+
+    passage_text = " ".join(digits(p.get("passage") or "") + " " + str(p.get("page_label") or p.get("page") or "")
+                            for n, p in ev.passages.items() if not cites or n in cites)
+    for clause in re.split(r"[،؛,](?!\d)|\.\s", body):
+        topics = {t for t, rx in _TOPICS if rx.search(clause)}
+        classes = _class_in(clause)
+        for m in _NUMBER.finditer(clause):
+            shown, (unit, factor) = m[1], _unit_after(clause, m.end())
+            if shown in ev.years and unit is None:
+                continue
+            if passage_text and re.search(r"(?<![\d.])" + re.escape(shown) + r"(?![\d])", passage_text):
+                continue
+            if passage_text and unit == "%" and re.search(rf"(?<![\d.]){float(shown.replace(',', '')) / 100:g}(?!\d)", passage_text):
+                continue                                           # "20%" for "0.2 S"
+            near = [f for f in ev.facts if _same(f.value, shown, factor)]
+            if not near and unit and re.search(r"(?:حوالي|تقريبا|نحو|قرابه)\W+(?:\w+\W+)?$", clause[:m.start()]):        # "about 240 m" for 239.4 m
+                v = float(shown.replace(",", "")) * factor
+                near = [f for f in ev.facts if f.unit == unit and abs(f.value - v) <= 0.01 * v]
+            if unit:
+                near = [f for f in near if f.unit == unit]
+            elif any(f.unit is None for f in near):
+                near = [f for f in near if f.unit is None] + [f for f in near if f.unit]
+            if not near:
+                if float(shown.replace(",", "")) * factor in user_numbers and not ev.facts:
+                    continue
+                problems.append(f"number {shown}{' ' + unit if unit else ''} is not in the results")
+                continue
+            if unit is None and not topics and not classes:
+                pass
+            elif topics:
+                related = {"mm": {"rain", "runoff", "ia"}, "m": {"distance"}, "%": {"share"}, "km2": {"area"}, "dunum": {"area"},
+                           "m3": {"volume"}}.get(unit)
+                if unit == "mm":
+                    said = topics | ({"rain"} if _RAIN_NEAR.search(clause[:m.start()]) else set())
+                    ok = [f for f in near if f.topic in said or not topics & {"rain", "runoff", "ia"}]
+                    if not ok:
+                        problems.append(f"{shown} mm is {near[0].topic}, not {sorted(topics & {'rain', 'runoff', 'ia'})}")
+                        continue
+                    near = ok
+                elif related is None:
+                    ok = [f for f in near if f.topic in topics or f.topic in ("meta",) or (f.topic == "count" and f.group and (
+                              f.group in {c for _, c in classes} or (f.group in STATUS_WORDS and "runoff" in topics))) or (f.topic == "class" and topics & {"fhi", "class"})
+                          or (f.topic == "fhi" and topics & {"fhi", "class"})]
+                    if not ok:
+                        problems.append(f"{shown} is {near[0].topic}, not {sorted(topics)}")
+                        continue
+                    near = ok
+            if len(mentioned) == 1 and any(f.subject for f in near):
+                sid = next(iter(mentioned))
+                extreme = re.search(r"(?:ابعد|اقرب)", clause) and any(f.key == "distance_m" for f in near)      # checked in _extremes
+                if not extreme and not any(f.subject in (sid, None) for f in near):
+                    problems.append(f"{shown} belongs to another school than {sid}")
+                    continue
+            if unit in ("%", "km2", "dunum"):
+                zone = _wrong_zone(clause, shown, near)
+                if zone:
+                    problems.append(zone)
+                    continue
+            counts = [f for f in near if f.topic == "count"]
+            if counts and unit is None and all(f.key == "same_runoff" for f in counts):          # "32 mm at 175 schools": the pair must be right
+                amounts = [n[1] for n in _NUMBER.finditer(body) if _unit_after(body, n.end())[0] == "mm"]
+                if amounts and not any(_same(float(f.group), a, 1) for f in counts for a in amounts):
+                    problems.append(f"{shown} is not the number of schools with this runoff")
+                    continue
+            grouped = [f for f in ev.facts if f.topic in ("count", "share", "area") and f.group in CLASS_AR]
+            if counts and unit is None and classes and any(f.topic == "count" for f in grouped):
+                after = [c for p, c in classes if p >= m.end()] or [classes[-1][1]]
+                others = [n for n in _NUMBER.finditer(clause) if n.start() > m.start()]
+                first = next((p for p, c in classes if p >= m.end()), None)
+                if not (others and first is not None and others[0].start() < first):
+                    if not any(f.group == after[0] for f in counts):
+                        total = re.search(r"(?:من اصل|من بين|من مجموع|اجمالي|مجموع)\s*$", clause[:m.start()])
+                        if not (total and any(f.group is None for f in counts)):
+                            problems.append(f"{shown} is not the number of schools in class '{after[0]}'")
+                            continue
+            if unit == "%" and classes and any(f.topic == "share" for f in grouped):
+                if not any(f.group in {c for _, c in classes} for f in near if f.topic == "share"):
+                    problems.append(f"{shown}% is not the share of class {sorted({c for _, c in classes})}")
+    problems += _class_values(body, ev)
+    single = ev.classes.get(next(iter(mentioned))) if len(mentioned) == 1 else (
+        next(iter(ev.classes.values())) if len(ev.classes) == 1 else None)
+    said = {c for _, c in _class_in(s)} if re.search(r"(?:قابليه|فئه|مؤشر|fhi)", s) else set()
+    if single and said and not said & single and (mentioned or not from_document):      # a document may list all classes
+        problems.append(f"class {sorted(said)} does not match the result {sorted(single)}")
+    problems += _universal(s, ev) + _extremes(body, ev)
+    if ev.statuses and len(set(ev.statuses)) == 1 and "جريان" in s:
+        st = ev.statuses[0]
+        negative = re.search(r"(?<!\w)(?:و|ف)?(?:لا|لن|لم|عدم|بدون)\s+(?:\w+\s+){0,3}(?:ال)?جريان", s)
+        if st == "runoff_at_school" and negative and not re.search(r"(?:لا يعني|توجيه|لا تعني|لا يمثل)", s):
+            problems.append("the result has modelled runoff, the sentence denies it")
+        if st == "no_modelled_runoff" and not negative and re.search(
+                r"(?:يوجد|سيحدث|يحدث|سيكون|يتوقع|متوقع|يحسب النموذج)\s+(?:\w+\s+){0,2}جريان", s):
+            problems.append("the result has no modelled runoff, the sentence claims it")
+    return problems
+
+
+def _wrong_zone(clause: str, shown: str, near: list[Fact]) -> str | None:
+    """Values of the area within / farther than X m of a school may not be given for the whole area or for the other zone."""
+    zones = {f.key.split(":")[0] if ":" in f.key else "" for f in near}
+    if "" in zones or len(zones) != 1:
+        return None
+    zone = zones.pop()
+    if re.search(r"(?:الكليه|الكلي|الاجماليه|الاجمالي|مساحه\s+(?:ال)?محافظه|من\s+المحافظه|كامل)", clause):
+        return f"{shown} belongs to the zone '{zone}' the school distance, not to the whole area"
+    far, close = re.search(r"(?:اكثر من|ابعد|خارج|تزيد)", clause), re.search(r"(?:ضمن|اقل من|داخل)", clause)
+    if (zone == "within" and far and not close) or (zone == "beyond" and close and not far):
+        return f"{shown} belongs to the zone '{zone}' the school distance"
+    return None
+
+
+def _pairs(s: str, ev: Evidence) -> list[str]:
+    """A distance or an amount that only some schools have must stand beside one of these schools."""
+    ids = [(m.start(), m.end(), f"NBL-{m[1]}") for m in re.finditer(r"nbl[\s-]?(\d{4})", s)]
+    ids += [(m.start(), m.end(), sid) for n, sid in ev.subjects.items() if len(n) > 5 for m in re.finditer(re.escape(n), s)]
+    if not ids:
+        return []
+    out = []
+    for m in _NUMBER.finditer(re.sub(r"nbl[\s-]?\d{4}", lambda x: "#" * len(x[0]), s)):
+        unit, factor = _unit_after(s, m.end())
+        if unit not in ("m", "mm"):
+            continue
+        owners = {f.subject for f in ev.facts if f.unit == unit and _same(f.value, m[1], factor)}
+        if not owners or None in owners:
+            continue
+        before = max((x for x in ids if x[1] <= m.start()), default=None)
+        after = min((x for x in ids if x[0] >= m.end()), default=None)
+        if after and re.search(r"[،؛.|]", s[m.end():after[0]]):
+            after = None                                                       # the next school starts a new clause
+        beside = {x[2] for x in (before, after) if x}
+        if beside and not beside & owners:
+            out.append(f"{m[1]} {unit} belongs to {sorted(owners)[:3]}, not to {sorted(beside)}")
+    return out
+
+
+def _locations(s: str, ev: Evidence) -> list[str]:
+    """'in the south of Nablus', 'in the governorate of X': only when a result or the user says so."""
+    if not ev.facts and not ev.words:
+        return []
+    out = []
+    for m in _DIRECTION.finditer(s.replace("الضفه الغربيه", " ")):
+        if m[1] not in ev.words:
+            out.append(f"location '{m[0].strip()}' is not in the results")
+    for m in _UNIT_OF_PLACE.finditer(s):
+        if m[1] != "نابلس" and m[1] not in ev.words and not re.match(r"(?:ال)?(?:بالغ|مذكور|محدد|مختار|مطلوب|كامل|كل)", m[1]):
+            out.append(f"location '{m[0].strip()}' is not in the results")
+    return out
+
+
+_ALL = re.compile(r"(?<!\w)(?:و|ف)?(?:جميع|كل|كافه)(?:ها|هم)?(?:\s+(?:هذه\s+)?(?:ال)?مدارس\w*)?(?!\w)")
+
+
+def _class_values(body: str, ev: Evidence) -> list[str]:
+    """'9 schools of class very high have 39.1 mm' needs this value at every school of the class in the result."""
+    classes = {c for _, c in _class_in(body)}
+    if len(classes) != 1 or not ev.schools or not re.search(r"(?:مدارس|مدرسه|مدرستان|مدرستين)", body) or "متوسط" in body.split("جريان")[-1]:
+        return []
+    c, out = next(iter(classes)), []
+    rows = [r for r in ev.schools.values() if r["class"] == c]
+    for m in _NUMBER.finditer(body):
+        unit, factor = _unit_after(body, m.end())
+        if unit != "mm" or not rows:
+            continue
+        bad = [r for r in rows if not any(v is not None and _same(v, m[1], factor) for v in (r["runoff"], r["rain"]))]
+        if bad and any(r not in bad for r in rows):
+            out.append(f"{m[1]} mm does not hold for every school of class '{c}'")
+    return out
+
+
+def _universal(s: str, ev: Evidence) -> list[str]:
+    """'All schools are very high' needs every school of the result in that class; the same for runoff."""
+    if not ev.groups or not _ALL.search(s) or not re.search(r"(?:مدارس|مدرسه|جميعها|كلها|كافتها)", s) or "خلايا" in s or re.search(r"(?:ترتيب|رتبت|مرتبه)", s):
+        return []
+    out, tail = [], s[_ALL.search(s).start():]
+    classes = {c for _, c in _class_in(tail)}
+    if len(classes) == 1 and re.search(r"(?:قابليه|فئه|مؤشر|fhi|فيضان)", tail):
+        c = next(iter(classes))
+        if not any(g["total"] and g["by_fhi_class"].get(c) == g["total"] for g in ev.groups):
+            out.append(f"not all schools of the result are in class '{c}'")
+    tail = re.sub(r"(?:لا|ولا)\s+(?:يوجد|توجد)\s+(?:اي\s+)?(?:مدرسه|مدارس)\s+(?:بدون|بلا|دون)\s+جريان", "", tail)      # two negations: every school has runoff
+    if "جريان" in tail:
+        none = re.search(r"(?<!\w)(?:و|ف)?(?:لا|لن|لم|عدم|بدون)\s+(?:\w+\s+){0,3}(?:ال)?جريان", tail)
+        st = [g for g in ev.groups if g["by_runoff_status"]]
+        ok = [g for g in st if (g["by_runoff_status"].get("no_modelled_runoff") == g["total"] if none else
+                                not g["by_runoff_status"].get("no_modelled_runoff") and not g["by_runoff_status"].get("insufficient_data"))]
+        if st and not ok:
+            out.append("the statement about runoff does not hold for all schools of the result")
+    return out
+
+
+def _extremes(body: str, ev: Evidence) -> list[str]:
+    """'The farthest / nearest school' must be the real one of the full result, not of the shortened list."""
+    out = []
+    d = [f.value for f in ev.facts if f.key == "distance_m"]
+    if d:
+        for rx, value, name in ((r"(?:ابعد|الابعد)", max(d), "farthest"), (r"(?:اقرب|الاقرب)", min(d), "nearest")):
+            for m in re.finditer(rx, body):
+                if re.search(r"(?:الثاني|الثالث|ثاني|ثالث)\w*\W+(?:\w+\W+)?$", body[:m.start()]):
+                    continue                                              # "the second nearest"
+                part = re.split(r"(?:ابعد|اقرب)", body[m.end():])[0]
+                nums = [(n[1], _unit_after(part, n.end())) for n in _NUMBER.finditer(part)
+                        if not re.search(r"(?:ضمن|خلال|نطاق|دائره|محيط|حتي)\W+(?:\w+\W+){0,2}$", part[:n.start()])]      # "farthest ... within 2 km: ..."
+                nums = [(n, f) for n, (u, f) in nums if u == "m"]
+                if nums and not _same(value, nums[0][0], nums[0][1]):
+                    out.append(f"{nums[0][0]} m is not the distance of the {name} school")
+    span = re.search(r"(?:تتراوح|يتراوح|تراوح|تتفاوت)", body)
+    if span and ev.schools:                                              # "runoff ranges from X to Y mm"
+        part = body[span.start():]
+        nums = [m[1] for m in _NUMBER.finditer(part) if _unit_after(part, m.end())[0] == "mm"]
+        if len(nums) == 1:                                               # "from 12.3 to 39.1 mm"
+            nums = [m[1] for m in _NUMBER.finditer(part)][:2]
+        key = "rain" if re.search(r"(?:مطر|هطول)", body) and "جريان" not in body else "runoff"
+        vals = [r[key] for r in ev.schools.values() if r[key] is not None]
+        if len(nums) >= 2 and vals and not (_same(min(vals), nums[0], 1) and _same(max(vals), nums[1], 1)):
+            out.append(f"the range {nums[0]}-{nums[1]} mm is not the range of the result ({min(vals):g}-{max(vals):g})")
+    return out
+
+
+_CODES = r"(?:no_modelled_runoff|runoff_nearby|runoff_at_school|insufficient_data|very high|very low|high|medium|low)"
+
+
+def tidy(text: str) -> str:
+    """Internal codes in brackets, and headings whose content was removed, do not belong in an answer."""
+    text = re.sub(r"\s*\(\s*" + _CODES + r"\s*\)", "", text, flags=re.I)
+    text = re.sub(r"^\s*(?:كما|لكن|ولكن|لذلك|ومع ذلك)\s*،?\s+(?=\S)", "", text)          # its first sentence was removed
+    text = text.replace("التوقع الغد", "توقع الغد")
+    lines = text.splitlines()
+    while lines and (not lines[-1].strip() or re.fullmatch(r"[\s*#_]*[^.!؟?]{1,60}:[\s*_]*", lines[-1])):
+        lines.pop()
+    out = []
+    for i, line in enumerate(lines):                                  # a heading followed by nothing but a new paragraph
+        after = [x for x in lines[i + 1:i + 3] if x.strip()]
+        if re.fullmatch(r"[*#_ ]*(?:أهم|ملخص|ملاحظات|تفاصيل)[^.!؟?\d]{0,40}:[\s*_]*", line) and (not after or not re.match(r"\s*(?:[-•*]|\d+[.)])\s", after[0])):
+            continue
+        out.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+_NOT_NAME = re.compile(r"\d|قابلي|فئه|جريان|(?<!\w)(?:مم|ملم|متر|م|لا|تقع|يقع|هي|هو|على|علي|يوجد|توجد|مرتفع\w*|متوسط\w*|منخفض\w*)(?!\w)")
+
+
+def fix_school_names(text: str, ev: Evidence) -> str:
+    """'NBL-1145 (a translated name)' gets the name of the source list back: a school name is never rewritten."""
+    def listed(m):                                                  # "NBL-1241 - name", "| NBL-1241 | name |"
+        name, inner = ev.names.get(f"NBL-{m[2]}"), m[4].strip("* ")
+        if not name or not inner or len(inner.split()) > 8 or _NOT_NAME.search(plain(inner)) or plain(inner) == plain(name):
+            return m[0]
+        return f"{m[1]}{m[3]}{name}"
+    text = re.sub(r"(NBL-(\d{4}))(\*{0,2}\s*(?:\||[-–—])\s*)([^|\n،,؛:()]{2,80}?)(?=\s*(?:[|\n،,؛:(]|$))", listed, text)
+    distance = {}
+    for f in ev.facts:
+        if f.key == "distance_m" and f.subject:
+            distance.setdefault(f.value, set()).add(f.subject)
+
+    def row(line):                                                  # a table row without an id: its distance says which school it is
+        if not line.lstrip().startswith("|") or "NBL-" in line:
+            return line
+        cells = line.split("|")
+        shown = [(n[1], _unit_after(plain(c), n.end())[1]) for c in cells for n in [re.fullmatch(_NUMBER.pattern + r"\s*(?:م|متر|كم)?", plain(c).strip())] if n]
+        ids = {s for v, owners in distance.items() for n, f in shown if _same(v, n, f) for s in owners}
+        name = ev.names.get(next(iter(ids))) if len(ids) == 1 else None
+        k = next((i for i, c in enumerate(cells) if re.search(r"[^\W\d_]{2,}", c)), None)
+        if name and k is not None and not _NOT_NAME.search(plain(cells[k])) and plain(cells[k]).strip("* ") not in {n for n, s in ev.subjects.items() if s in ids}:
+            cells[k] = f" {name} "
+        return "|".join(cells)
+    text = "\n".join(row(x) for x in text.split("\n"))
+    def put(m):
+        name = ev.names.get(f"NBL-{m[2]}")
+        inner = m[4]
+        if not name or plain(inner) == plain(name) or re.search(r"\d|قابلي|فئه|جريان|مم|ملم|متر", plain(inner)):
+            return m[0]
+        return f"{m[1]}{m[3]}({name})"
+    def before(m):
+        name = ev.names.get(f"NBL-{m[3]}")
+        return m[0] if not name or plain(m[2]).strip("* ") == plain(name) else f"{m[1]}{name} (NBL-{m[3]})"
+    text = re.sub(r"(NBL-(\d{4}))(\*{0,2}\s*)\(([^()]{2,80})\)", put, text)
+    text = re.sub(r"(\*\*)([^*()\n]{3,70}?)\*\*\s*\((?:رمزها|رقمها|المعرف)?:?\s*NBL-(\d{4})\)",          # "**a translated name** (NBL-1009)"
+                  lambda m: m[0] if not ev.names.get(f"NBL-{m[3]}") or _NOT_NAME.search(plain(m[2])) else f"**{ev.names[f'NBL-{m[3]}']}** (NBL-{m[3]})", text)
+    return re.sub(r"(?<!\w)(مدرسة\s+)([^()\n:،.]{3,70}?)\s*\(NBL-(\d{4})\)", before, text)
+
+
+def fix_wording(text: str, ev: Evidence) -> str:
+    """Small repairs of words, never of values: a person's name back in its own letters; "scenario" for a forecast day."""
+    if len(ev.people) == 1:
+        text = re.sub(r"(?<!\w)(د\.|الدكتور|دكتور)\s*[\u0621-\u064A]{2,}\s+[\u0621-\u064A]{2,}", lambda m: f"{m[1]} {ev.people[0]}", text)
+    if not ev.passages and any(f.topic == "runoff" for f in ev.facts):          # runoff is never called a depth, people read it as a water level
+        text = re.sub(r"(?<!\w)(و|ب)?عمق\s+(متوسط|أقصى|اقصى)(?!\w)", lambda m: f"{m[1] or ''}جريان {m[2]}", text)
+        text = re.sub(r"(?<!\w)(و|ب)?(متوسط|أقصى|اقصى)\s+عمق(?!\w)(?!\s+(?:ال)?(?:مياه|ماء))", lambda m: f"{m[1] or ''}{m[2]} جريان", text)
+    if ev.modes and "scenario" not in ev.modes:
+        text = re.sub(r"(?<!\w)(ب|ل)?سيناريو\s+(?=(?:(?:ال)?(?:أمطار|امطار|مطر)\s+)?(?:الغد|غد|المتوقع\w*|بكرا)(?!\w))", lambda m: f"{m[1] or ''}توقع ", text)
+    return text
+
+
+def recite(text: str, ev: Evidence) -> str:
+    """A citation to the wrong passage is corrected when exactly one retrieved passage has all numbers of the sentence."""
+    def has(n, numbers):
+        t = digits(ev.passages[n].get("passage") or "")
+        return all(re.search(r"(?<![\d.])" + re.escape(x) + r"(?!\d)", t) for x in numbers)
+    for s in split_sentences(text):
+        cites = [int(n) for n in re.findall(r"\[(\d{1,2})\]", s)]
+        numbers = [m[1] for m in _NUMBER.finditer(digits(re.sub(r"\[\d{1,2}\]", " ", s))) if len(m[1]) > 1]
+        if not numbers or not ev.passages or (cites and any(n in ev.passages and has(n, numbers) for n in cites)) or ev.facts:
+            continue
+        right = [n for n in ev.passages if has(n, numbers)]
+        if len(right) == 1:
+            new = re.sub(r"\s*\[\d{1,2}\]", "", s).rstrip()
+            end = re.search(r"[.!؟]?$", new)[0]
+            text = text.replace(s, f"{new[:len(new) - len(end)]} [{right[0]}]{end}", 1)
+    return text
+
+
+def check_text(text: str, ev: Evidence, user_numbers: set = frozenset()) -> tuple[str, list[dict]]:
+    """(text without the unsupported sentences, [{sentence, problems}])."""
+    removed, lines, head = [], [], ""
+    for line in text.splitlines():
+        keep = []
+        item = re.match(r"\s*(?:[-•*]|\d+[.)])\s", line)
+        for s in split_sentences(line):
+            p = check_sentence(s, ev, user_numbers)
+            if head and item and not p:                                  # "all schools here:" also governs its list items
+                p = _universal(_clean(head + " " + re.sub(r"^\s*(?:[-•*]|\d+[.)])\s+", "", s)), ev)
+            if s.rstrip("*_ ").endswith(":"):
+                head = s if _ALL.search(_clean(s)) else ""
+            elif not item:
+                head = ""
+            if p:
+                removed.append({"sentence": s, "problems": p})
+            else:
+                keep.append(s)
+        if keep and not re.fullmatch(r"[\s*\-•:]*", " ".join(keep)):
+            lines.append(" ".join(keep))
+        elif not line.strip():
+            lines.append("")
+    out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return out, removed

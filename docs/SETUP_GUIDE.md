@@ -127,13 +127,37 @@ Results are environment-dependent. Report them as collected / passed / failed / 
 
 ## 8. To be completed after Step 9.1 and UI integration (placeholders)
 
-- **8.1 AI agent:** LLM provider and credentials, how to start the agent, how it starts the MCP server with `client_env()`. *(Pending: provider not yet chosen.)*
+- **8.1 AI agent:** see section 9.
 - **8.2 Interface (Basmala, 16 Dec; H9 final, `docs/INTERFACE_CONTRACT.md`):** with the data of §2 and the RAG model of §4 in place, and the gazetteer built (§3):
 
   ```powershell
   .venv\Scripts\python -m streamlit run app\streamlit_app.py
   ```
 
-  It opens in the browser (`http://localhost:8501`). Until Step 9.1 exists it uses the test assistant (`app/mock_agent.py`: fixed rules, no language model, the 13 MCP tools called in-process; every answer says so). When `assistant/agent.py` exists, the sidebar switches to it. Search in the documents uses the same model cache as the server (`SFR_MODEL_CACHE` or the platform default). The interface reads no forecast or screening file: without a published forecast for tomorrow it says so and offers a scenario. Tests: `tests/test_app.py` (20, including the app run headless). Last step of the integration: connect the agent and re-run them.
+  It opens in the browser (`http://localhost:8501`). The sidebar offers two assistants: **the real one** (Step 9.1, `assistant/agent.py`, Qwen3.5-4B on Ollama, §9; the default) and the **test assistant** (`app/mock_agent.py`: fixed rules, no language model, the 13 MCP tools called in-process; every answer says so). If Ollama is not running, the real assistant answers with an error that says so; switch to the test assistant to check the interface. Search in the documents uses the same model cache as the server (`SFR_MODEL_CACHE` or the platform default). The interface reads no forecast or screening file: without a published forecast for tomorrow it says so and offers a scenario. With `SFR_VECTOR_BACKEND=postgis` (`docs/DATABASE.md` §5) the line under "خطوات التحليل" says whether PostGIS or the files selected the schools. Tests: `tests/test_app.py` (25, including the app run headless with the test assistant); every answer of the real assistant is checked with the same `validate_response` in `tests/test_assistant_agent.py`.
 - **8.3 Acceptance testing:** the Arabic acceptance questions and how to run them. *(Pending: joint.)*
 - **8.4 Scheduling installation:** after approval. *(Pending.)*
+
+## 9. Local language model (Ollama) and the assistant
+
+Ollama is the required runtime (professor's oral requirement, 16 Dec 2026). Everything runs on this computer.
+
+1. **Install** (no administrator rights needed): `winget install --id Ollama.Ollama -e`. Tested version: 0.40.22.
+2. **Switch off the cloud functions:** create `%USERPROFILE%\.ollama\server.json` with `{"disable_ollama_cloud": true}` and restart Ollama. The server log must say `Ollama cloud disabled: true`.
+3. **Download the model:** `ollama pull qwen3.5:4b` (3.3 GB). Weights are stored in `%USERPROFILE%\.ollama\models`, outside OneDrive and Git. Never commit them.
+4. **Check:** `ollama list` shows the model; `ollama ps` shows how much of it runs on the GPU.
+5. **Start:** nothing to start by hand. Ollama runs in the background and the assistant starts the MCP server itself with `client_env()`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SFR_LLM_MODEL` | `qwen3.5:4b` | any installed local model with tool support |
+| `SFR_LLM_HOST` | `http://127.0.0.1:11434` | must be this computer |
+| `SFR_LLM_NUM_CTX` | `12288` | context; the tool list and instructions need about 6,500 tokens |
+| `SFR_LLM_NUM_GPU` | `99` | layers on the GPU; `auto` = Ollama decides; on a GPU memory error the assistant switches to `auto` by itself |
+| `SFR_LLM_TIMEOUT_S` | `300` | time limit of one model request |
+
+**Memory.** With qwen3.5:4b, the 4 GB graphics card is full and about 1 GB of 14 GB RAM stays free. Close other heavy programs before a demonstration. Keep the computer awake: a sleeping computer stops the answer.
+
+## 10. PostGIS database (optional, recommended for the demonstration)
+
+Three steps, described in `docs/DATABASE.md` section 5. Without it the tools use the local files.
