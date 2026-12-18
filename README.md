@@ -1,4 +1,6 @@
-# School flood screening for Nablus
+# Sayl · سَيل: flood screening for Nablus schools
+
+*Sayl* is Arabic for a flash flood. The name is not a claim about the model: no flood is simulated.
 
 An Arabic chat-and-map assistant that helps planners see **which of the 323 schools of Nablus Governorate to look at first** when heavy rain is expected. Course project, An-Najah National University.
 

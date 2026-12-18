@@ -31,7 +31,7 @@ try:  # the real assistant (Step 9.1), when it is in the project
 except Exception:  # noqa: BLE001
     real_answer = None
 
-st.set_page_config(page_title="فحص تعرّض المدارس لخطر الفيضان — نابلس", page_icon="🌧️", layout="wide")
+st.set_page_config(page_title="سيل — فحص مدارس نابلس لخطر الفيضان", page_icon="🌧️", layout="wide")
 st.markdown(ui.RTL_CSS, unsafe_allow_html=True)
 
 ss = st.session_state
@@ -63,7 +63,7 @@ with st.sidebar:
 
 answer_fn = real_answer if agent_name == "المساعد الحقيقي" else mock_agent.answer
 
-st.title("🌧️ فحص تعرّض المدارس لخطر الفيضان — نابلس")
+st.title("🌧️ سيل — فحص مدارس نابلس لخطر الفيضان")
 st.caption(ui.DISCLAIMER_AR)
 
 chat_col, map_col = st.columns([5, 6], gap="medium")

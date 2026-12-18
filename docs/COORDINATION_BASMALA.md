@@ -103,3 +103,33 @@ You can fill the tables with `--pcbs` once the three additions are in.
 | One line in your test | `tests/test_mcp_part_b.py::test_documents_answer_with_page_citations_in_arabic_and_english` expected Shadeed 2019 / 2023 for "ما هي طريقة رقم المنحنى لحساب الجريان؟"; the top 3 are now NEH 630 Ch. 10, the source of the method. I added `nrcs_neh630_ch10` to the accepted documents; nothing else changed |
 | rag tables in pgvector | **done** (`db/schema_rag.sql`, `src/rag_store.py`, `scripts/load_rag_pgvector.py`, 13 tests; `docs/PGVECTOR_PLAN.md` §5). On a Linux copy: copy = files bit for bit; 79 of 79 questions give the same passages in the same order; full suite 934 passed with files and with pgvector + PostGIS and no fallback. `SFR_RAG_BACKEND=pgvector` switches the search, with the same fallback rules as yours |
 | pgvector on Windows | `scripts/windows/build_pgvector.bat` (run as administrator on my laptop); then the three files and `SHA256.txt` for yours |
+
+## 7. From Basmala, 18 December 2026
+
+**pgvector on Windows (your question).** Run on my laptop on 18 Dec, 14:19:
+
+| Check | Result |
+| --- | --- |
+| `certutil -hashfile "C:\Program Files\PostgreSQL\17\lib\vector.dll" SHA256` | `b7893d5c05660957479181d6d538304db55036676550f505a1ec51c2916ab0fb` (same as in `SHA256.txt` and in the zip) |
+| `SELECT version();` | PostgreSQL 17.11 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit |
+| `SELECT extversion FROM pg_extension WHERE extname = 'vector';` | 1.0.0 |
+| `SELECT '[1,2,3]'::vector <=> '[1,2,4]'::vector;` | 0.00853986601633272 (the exact cosine distance) |
+| `rag.passage_window` | 1,223 vectors of 384 dimensions; `load_rag_pgvector.py --check` all ok, 79 of 79 questions give the same answers as the files |
+
+The database on my laptop was created with `create_database.py` and loaded with `load_postgis.py --pcbs` the day
+before (every check ok, PCBS 8,221 values exact).
+
+**The word "exposure" (section 2 of `docs/INTEGRATION_2026-12-18.md`).** Decided: the project is called
+**Sayl · سَيل** (Arabic for a flash flood), with the plain subtitle "flood screening for Nablus schools /
+فحص مدارس نابلس لخطر الفيضان". Changed in this commit: the interface title and page title, the README, the
+`OUTSIDE` answer of the assistant (it said "فحص تعرّض المدارس للفيضان"; your test compares with the constant, so it
+still passes), the MCP server title and the module docstrings of `mcp_server` and `src`.
+
+Not changed, on purpose:
+
+- the indexed documents (`docs/METHODOLOGY.md`, `docs/TEAM_DECISIONS_2026-12-11.md`, `docs/DATA_SOURCES.md`, the
+  titles in `rag/corpus/manifest.json`): changing them changes the corpus checksums and needs a new index and a new
+  pgvector load on the day of the freeze. They can follow after the discussion;
+- the decision record T10 and `docs/PLAN.md`, which keep the wording they were approved with.
+
+The name is not a claim about the model: runoff is still computed cell by cell, without routing (T15).
