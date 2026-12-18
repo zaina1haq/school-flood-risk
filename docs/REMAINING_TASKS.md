@@ -36,7 +36,8 @@ Manual QGIS check by Zaina:
 - [x] Review and approve the pre-freeze corrections; commit and push `4d5bc46`.
 - [x] Confirm the references Q09 and Q16 by hand in QGIS.
 - [ ] Restart Windows once and check that the refresh, PostgreSQL and Ollama start by themselves.
-- [ ] Approve the freeze, then the acceptance and blind runs.
+- [x] Approve the freeze at `1e4c0be` (18 December).
+- [ ] Approve the acceptance and blind runs.
 - [ ] Rehearse the demonstration.
 
 ## Basmala
@@ -53,7 +54,7 @@ Manual QGIS check by Zaina:
 
 - [x] Commit the reviewed changes by file name (`4d5bc46`).
 - [x] Commit the record of the QGIS check.
-- [ ] Freeze: record commit, model, index and data checksums.
+- [x] Freeze: commit `1e4c0be`, model, index and data checksums recorded (`docs/FREEZE_2026-12-18.md`).
 - [ ] Run the 30 public acceptance questions, then the blind questions. No tuning afterwards.
 - [ ] Write the acceptance report with failures included.
 - [ ] Put the final results into the requirements table, README and slides.
