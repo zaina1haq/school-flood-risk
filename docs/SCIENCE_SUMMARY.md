@@ -59,6 +59,7 @@ In Arabic, as the assistant says it: «الجريان السطحي هو جزء �
 - **Daily total only.** Intensity within the day is not represented.
 - **S does not change with soil wetness.** This is future research.
 - **School list of 2015.** Private schools are under-represented, and a school is one point, not a building.
+- **Population is already inside FHI.** The published FHI combines nine factors, and one of them is population density, taken from census data for each district (Shadeed 2019, pp. 7, 8 and 10). So FHI is not a purely physical index. We use the finished map and add nothing to it. The PCBS population values that the assistant shows are supplementary: they enter none of our calculations (FHI classes, runoff, school screening, distances, counts).
 - **FHI breaks were recomputed.** The paper gives the method, not the numbers; our breaks reproduce its district table within 0.91 percentage points on average.
 - **A scenario is not a forecast**, and an archived forecast is not tomorrow's. Both are always labelled.
 - **The language model can be wrong.** Code removes unsupported sentences, but the checks read words and numbers, not full meaning. New wording can pass them, and sometimes a correct sentence is removed (measured in `docs/AGENT_ARCHITECTURE.md`, section 3.4).
