@@ -3,19 +3,25 @@
 **Status:** draft, 18 December 2026. **Written for:** Zaina and Basmala. Discussion: Sunday 20 December.
 Order: review → pgvector → freeze → acceptance and blind questions → report and slides.
 
-## Done on 18 December (not committed, waits for Zaina's review)
+## Done on 18 December
+
+Reviewed and committed (`802dd4c`):
 
 - Questions about a flood happening get no "yes" or "no" any more (`docs/AGENT_ARCHITECTURE.md`, section 3.3).
 - `pcbs_indicator` can read PostgreSQL. All 8,221 values equal the CSV file, which stays the default and the named fallback (`docs/DATABASE.md`).
 - The 11 spatial references were calculated a third time, without QGIS and without project code: all equal. Two need a decision by eye (Q09, Q16).
-- Zaina reports that Basmala sent the independent checksum and her Windows results for pgvector.
+
+After that commit, waiting for Zaina's review:
+
+- Basmala's checksum equals the file on Zaina's laptop; her Windows results are recorded as hers (`docs/PGVECTOR_INSTALL_PROCEDURE.md`, 0.1).
+- New database backup, package unpacked and checked again.
+- The hourly refresh renews the list of forecast runs in PostgreSQL (`docs/FORECAST_REFRESH.md`, 1.1).
 
 ## Zaina
 
-- [ ] Review the changes and drafts, then approve a commit.
-- [ ] pgvector: compare Basmala's checksum with the value in `docs/PGVECTOR_INSTALL_PROCEDURE.md`, section 0.1. All 64 characters must agree. If not, stop.
-- [ ] Write the result of this comparison, and how she sent the value, into that file.
-- [ ] Install pgvector (administrator window and the `postgres` password; section 0).
+- [ ] Install pgvector: steps 0.4 and 0.5 of `docs/PGVECTOR_INSTALL_PROCEDURE.md` (administrator window, then the `postgres` password in pgAdmin).
+- [ ] Decide about taking over Basmala's commit `2b01a49` (project name Sayl, her pgvector results).
+- [ ] Review the integration report, then approve a commit.
 - [ ] Confirm the QGIS references by hand, above all Q09 and Q16.
 - [ ] Restart Windows once and check that the refresh, PostgreSQL and Ollama start by themselves.
 - [ ] Approve the freeze, then the acceptance and blind runs.
@@ -24,8 +30,7 @@ Order: review → pgvector → freeze → acceptance and blind questions → rep
 ## Basmala
 
 - [x] Checksum of `vector.dll` and Windows results (reported by Zaina on 18 December).
-- [ ] Add the Windows results to the repository: PostgreSQL version, commands, output. On 18 December her branch did not have them yet.
-- [ ] Decide the word "تعرّض" in the interface title: the project calculates no exposure.
+- [x] Windows results in the repository, and the new title without "تعرّض": on her branch (`2b01a49`), not merged yet.
 - [ ] Optional: one line under "خطوات التحليل" for the PCBS store (`technical.statistics_store`), like the one for the schools.
 - [ ] Check the documents and PCBS parts of the requirements table and the setup guide.
 - [ ] Say whether the data package (corpus, index, PCBS files) for submission is complete.

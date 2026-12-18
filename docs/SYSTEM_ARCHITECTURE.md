@@ -150,7 +150,7 @@ flowchart TB
 ```
 
 - An old forecast is never shown as tomorrow's. If there is none for tomorrow, the assistant says so.
-- The list of runs in the database (`sfr.forecast_run`) is **information only** and is renewed by hand with `load_postgis.py --forecast-runs`.
+- The list of runs in the database (`sfr.forecast_run`) is **information only** and is renewed after every refresh. A database that is off does not affect the forecast.
 
 ## 6. Database
 

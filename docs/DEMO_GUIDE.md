@@ -6,12 +6,11 @@
 ## 1. Before the demonstration (15 minutes earlier)
 
 1. Connect the charger and the internet. Close heavy programs: the language model fills the 4 GB graphics card and leaves about 1 GB of memory free.
-2. Renew the forecast, and the list of runs if the database is shown:
+2. Renew the forecast. This also renews the list of runs in the database:
    ```powershell
    .venv\Scripts\python scripts\refresh_forecast.py
-   .venv\Scripts\python scripts\load_postgis.py --forecast-runs
    ```
-   `published` and `up_to_date` are both good.
+   `published` and `up_to_date` are both good. `database_list` should say `updated` or `unchanged`.
 3. Start the interface with schools and PCBS values from PostgreSQL:
    ```powershell
    $env:SFR_VECTOR_BACKEND = "postgis"

@@ -66,6 +66,19 @@ No threshold, weight or probability was added. FHI and runoff stay separate.
 - The MCP server answers "tomorrow" only with a run whose day is tomorrow at call time (`mcp_server.data.select_forecast`, freshness rule). Otherwise it answers `no_forecast` and describes the latest run without using it.
 - Tested in `test_old_pointer_is_never_moved_to_present_an_archive_as_tomorrow`.
 
+### 1.1 List of runs in PostgreSQL (18 December 2026)
+
+After `refresh()` has ended and released its lock, the command brings `sfr.forecast_run` in line with the valid bundles (`sync_forecast_runs()` in `src/postgis_load.py`). The table is information only; the tools never choose a forecast from it.
+
+- **It cannot disturb the forecast.** The step only reads the bundles. It changes neither status, exit code, pointer, manifest nor recovery. It has a short connection limit (3 s), a lock limit (5 s) and a limit per SQL statement (10 s).
+- **All or nothing.** One transaction compares the whole list and replaces it only if something differs. If no bundle can be read, the old list stays.
+- **It catches up.** If the database is off, the next hourly run does it. It is skipped when another refresh is running (`busy`) and with `--no-database`.
+- **Result:** `database_list` in the printed report, and `data/processed/forecast_database_sync.json`: `updated`, `unchanged`, `not_available` or `failed`, with a reason without private details.
+
+Tests: `tests/test_forecast_list_sync.py`. First real run, 18 December 14:49 local: 6 runs became 9, and `load_postgis.py --check` passes completely.
+
+**Example of a refused download (18 December, 12:20 UTC).** Open-Meteo returned two different series for the same model point, at the first check after the 06 UTC run appeared. The refresh published nothing and kept the valid forecast. The next attempt, at 12:47 UTC, succeeded. A mixture of two model runs at the provider is the likely cause, but it was not proven.
+
 ## 2. How to run it
 
 ```

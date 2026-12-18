@@ -91,9 +91,9 @@ Full definitions with all rules: `db/schema_sfr.sql`.
 | `forecast_run` | one per published run | day, model run, time window, raster file names | metadata of the bundles |
 | `indicator`, `indicator_level`, `indicator_value` | 8, 16 and 8,221 with `--pcbs` (empty without) | PCBS values exactly as published, only at the levels PCBS publishes them | `pcbs_indicators.csv` |
 
-- **The PCBS tables are filled with `--pcbs`** (Basmala agreed on 17 Dec and added `indicator_level`: the database refuses a value at a level PCBS does not publish, a period that is not `2017` or `2024/2025` in form, and a negative value). `--check` compares every one of the 8,221 values with the file. The PCBS tool still reads its file.
+- **The PCBS tables are filled with `--pcbs`** (Basmala agreed on 17 Dec and added `indicator_level`: the database refuses a value at a level PCBS does not publish, a period that is not `2017` or `2024/2025` in form, and a negative value). `--check` compares every one of the 8,221 values with the file.
 - **The PCBS tool reads these tables when `SFR_PCBS_BACKEND=postgres`** (18 December, `mcp_server/pcbs_store.py`). The default is the CSV file. Values, units, periods, sources and notes come from PostgreSQL; names of places come from the crosswalk file, which also finds the place.
-- **`forecast_run` is information only.** It is not renewed by the hourly refresh: run `load_postgis.py --forecast-runs`, otherwise `--check` reports a different number of runs. The tools choose tomorrow's forecast from the validated bundles, never from this table.
+- **`forecast_run` is information only.** Since 18 December `scripts/refresh_forecast.py` renews it after every refresh (`docs/FORECAST_REFRESH.md`, section 1.1). The tools choose tomorrow's forecast from the validated bundles, never from this table.
 - **Rules inside the database:** 13 references between tables, unique keys, valid and non-empty polygons, correct coordinate system, locality code inside its governorate, forecast window after the model run.
 
 ## 4. Spatial SQL and indexes
@@ -141,7 +141,7 @@ Needs PostgreSQL 17 with PostGIS, the project data (`docs/SETUP_GUIDE.md` sectio
 | When | Command |
 | --- | --- |
 | A data file changed | `load_postgis.py --rebuild` |
-| After a forecast refresh, to renew the list of runs | `load_postgis.py --forecast-runs` |
+| The list of runs, if the automatic step was off or failed | `load_postgis.py --forecast-runs` |
 | Compare database and files at any time | `load_postgis.py --check` |
 
 **Seeing it in pgAdmin:** server `localhost`, database `school_flood_risk`, Schemas, `sfr`, Tables.
