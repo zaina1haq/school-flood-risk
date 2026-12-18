@@ -1,7 +1,7 @@
 # school-flood-risk
 
-School flood exposure screening for Nablus Governorate (FHI + SCS-CN runoff from the ECMWF forecast),
-with an Arabic chat-and-map assistant.
+**Sayl · سَيل**: flood screening for Nablus schools (FHI + SCS-CN runoff from the ECMWF forecast),
+with an Arabic chat-and-map assistant. (*Sayl* is Arabic for a flash flood.)
 
 Setup, data and tests: `docs/SETUP_GUIDE.md`.
 

@@ -1,4 +1,4 @@
-"""MCP server: School Flood Exposure Screening — Part A and Part B tools (read-only, local data).
+"""MCP server: Sayl, flood screening for Nablus schools — Part A and Part B tools (read-only, local data).
 
 Run (stdio transport, for an MCP client such as the agent of Step 9 or MCP Inspector):
 
@@ -66,7 +66,7 @@ How to use them:
     cite, so say that the documents do not cover it. Layers: list_layers / describe_layer.
 """
 
-server = MCPServer(name="school-flood-screening", title="School Flood Exposure Screening",
+server = MCPServer(name="school-flood-screening", title="Sayl: flood screening for Nablus schools",
                    instructions=INSTRUCTIONS, version="0.1.0")
 log = logging.getLogger("mcp_server")
 

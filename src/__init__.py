@@ -1,4 +1,4 @@
-"""Shared, tested code for the School Flood Exposure Screening project.
+"""Shared, tested code for Sayl, the flood screening project for Nablus schools.
 
 Environment fix (found in Step 1.1): a PostgreSQL/PostGIS installation can set the
 Windows variables PROJ_LIB / PROJ_DATA / GDAL_DATA to its own, older copies of the
