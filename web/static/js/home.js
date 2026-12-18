@@ -103,16 +103,17 @@
     }
     render(_, s) {
       var self = this, H = s.H, isMap = s.phase === 'map', ch = s.ch, fc = s.fc, fok = fc && fc.ok;
-      var fresh = fok && (fc.freshness_status === 'current' || fc.freshness_status === 'fresh');
+      var fresh = fok && fc.freshness_status !== 'past' && fc.freshness_status !== 'unknown';
+      var fcTitle = !fok ? 'The forecast.' : fc.freshness_status === 'tomorrow' ? 'Tomorrow\u2019s forecast.' : fc.freshness_status === 'today' ? 'Today\u2019s forecast.' : 'The latest forecast.';
       var fcAll = fok ? fc.counts.at_school + fc.counts.nearby : 0;
       var CH = [
         { t: 'Welcome to Nablus Governorate.', b: 'Every square is 100 m wide, 60,507 of them. Every pin is one of its 323 schools. Drag the map to turn it.' },
         { t: 'Some ground floods more easily.', b: 'Researchers scored how easily each square floods. Red and tall means the land floods easily.' },
         { t: 'Now you make it rain.', b: 'Press and hold the button. Watch where the water starts to run and which schools it reaches.' },
         { t: 'Fly to a town.', b: 'Pick a town, then click any school pin to open its card.' },
-        { t: fok ? (fresh ? 'Tomorrow\u2019s forecast.' : 'The latest forecast.') : 'The forecast.',
+        { t: fcTitle,
           b: !fc ? 'Loading the forecast\u2026' : !fok ? (fc.text_en || 'No forecast is available yet.') :
-            'For ' + day(fc.forecast_day) + ' the forecast is ' + fc.rain_min + ' to ' + fc.rain_max + ' mm. ' +
+            'For ' + day(fc.forecast_day) + ' the forecast is ' + (fc.rain_min === fc.rain_max ? fc.rain_max + ' mm everywhere' : fc.rain_min + ' to ' + fc.rain_max + ' mm') + '. ' +
             (fcAll === 0 ? 'Water only starts running at the first schools above ' + fc.lowest_threshold + ' mm, so every school stays dry.'
               : fc.counts.at_school + ' schools would have water at the school and ' + fc.counts.nearby + ' more nearby.') +
             (fresh ? '' : ' This forecast is from an earlier day; a newer one has not been downloaded yet.') }

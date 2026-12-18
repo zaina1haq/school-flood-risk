@@ -70,7 +70,7 @@
       var school = map && s.sel ? map.byId[s.sel] : null;
       var counts = fok ? fc.counts : null, fcAll = counts ? counts.at_school + counts.nearby : 0;
       var chip = !fc ? ['جارٍ قراءة التوقع…', '#F2F4F7', '#475467'] : !fok ? ['لا يوجد توقع بعد', '#F2F4F7', '#475467'] :
-        [(fc.freshness_status === 'past' ? 'آخر توقع (' + fc.forecast_day + '): ' : 'توقع ' + fc.forecast_day + ': ') + (fcAll ? 'جريان عند ' + fcAll + ' مدرسة' : 'لا جريان عند أي مدرسة'), fcAll ? '#FEF3F2' : '#ECFDF3', fcAll ? '#D92D20' : '#067647'];
+        [(fc.freshness_status === 'past' ? 'آخر توقع (' + fc.forecast_day + '): ' : fc.freshness_status === 'tomorrow' ? 'توقع الغد: ' : fc.freshness_status === 'today' ? 'توقع اليوم: ' : 'توقع ' + fc.forecast_day + ': ') + (fcAll ? 'جريان عند ' + fcAll + ' مدرسة' : 'لا جريان عند أي مدرسة'), fcAll ? '#FEF3F2' : '#ECFDF3', fcAll ? '#D92D20' : '#067647'];
       var rainAt = function (sc) { if (!fok || !map) return null; if (!self.r10) { var b = atob(fc.R10), a = new Uint8Array(b.length); for (var k = 0; k < b.length; k++) a[k] = b.charCodeAt(k); self.r10 = new Uint16Array(a.buffer); } var v = self.r10[sc.r * map.W + sc.c]; return v === 65535 ? null : v / 10; };
       var items = [];
       if (s.palette) {
