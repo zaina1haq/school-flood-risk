@@ -1,13 +1,13 @@
 # Installing pgvector on PostgreSQL 17 (Windows): procedure
 
-**Written for:** Zaina and Basmala. **Status, 18 December 2026:** checked by both, backup made, not yet installed on Zaina's laptop; follow section 0. The sections after it are the earlier preparation.
+**Written for:** Zaina and Basmala. **Status, 18 December 2026:** installed, loaded and checked on both laptops. Section 0 is the procedure that was used. The sections after it are the earlier preparation.
 **Related:** `docs/PGVECTOR_PLAN.md` (why, and how the document search would use it). Where the two differ, this file is newer.
 
 > **Decided later on 17 December 2026 (Zaina):** pgvector **1.0.0**, with the build that Basmala made and tested. This replaces the recommendation of 0.8.7 below, which stays as a record.
 
 ## 0. Install the package received from Basmala (current procedure)
 
-**Status, 18 December 2026, afternoon:** unpacked and checked (0.3 is done), ready to copy. About 10 minutes, at the laptop. You need a Windows administrator prompt and the `postgres` password. PostgreSQL does not need a restart.
+**Status, 18 December 2026:** done on Zaina's laptop (results in 0.7). About 10 minutes, at the laptop. You need a Windows administrator prompt and the `postgres` password. PostgreSQL does not need a restart.
 
 ### 0.1 What was checked
 
@@ -42,7 +42,7 @@ Zaina received these directly from her, separately from the archive. Basmala als
 | Vectors loaded | 1,223, with 384 dimensions |
 | `load_rag_pgvector.py --check` | passed; same answers as the files for 79 of 79 questions |
 
-#### Checked on Zaina's laptop (18 December, 14:45)
+#### Checked on Zaina's laptop before the installation (18 December, 14:45)
 
 | Check | Result |
 | --- | --- |
@@ -51,7 +51,6 @@ Zaina received these directly from her, separately from the archive. Basmala als
 | Older pgvector | none |
 | Rights of `sfr_loader` | enough to create and fill the tables; nothing more is needed from `postgres` after 0.5 |
 | Backup of schema `sfr` | `school_flood_risk_before_pgvector_20261218T1445.dump` in `%LOCALAPPDATA%\school-flood-risk\backups`, with checksum; its contents were read back (323 schools, 8,221 PCBS values) |
-| pgvector itself | not installed yet, so nothing is tested here |
 
 ### 0.2 Files and destinations
 
@@ -103,6 +102,20 @@ SELECT '[1,2,3]'::vector <=> '[1,2,4]'::vector;                   -- about 0.008
 Expected: 10 documents, 253 passages, 1,223 windows, every line `ok`.
 
 **Undo:** `DROP EXTENSION vector CASCADE;` as `postgres` (this removes the stored vectors too; the index files are not touched), then delete the 45 files as administrator.
+
+### 0.7 Result on Zaina's laptop (18 December, after the installation)
+
+| Check | By | Result |
+| --- | --- | --- |
+| `CREATE EXTENSION vector;`, version, cosine distance | Zaina in pgAdmin, repeated as `sfr_reader` | 1.0.0; 0.00853986601633272, the same as Basmala |
+| Installed `vector.dll` | SHA-256 | the expected value |
+| Copy equals the files | `load_rag_pgvector.py --check` | 10 documents, 253 passages, 1,223 windows; texts and citations equal; vectors equal bit for bit; all 384 values long |
+| Model recorded with the build | `rag.index_build` | `paraphrase-multilingual-MiniLM-L12-v2`, revision `faf4aa4225822f3bc6376869cb1164e8e3feedd0` |
+| Same retrieval as the files | same command | 79 of 79 questions (development set; largest cosine difference 1.8e-07) |
+| Whole answers of `search_documents` | 6 further questions | same answer and sources; only the technical part that names the store differs |
+| pgvector really does the work | scan counter of `rag.passage_window` | 2 searches, 2 scans; none with the files |
+| Read-only | `sfr_reader` | no right to write; a `DELETE` is refused |
+| Database off | real MCP server | files answer with the warning `pgvector_unavailable_files_used`, or `data_unavailable` with `SFR_RAG_FALLBACK=none` |
 
 ## 1. Earlier recommendation (record)
 

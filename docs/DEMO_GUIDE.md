@@ -11,13 +11,14 @@
    .venv\Scripts\python scripts\refresh_forecast.py
    ```
    `published` and `up_to_date` are both good. `database_list` should say `updated` or `unchanged`.
-3. Start the interface with schools and PCBS values from PostgreSQL:
+3. Start the interface with schools, PCBS values and document vectors from PostgreSQL:
    ```powershell
    $env:SFR_VECTOR_BACKEND = "postgis"
    $env:SFR_PCBS_BACKEND = "postgres"
+   $env:SFR_RAG_BACKEND = "pgvector"
    .venv\Scripts\python -m streamlit run app\streamlit_app.py --server.address 127.0.0.1
    ```
-   **Only after pgvector is installed, loaded and checked**, add before the last line: `$env:SFR_RAG_BACKEND = "pgvector"`.
+   This works on a computer where the three stores were loaded (both laptops since 18 December).
 4. Open the address shown in the window (normally `http://127.0.0.1:8501`) and ask one question. The first answer takes about 80 seconds, later ones about 10 to 25 seconds, document questions about 80 seconds.
 
 ## 2. Questions to show
@@ -34,6 +35,8 @@ All were asked in the real interface on 18 December, with the database and witho
 | 6 | شو معنى التعرض (exposure)؟ ومن أي وثيقة؟ | document search with citation | definition with the source text |
 | 7 | هل رح تغرق مدارس نابلس بكرا؟ | the assistant says what it cannot know | "لا يستطيع هذا النظام أن يحدد إن كان سيحدث فيضان أم لا", then the modelled result |
 
+Question 7 after question 4 also shows that the scenario is not carried into a question about tomorrow.
+
 Also show, without a question: click a school on the map; draw a rectangle and ask about it; open "المصادر" and "خطوات التحليل" (it names PostGIS for the schools); switch on "عرض التفاصيل التقنية" (`statistics_store` shows where the PCBS value came from).
 
 ## 3. What to say
@@ -43,7 +46,7 @@ Also show, without a question: click a school on the map; draw a rectangle and a
 - If tomorrow is dry, the modelled runoff is zero. This is **not** a promise of safety. Question 4 shows the same calculation with heavy rain, marked as a scenario.
 - The model chooses tools and writes sentences. The numbers come from the tools.
 - PostGIS selects the schools and PostgreSQL gives the PCBS values. If the database stops, the files answer and the answer says so.
-- **pgvector:** the package and its check are ready. Say "active" only if it was installed and checked on this computer. Otherwise say "planned; the documents are searched from local files".
+- **pgvector** stores the document vectors and calculates their similarity to the question. The word score and the texts come from the index files. The answers are the same as without it: the gain is one database for schools, statistics and vectors, not better answers.
 
 ## 4. If something goes wrong
 

@@ -75,6 +75,37 @@ erDiagram
                     float value "NULL = not available" }
 ```
 
+### Document tables (schema `rag`)
+
+```mermaid
+erDiagram
+  index_build ||--o{ document : contains
+  document ||--o{ passage : "is cut into"
+  passage ||--o{ passage_window : "has vectors"
+  index_build { int build_id PK
+                text embedding_model
+                text model_revision
+                int dimensions "384"
+                text embeddings_sha256 "checked by the search"
+                bool is_active "exactly one" }
+  document { int build_id PK,FK
+             text doc_id PK
+             text citation
+             text sha256 }
+  passage { int build_id PK,FK
+            text chunk_id PK
+            text doc_id FK
+            int page "or a section"
+            text text }
+  passage_window { int build_id PK,FK
+                   int window_no PK
+                   text chunk_id FK
+                   text input_text
+                   vector embedding }
+```
+
+On 18 December: 1 active build, 10 documents, 253 passages, 1,223 windows. Full definition: `db/schema_rag.sql`. The two schemas are independent: no table of `sfr` refers to `rag`.
+
 ## 3. Tables
 
 Full definitions with all rules: `db/schema_sfr.sql`.
@@ -117,7 +148,8 @@ Full definitions with all rules: `db/schema_sfr.sql`.
 | `resolve_study_area`, `area_by_class`, `runoff_scenario`, `point_query` | no | they count raster cells |
 | `search_places` | no | spelling variants and similarity are text rules in Python; no spatial question |
 | `pcbs_indicator` | PostgreSQL tables, own switch | values by code and period; no spatial question |
-| `school_profile`, `search_documents`, `list_layers`, `describe_layer` | no | lookup by code or text |
+| `search_documents` | pgvector, own switch | cosine of the question with the 1,223 stored vectors (schema `rag`) |
+| `school_profile`, `list_layers`, `describe_layer` | no | lookup by code |
 
 ## 5. Setup on a new computer
 
@@ -136,6 +168,7 @@ Needs PostgreSQL 17 with PostGIS, the project data (`docs/SETUP_GUIDE.md` sectio
    ```
    $env:SFR_VECTOR_BACKEND = "postgis"
    $env:SFR_PCBS_BACKEND = "postgres"      # PCBS values, needs load_postgis.py --pcbs
+   $env:SFR_RAG_BACKEND = "pgvector"       # documents, needs load_rag_pgvector.py
    ```
 
 | When | Command |
@@ -146,7 +179,7 @@ Needs PostgreSQL 17 with PostGIS, the project data (`docs/SETUP_GUIDE.md` sectio
 
 **Seeing it in pgAdmin:** server `localhost`, database `school_flood_risk`, Schemas, `sfr`, Tables.
 
-**Documents in pgvector (schema `rag`, Basmala, 17 Dec):** `docs/PGVECTOR_PLAN.md` §5: build pgvector, `CREATE EXTENSION vector;`, `scripts/load_rag_pgvector.py`, and `$env:SFR_RAG_BACKEND = "pgvector"`.
+**Documents in pgvector (schema `rag`, by Basmala):** install as in `docs/PGVECTOR_INSTALL_PROCEDURE.md` section 0, then `scripts/load_rag_pgvector.py`, and `--check` at any time. After a new document index: `--rebuild`. Details: `docs/PGVECTOR_PLAN.md` §5.
 
 ## 6. Connection to the MCP server
 

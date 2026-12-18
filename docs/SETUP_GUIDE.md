@@ -2,7 +2,7 @@
 
 Written 15 Dec 2026; brought up to date 18 Dec 2026 (draft for review). It covers the data, the document index, the 13-tool MCP server, the forecast refresh, the language model, the interface, PostGIS and the tests.
 
-**Shortest way to a running system:** §1 → §2 → §4.2 → §6 (one refresh) → §9 → §8.2. PostGIS (§10) is optional; pgvector is **planned** and not needed. This guide has not yet been tried from start to end on a clean computer.
+**Shortest way to a running system:** §1 → §2 → §4.2 → §6 (one refresh) → §9 → §8.2. PostGIS (§10) is optional; pgvector is an optional addition to it. This guide has not yet been tried from start to end on a clean computer.
 
 All commands run from the project folder. Windows commands are shown; on Linux/macOS use `.venv/bin/python` instead of `.venv\Scripts\python`.
 
@@ -165,4 +165,4 @@ Ollama is the required runtime (professor's oral requirement, 16 Dec 2026). Ever
 
 Three steps, described in `docs/DATABASE.md` section 5. Without it the tools use the local files.
 
-**Documents in pgvector (optional, Basmala):** after the three steps, build and install pgvector once (`scripts\windows\build_pgvector.bat`, run as administrator, on the laptop with Visual Studio's C++ tools; the other laptop copies the three result files), run `CREATE EXTENSION vector;` as `postgres` in pgAdmin, then `scripts\load_rag_pgvector.py` and `scripts\load_rag_pgvector.py --check`. Switch the document search with `$env:SFR_RAG_BACKEND = "pgvector"`. Details: `docs/PGVECTOR_PLAN.md` §5.
+**Documents in pgvector (optional, Basmala):** after the three steps, install pgvector 1.0.0 once. Either build it (`scripts\windows\build_pgvector.bat`, run as administrator, needs Visual Studio's C++ tools) or copy the 45 files of a build that was already checked (`docs/PGVECTOR_INSTALL_PROCEDURE.md`, section 0; done this way on Zaina's laptop on 18 December, about 10 minutes). Then run `CREATE EXTENSION vector;` as `postgres` in pgAdmin, then `scripts\load_rag_pgvector.py` and `scripts\load_rag_pgvector.py --check`. Switch the document search with `$env:SFR_RAG_BACKEND = "pgvector"`. Details: `docs/PGVECTOR_PLAN.md` §5.

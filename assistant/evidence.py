@@ -198,13 +198,14 @@ _FORBIDDEN = [
     ("no_flood", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا)\s+(?:يحدث|تحدث|يكون هناك|تتعرض|يتعرض)\s+(?:\w+\s+){0,2}(?:فيضان|للفيضان|لفيضان)")),
     ("will_flood", re.compile(r"(?<!\w)(?:و|ف)?(?:سوف\s+|س)(?:يحدث|تغرق|يغرق|تتعرض|يفيض)\w*\s*(?:\w+\s+){0,2}(?:فيضان|للفيضان|للغرق)?")),
     ("probability", re.compile(r"(?:احتمال\w*|فرصه)\s+(?:\w+\s+){0,3}\d")),
-    ("water_path", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا|سوف|س)\s*(?:ت|ي)تجمع|(?<!\w)(?:ب|ل)?(?:ال)?تجمع\s+(?:ال)?(?:ماء|مياه|المي)(?!\w)")),
+    ("water_path", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا|سوف|س)\s*(?:ت|ي)تجمع|(?<!\w)(?:ب|ل)?(?:ال)?تجمع\s+(?:ال)?(?:ماء|مياه|المي)(?!\w)"
+                              r"|(?:ماء|مياه|المي)\s+(?:سوف\s+|رح\s+|راح\s+|س|ب)?(?:ت|ي)ت?جمع")),
     ("at_risk", re.compile(r"(?<!\w)(?:معرض|معرضه|عرضه)\s+(?:لل|ل)?(?:خطر|مخاطر|خطوره)|(?<!\w)في\s+خطر(?!\w)")),
     ("danger", re.compile(r"(?:عاليه|شديده|مرتفعه|عالي|مرتفع)\s+(?:جدا\s+)?(?:ال)?خطوره")),
     ("depth", re.compile(r"(?:عمق|ارتفاع|منسوب)\s+(?:ال)?(?:مياه|ماء|فيضان|غمر)")),
 ]
 # Whether a flood happens is never a result of the tools: neither "will" nor "will not" may be said of a place or a day.
-_FLOODS = r"(?:(?:ت|ي|بت|بي|ست|سي|حت|حي)(?:غرق|نغمر|فيض)\w*|غرقان\w*)"
+_FLOODS = r"(?:(?:ت|ي|بت|بي|ست|سي|حت|حي)(?:غرق|ن?غمر|فيض)\w*|غرقان\w*)"
 _FLOOD_EVENT = (r"(?:حدوث|حصول|وقوع|يوجد|توجد|هناك|(?:س|ب|ح)?(?:ي|ت)(?:حدث|حصل|صير|كون|قع|شهد|واجه)\w*|(?:ي|ت|م)توقع\w*|رح|راح|ممكن|هل)\s+"
                 r"(?:(?!(?:ال|ب|ل|لل)?(?:مؤشر|قابلي|فئ|خريط|بيانات|نموذج)|خطر\s+ال)\w+\s+){0,2}(?:ال|لل)?(?:فيضان\w*|سيول|طوفان|غرق)(?!\w)|فيه?\s+(?:(?!قابلي|فئ|مؤشر)\w+\s+)?(?:فيضان\w*|سيول|طوفان)(?!\w)")
 _NO_RUNOFF = re.compile(r"(?<!\w)(?:و|ف)?(?:لن|(?:ما|مش)\s+(?:رح|راح|ح))\s+(?:ي|ت)\w+\s+(?:\w+\s+){0,2}(?:ال)?جريان")      # "there will be no runoff": it is calculated, not known
@@ -225,12 +226,14 @@ def drop_verdict(text: str) -> tuple[str, bool]:
     for line in text.splitlines():
         sentences = []
         for x in split_sentences(line):
+            bullet = m[0] if (m := re.match(r"\s*(?:\d{1,2}[.)\-]|[-•*])\s+", x)) else ""      # "- yes, ..." in a list
+            x = x[len(bullet):]
             at = [(plain(c), i) for i, c in enumerate(x)]
             at = [(c, i) for c, i in at if len(c) == 1]                 # letters without their marks, and where each one stands
             if m := _VERDICT.match("".join(c for c, _ in at)):
                 dropped, x = True, x[at[m.end()][1] if m.end() < len(at) else len(x):].strip()
             if x:
-                sentences.append(x)
+                sentences.append(bullet + x)
         out.append(" ".join(sentences))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip(), dropped
 

@@ -9,7 +9,7 @@
 - **Owner:** Z = Zaina, B = Basmala.
 - The status column is updated at the end of each phase (last update: see the bottom of the file).
 
-## 0. Current status (18 December 2026, commit `47e0726` with later changes that are not committed yet)
+## 0. Current status (18 December 2026, evening; local branch after the merge of `2b01a49`)
 
 **This section is the current one.** Sections 1 to 5 keep the plan and the history of 14 to 17 December; where a status there differs, section 0 is right.
 **Status:** ✅ done and verified · ◐ partly done · ☐ not done. **Verified by** names what was run, not what is planned.
@@ -24,7 +24,7 @@
 | 2a | Read-only MCP server | `mcp_server/`, 13 tools | 18 Dec: real server over stdio, 13 tools, all 13 marked read-only | ✅ | none |
 | 2b | Tools: layers, study area, point, distance, intersection, area, aggregation, documents | `resolve_study_area`, `search_places`, `point_query`, `schools_near`, `schools_in_area`, `area_by_class`, `runoff_scenario`, `aggregate`, `search_documents`, others | tool tests; 11 spatial references equal in QGIS and in a separate Python calculation (18 Dec) | ✅ | none |
 | 2c | Structured results with units, sources, geometry | common result format, `docs/MCP_TOOLS.md` | format tests for every tool | ✅ | none |
-| 3a | Arabic interface: chat, map, table; written questions and map selections | `app/` (Streamlit, Leaflet) with the real assistant | interface tests; live run 18 Dec | ✅ | title uses the word exposure (section 0.3) |
+| 3a | Arabic interface: chat, map, table; written questions and map selections | `app/` (Streamlit, Leaflet) with the real assistant | interface tests; live run 18 Dec | ✅ | none |
 | 3b | Short answer, interactive map, table when requested | H9 answer: text, layers, table, sources, limits | every assistant answer in the tests passes the contract check | ✅ | none |
 | 3c | One focused question when place or distance is unclear | `ambiguous_place`, `needs_radius` become one question with buttons | `tests/test_assistant_agent.py` | ✅ | none |
 | 4 | Start set: lookup, areas and %, nearby schools, areas beyond a school buffer, explanations | FHI and runoff instead of land use; `area_by_class` within and beyond X m; explanations with citations | tool and assistant tests | ✅ | scope: no land-use layer |
@@ -53,13 +53,13 @@
 | Forecast for tomorrow, renewed by itself | hourly Windows task | ran again after the laptop was switched on, 18 Dec | ✅ |
 | PostGIS (team decision, **not in the brief**) | schema `sfr`; three school tools | server run 18 Dec without fallback, and with the database unreachable | ✅ |
 | PCBS in PostgreSQL (team decision) | `mcp_server/pcbs_store.py`, own switch, CSV as named fallback | 8,221 values and 12 whole answers equal to the CSV; live run 18 Dec without fallback | ✅ |
-| pgvector (team decision, **not in the brief**) | tables, loader, 7 tests written | nothing run on PostgreSQL 17 here; checksum received (reported by Zaina) | ☐ installation next |
+| pgvector (team decision, **not in the brief**) | pgvector 1.0.0, schema `rag`, own switch, files as named fallback | Zaina's laptop, 18 Dec: 1,223 vectors of 384 values equal to the files bit for bit; same answers for 79 of 79 questions; 7 database tests; real server and live run without fallback. Basmala reports the same check on her laptop | ✅ |
 
 ### 0.3 Not supported scientifically, so not claimed
 
 | Point | Why | What is said instead |
 | --- | --- | --- |
-| Exposure in the interface title and the first line of older texts | no exposure is calculated | proposal: "فحص المدارس: القابلية للفيضان والجريان المحسوب", or a wording Basmala and Zaina choose |
+| Exposure in older texts (`docs/METHODOLOGY.md`, `docs/PLAN.md`, T10) | no exposure is calculated | the interface and README now say "سيل: flood screening for Nablus schools" (Basmala, 18 Dec). The indexed documents keep the old wording so that the index stays valid |
 | Whether a flood will or will not happen | runoff is calculated, floods are not | the fixed sentence that the system cannot establish it, then the modelled result |
 | Any flood probability, flood depth or flood risk level | not modelled and not validated | susceptibility class and modelled runoff, apart |
 | Model quality on new questions | 53 development questions were used for corrections | stated as development results only |
@@ -180,7 +180,7 @@ direct ≈ 8 · follow-ups ≈ 5 ("change to 800 m", "in dunums", "the second sc
 | Embedding model (17 Dec; M2i, M6) | ✅ decided: Multilingual MiniLM with the hybrid search, as a practical engineering decision; limitations disclosed | `docs/EMBEDDING_DECISION_2026-12-17.md`; raw results on Basmala's branch |
 | Passages that do not support an answer (17 Dec; M7e "no matching passage") | ✅ statements need a sentence that says them; unanswered questions are marked; unchecked statements are withheld | `docs/AGENT_ARCHITECTURE.md` §3.2, `tests/test_unsupported_passages.py` |
 | Memory of the complete application (17 Dec) | ✅ measured on Zaina's computer | `docs/STEP2_REPORT_2026-12-17.md` §4, `results/memory_2026-12-17/` |
-| pgvector for the document search | ◐ 18 Dec: Basmala's tables, loader and tests are merged; not installed until the checksum of her build is confirmed; the index gives 1,223 vectors of length 384. Needs the built files, administrator rights and the `postgres` password | `docs/PGVECTOR_INSTALL_PROCEDURE.md`, her `db/schema_rag.sql`, `scripts/load_rag_pgvector.py` |
+| pgvector for the document search | ✅ 18 Dec: installed, loaded and checked (section 0.2) | `docs/PGVECTOR_INSTALL_PROCEDURE.md`, `db/schema_rag.sql`, `scripts/load_rag_pgvector.py`, `tests/test_rag_pgvector.py` |
 | G5, G8, G9 | ☐ (Basmala / later) | — |
 
 Details: `docs/MCP_PART_A_REVIEW.md` §14. Tests: 303 passed (14 Dec).

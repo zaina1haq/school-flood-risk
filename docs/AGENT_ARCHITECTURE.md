@@ -120,6 +120,12 @@ The rules are general: no question, place or answer is named in them. Search, in
 | A sentence says that a flood will or will not happen | removed (`flood_outcome`), in both directions, also for scenarios |
 | "There will be no runoff" | removed unless the sentence says that it is calculated or comes from the model (`runoff_outcome`) |
 
+**Added on 18 December, evening,** after the live check of the complete system:
+
+- "The water will gather and **inundate** some schools" passed the rules, because only other verbs for flooding were listed. The verb "تغمر" and "المياه ستجمع" are now refused too.
+- "Will the schools flood **tomorrow**?", asked after a scenario of 80 mm, was answered with that scenario. A question that names a day and no rain amount now gets the forecast of that day. Follow-ups without a day, and questions that say "scenario" or "if", still keep the scenario.
+- "Yes, ..." is also removed inside a list.
+
 Sentences quoted from documents are not affected. The rules read words, so an unusual wording can still pass. Tests: `tests/test_flood_outcome.py`.
 
 ## 4. Conversation state

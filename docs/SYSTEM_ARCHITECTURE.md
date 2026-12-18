@@ -2,7 +2,7 @@
 
 **Status:** draft for Zaina's review, 18 December 2026.
 **Written for:** the two team members and the professor. One page per diagram, short text.
-**Marks:** solid lines and boxes are **implemented and tested**. Dashed lines and "planned" are **not active yet** (pgvector only).
+**Marks:** everything shown is **implemented and tested**. "When switched on" means that a setting selects PostgreSQL; the default is the local files.
 **Details:** `docs/AGENT_ARCHITECTURE.md`, `docs/MCP_TOOLS.md`, `docs/DATABASE.md`, `docs/FORECAST_REFRESH.md`, `docs/INTERFACE_CONTRACT.md`.
 
 ## 1. Complete system
@@ -31,7 +31,7 @@ flowchart TB
     VF[(Files: schools, boundaries, places, PCBS)]
     PG[(PostgreSQL 17 and PostGIS: schema sfr)]
     IX[(Document index: 253 passages)]
-    PV[(pgvector: schema rag, planned)]
+    PV[(pgvector: schema rag, 1,223 vectors)]
   end
   W[Open-Meteo: ECMWF IFS] --> RF[Hourly refresh, Windows task] --> RS
   UI <-->|H9 contract| AG
@@ -44,10 +44,10 @@ flowchart TB
   T3 -->|default, or named fallback| VF
   T4 -->|when switched on| PG
   T4 -->|default, or named fallback| VF
-  T5 --> IX
-  T5 -.->|planned| PV
+  T5 -->|texts, word score; default for vectors| IX
+  T5 -->|when switched on: cosine| PV
   VF -->|loader| PG
-  IX -.->|planned loader| PV
+  IX -->|loader| PV
 ```
 
 | Part | State on 18 December |
@@ -55,7 +55,7 @@ flowchart TB
 | Interface, assistant, 13 tools, hourly refresh | implemented and tested |
 | PostGIS | implemented; used by `schools_near`, `schools_in_area` and `aggregate` when `SFR_VECTOR_BACKEND=postgis`. The default is the files |
 | PCBS tables in PostgreSQL | implemented; read by `pcbs_indicator` when `SFR_PCBS_BACKEND=postgres`. The default is the CSV file, with the same values |
-| pgvector | tables, loader and tests are written. **Not installed, not used.** Zaina reports that the independent checksum has arrived; the installation is the next step. Document search runs on local files |
+| pgvector 1.0.0 | installed and checked on 18 December; `search_documents` calculates the cosine there when `SFR_RAG_BACKEND=pgvector`. The default is the index files, with the same answers |
 
 ## 2. Data flow: from sources to an answer
 
@@ -127,10 +127,10 @@ flowchart TB
   C1 -->|no| RM[Statement removed]
   C2 -->|no| RM
   C3 -->|no| NA[Marked: no direct answer in the documents]
-  V -.->|planned: the same vectors in pgvector| H
+  V -->|loader| PV[(pgvector)] -->|cosine, when switched on| H
 ```
 
-- pgvector would only change **where the vectors are stored and the cosine is computed**. Model, limits and ranking stay the same.
+- pgvector changes only **where the vectors are stored and the cosine is computed**. Model, word score (BM25), limits and ranking stay the same, and the passage texts are still read from the index files.
 - If pgvector is switched on and cannot be used, the answer says that the files were used, or stops, depending on `SFR_RAG_FALLBACK`.
 
 ## 5. Forecast refresh
@@ -154,13 +154,13 @@ flowchart TB
 
 ## 6. Database
 
-The entity-relationship diagram is in `docs/DATABASE.md`, section 2 (schema `sfr`, implemented). The planned document tables:
+The entity-relationship diagram is in `docs/DATABASE.md`, section 2 (schema `sfr`). The document tables (schema `rag`, filled on 18 December):
 
 ```mermaid
 erDiagram
-  index_build ||--o{ document : "planned"
-  document ||--o{ passage : "planned"
-  passage ||--o{ passage_window : "planned"
+  index_build ||--o{ document : contains
+  document ||--o{ passage : "is cut into"
+  passage ||--o{ passage_window : "has vectors"
   index_build { int build_id PK
                 text embedding_model
                 int dimensions

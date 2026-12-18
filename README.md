@@ -20,9 +20,9 @@ It shows two things side by side and never mixes them into one score:
 | 13 read-only tools on an MCP server | implemented |
 | Forecast for tomorrow, renewed every hour | implemented |
 | PCBS statistics at their published level | implemented |
-| Document search with page citations (10 documents, 253 passages) | implemented, on local files |
+| Document search with page citations (10 documents, 253 passages) | implemented |
 | PostgreSQL 17 with PostGIS: school selection and PCBS values | implemented, switched on by settings; the files are the named fallback |
-| Document vectors in PostgreSQL (pgvector) | **planned**: code is written, the extension is not installed |
+| Document vectors in PostgreSQL (pgvector) | implemented, switched on by a setting; the files are the named fallback |
 | Acceptance test with the final system | **not run yet** |
 
 ## Start
@@ -38,6 +38,7 @@ With PostgreSQL, set this first in the same window:
 ```powershell
 $env:SFR_VECTOR_BACKEND = "postgis"
 $env:SFR_PCBS_BACKEND = "postgres"
+$env:SFR_RAG_BACKEND = "pgvector"
 ```
 
 The address `127.0.0.1` keeps the interface on this computer. The sidebar also offers a test assistant without a language model; its answers are labelled.
