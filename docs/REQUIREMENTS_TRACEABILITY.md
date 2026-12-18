@@ -9,18 +9,28 @@
 - **Owner:** Z = Zaina, B = Basmala.
 - The status column is updated at the end of each phase (last update: see the bottom of the file).
 
-## 0. Current status (18 December 2026, evening; local branch after the merge of `2b01a49`)
+## 0. Current status (18 December 2026, night; branch at `4bc111e` plus the pre-freeze corrections, not committed)
 
 **This section is the current one.** Sections 1 to 5 keep the plan and the history of 14 to 17 December; where a status there differs, section 0 is right.
 **Status:** ✅ done and verified · ◐ partly done · ☐ not done. **Verified by** names what was run, not what is planned.
-"Scope" = the pilot of the brief (Ramallah, land use) was replaced by school flood screening in Nablus, as the professor suggested (`docs/TEAM_DECISIONS_2026-12-11.md`).
+
+**Template and project.** The brief is a general template: its pilot is land use in Ramallah. Our project is school flood screening in Nablus. `docs/TEAM_DECISIONS_2026-12-11.md` records that the professor suggested this project, that the Ramallah questions are examples only, and that **all technical requirements of the brief still apply** to our domain. So each item is read in two parts:
+
+| Kind | Meaning | Where |
+| --- | --- | --- |
+| Applicable requirement | the technical function: GIS tools, MCP, RAG with page citations, PCBS, spatial analysis, acceptance test, deliverables | 0.1 |
+| Template example | a dataset or use case named for the Ramallah pilot | 0.4 |
+| Scope limitation | a template example that we do not cover, stated openly | 0.4 |
+| Unresolved requirement | an applicable requirement that is not finished | 0.5 |
+
+We have **no written statement** that the professor formally removed any sentence of the brief. The reading above rests on the recorded team decision.
 
 ### 0.1 Mandatory
 
 | ID | Requirement of the brief | Implementation | Verified by | Status | Gap |
 | --- | --- | --- | --- | --- | --- |
 | 1a | Layer catalogue: name, source, coverage, fields, date, query capability | `catalogue/layers.yaml`, tools `list_layers`, `describe_layer` | `tests/test_catalogue.py` and the server run of 18 Dec | ✅ | none |
-| 1b | Planning documents indexed with municipality, plan and page per passage | 10 documents, 253 passages with document and page (PDF) or section (project files) | checksums of the installed index, 18 Dec; page checks by phrase (Basmala, 16 Dec) | ◐ | scope: hazard and school-safety documents, no municipal plan |
+| 1b | Planning documents indexed with municipality, plan and page per passage | 10 documents, 253 passages with document and page (PDF) or section (project files) | checksums of the installed index, 18 Dec; page checks by phrase (Basmala, 16 Dec) | ✅ | function complete for our domain (document and page). Municipal plans: template example, see 0.4 |
 | 2a | Read-only MCP server | `mcp_server/`, 13 tools | 18 Dec: real server over stdio, 13 tools, all 13 marked read-only | ✅ | none |
 | 2b | Tools: layers, study area, point, distance, intersection, area, aggregation, documents | `resolve_study_area`, `search_places`, `point_query`, `schools_near`, `schools_in_area`, `area_by_class`, `runoff_scenario`, `aggregate`, `search_documents`, others | tool tests; 11 spatial references equal in QGIS and in a separate Python calculation (18 Dec) | ✅ | none |
 | 2c | Structured results with units, sources, geometry | common result format, `docs/MCP_TOOLS.md` | format tests for every tool | ✅ | none |
@@ -28,7 +38,7 @@
 | 3b | Short answer, interactive map, table when requested | H9 answer: text, layers, table, sources, limits | every assistant answer in the tests passes the contract check | ✅ | none |
 | 3c | One focused question when place or distance is unclear | `ambiguous_place`, `needs_radius` become one question with buttons | `tests/test_assistant_agent.py` | ✅ | none |
 | 4 | Start set: lookup, areas and %, nearby schools, areas beyond a school buffer, explanations | FHI and runoff instead of land use; `area_by_class` within and beyond X m; explanations with citations | tool and assistant tests | ✅ | scope: no land-use layer |
-| 5a | PCBS tool: indicator, geography, period; value, unit, link, type | `pcbs_indicator`, 8 indicators, 8,221 values | source comparison; server run 18 Dec | ◐ | no census age, no housing, no student enrolment |
+| 5a | PCBS tool: indicator, geography, period; value, unit, link, type | `pcbs_indicator`, 8 indicators, 8,221 values | source comparison; server run 18 Dec | ✅ | function complete. Age, housing and enrolment tables: template examples, see 0.4 |
 | 5b | Match by code or verified crosswalk; flag incompatible geography | `crosswalk_geography.csv`; `incompatible_geography` | PCBS tests; the database refuses unpublished levels | ✅ | none |
 | 6a | 20 to 30 Arabic test questions: direct, follow-up, incomplete data | 30 questions with references, `tests/acceptance/` | references confirmed in QGIS and Python | ✅ | public, so not a blind evaluation |
 | 6b | Compare with QGIS, check citations and PCBS values, measure tool choice, accuracy and clarity | references ready | **not run with the assistant** | ☐ | runs after the freeze |
@@ -61,19 +71,31 @@
 | --- | --- | --- |
 | Exposure in older texts (`docs/METHODOLOGY.md`, `docs/PLAN.md`, T10) | no exposure is calculated | the interface and README now say "سيل: flood screening for Nablus schools" (Basmala, 18 Dec). The indexed documents keep the old wording so that the index stays valid |
 | Whether a flood will or will not happen | runoff is calculated, floods are not | the fixed sentence that the system cannot establish it, then the modelled result |
+| Whether a school is safe, whether water reaches it, whether it should close | no routing, no depth, not our decision | a fixed sentence for each, then the results (`assistant/safeguard.py`) |
 | Any flood probability, flood depth or flood risk level | not modelled and not validated | susceptibility class and modelled runoff, apart |
 | Model quality on new questions | 53 development questions were used for corrections | stated as development results only |
 | MiniLM better than other models | small sample: 47 answerable questions, 24 of them Arabic | practical engineering decision |
 
-### 0.4 Optional or outside the scope
+### 0.4 Template examples and scope limitations
+
+These are not missing features of a flood screening system. They are listed so that nobody has to discover them.
 
 | Item of the brief | Decision |
 | --- | --- |
+| Municipal planning documents (brief: "index planning documents with the municipality, plan, and page") | template example. Our collection is 10 flood, hydrology and school-safety documents, cited with document and page. No municipal plan is included |
 | Parcels, road corridors, road lengths, building footprints, clinics, parks, walking routes | not implemented: no data in our scope, or marked as an extension in the brief |
 | Neighbourhood summaries | PCBS locality polygons are used; there are no neighbourhood boundaries |
-| Age 5 to 14, housing, student enrolment (questions 23, 24, 26) | not imported; the tool says that the indicator is not available |
+| Census age and housing tables, student enrolment (brief: "start with ..."; questions 23, 24, 26) | template examples: they do not enter flood screening. Not imported; the tool says that the indicator is not available. Population (2017 census, projections 2017 to 2026) and numbers of schools are imported |
 | GeoMOLG services | school layer needs a token; not used (T6) |
-| The six integrated questions | answered as domain equivalents; land use and plan provisions are missing |
+| The six integrated questions | template examples; answered as domain equivalents, without land use and plan provisions |
+
+### 0.5 Unresolved requirements
+
+| Requirement | What is open | Who |
+| --- | --- | --- |
+| 6b, 6c, D6 | the acceptance test with the final assistant, its four special cases and its report | after the freeze |
+| D5 | setup guide tried on a clean computer; Zaina's review | Zaina |
+| 6a, 6b | two references (Q09, Q16) need a check by eye in QGIS; calculations and uncertainties are recorded, the definitions stay as approved | Zaina |
 
 ## 1. Core system (brief: overview, implementation requirements 1–5)
 

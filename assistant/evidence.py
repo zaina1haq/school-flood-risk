@@ -18,6 +18,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
+from assistant import safeguard
 from assistant.arabic import digits, month_dates, plain
 
 CLASS_AR = {"very low": "منخفضه جدا", "low": "منخفضه", "medium": "متوسطه", "high": "مرتفعه", "very high": "مرتفعه جدا"}
@@ -309,6 +310,8 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
             continue
         for m in rx.finditer(s):
             before = s[max(0, m.start() - 30):m.start()]
+            if code in ("safety", "will_flood", "no_flood", "depth", "water_path", "at_risk") and safeguard.limited(s, m.end() if code == "depth" else m.start()):
+                continue                                                       # "cannot determine whether the school will flood"
             if code == "safety" and from_document and m[0].startswith("ال") and re.search(r"(?<!\w)(?:و|ب|ل)?ال\w+\s+$", before):
                 continue                                                       # "the safe design", an attribute and not a promise
             if code == "safety" and cites and re.search(r"(?:اماكن|مكان|مواقع|موقع|منطقه|مناطق|بشكل|بطريقه)\s*$", before):
@@ -322,10 +325,12 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
                 continue
             problems.append(f"forbidden claim: {code}")
             break
-    if not from_document and not any(p.startswith("forbidden claim") for p in problems) and (m := _OUTCOME.search(s)) and not _OPEN.search(s[:m.end()]):
+    if not from_document and not any(p.startswith("forbidden claim") for p in problems) and (m := _OUTCOME.search(s)) and not (_OPEN.search(s[:m.end()]) or safeguard.limited(s, m.start())):
         problems.append("forbidden claim: flood_outcome")
     if not from_document and _NO_RUNOFF.search(s) and not re.search(r"(?:محسوب|نموذج)", s):
         problems.append("forbidden claim: runoff_outcome")
+    if not from_document and not any(p.startswith("forbidden claim") for p in problems):
+        problems += [f"forbidden claim: {code}" for code in safeguard.unsupported(sentence)]       # refused unless it is a limitation
     if not ev.searched and _NO_INFO.search(s):
         problems.append("says that documents or information are missing, but no document search was made")
     if ev.no_rain and not ev.modes and not from_document and _RAIN_OR_RUNOFF.search(s) and not _CAUTION.search(s):

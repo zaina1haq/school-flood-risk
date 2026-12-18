@@ -12,9 +12,11 @@ import logging
 import re
 import threading
 import time
+from datetime import timedelta
 
-from assistant import arabic, compose, documents, prompt, settings, state, verify
+from assistant import arabic, compose, documents, prompt, safeguard, settings, state, verify
 from assistant.evidence import NO_FORECAST_CLAIM, Evidence, asks_outcome, check_text, collect, drop_verdict, fix_school_names, fix_wording, recite, split_sentences, tidy
+from assistant.safeguard import FLOOD_UNKNOWN, NOT_A_PROMISE, RUNOFF_EQUATION, RUNOFF_MEANING
 from assistant.guard import FOLLOW_UP, RAIN_WORDS, Decision, Guard, Turn, model_schema
 from assistant.llm import ChatModel, ModelError, ModelTimeout, ModelUnavailable, ToolCall, create
 from assistant.mcp_client import McpTools, McpUnavailable, ToolResult
@@ -29,9 +31,6 @@ OUTSIDE = "أستطيع المساعدة فقط في «سيل»، فحص الم�
 SMALL_TALK = (r"^\s*(?:مرحبا|اهلا|السلام عليكم|صباح|مساء|شكرا|يعطيك العافيه|hello|hi|thanks)",
               r"(?:مين انت|من انت|شو بتعمل|ماذا تستطيع|كيف تساعد|شو بتقدر)")
 # The project's own sentence replaces a removed claim about safety or water depth, so that the question is still answered.
-NOT_A_PROMISE = "النتائج لا تعني أن المكان آمن ولا أن فيضانًا سيحدث."
-FLOOD_UNKNOWN = ("لا يستطيع هذا النظام أن يحدد إن كان سيحدث فيضان أم لا. ما يحسبه هو جريان ماء المطر في كل خلية، "
-                 "وعدم وجود جريان محسوب لا يعني أن المكان آمن.")
 NOT_THE_ANSWER = {                                                      # true sentences from the documents that are not (all of) what was asked
     "no": "لم أجد في الوثائق إجابة مباشرة عن هذا السؤال. ما يلي مذكور فيها عن موضوع قريب، ولا يكفي كإجابة:",
     "partly": "وجدت في الوثائق إجابة عن جزء من السؤال فقط:",
@@ -162,6 +161,8 @@ class _Run:
                 "performance": {"rounds": self.rounds, "rejected_calls": self.rejections, "tool_calls": self.calls}, **extra}
         if status != "clarify":
             self.ctx["pending"] = None
+        elif (asked := safeguard.topics(self.question)) and not any(x in text for x in safeguard.LEADS.values()):
+            text = f"{safeguard.LEADS[asked[0]]}\n\n{text}"          # the limitation does not wait for the choice of a place
         return {"status": status, "text": text, "options": list(options)[:4], "layers": maps,
                 "table": tables[-1] if tables else None, "sources": compose.sources(self.payloads, used),
                 "limitations": limits, "technical": _json_safe(tech), "trace": self.trace, "context": _json_safe(self.ctx)}
@@ -191,6 +192,9 @@ class _Run:
             out = self._execute([first], chat)
             if out:
                 return out
+        meaning = None if first else self._runoff_explained(chat)
+        if meaning:
+            return meaning
         nudged = cited = emptied = False
         self.route = None
         for _ in range(self.cfg.max_rounds):
@@ -221,6 +225,16 @@ class _Run:
                 self.trace[-1]["repairs"] = ["a question about the meaning of a term: the agent searched the documents"]
                 continue
             if not self.payloads and not self.errors and not _only_asks(text) and not arabic.mentions(self.question, *SMALL_TALK):
+                if not nudged and (call := self._same_with_other_rain()):
+                    nudged = True
+                    self.assists.append("agent_made_the_call")
+                    chat.append({"role": "assistant", "content": "", "tool_calls": [call]})
+                    out = self._execute([call], chat)
+                    if self.trace:
+                        self.trace[-1]["repairs"] = ["the question only changes the rain or the day: the agent repeated the previous call with it"]
+                    if out:
+                        return out
+                    continue
                 if not nudged:
                     nudged = True
                     self.assists.append("asked_again_for_a_tool")
@@ -326,6 +340,8 @@ class _Run:
     def _history(self) -> list[dict]:
         def clean(t):                                               # old citations and tables would be imitated without a tool
             t = str(t).replace(SCENARIO_LINE, "").split(FACTS_TITLE)[0].split(QUOTES_TITLE)[0]
+            for fixed in (*safeguard.LEADS.values(), NOT_A_PROMISE, RUNOFF_MEANING, RUNOFF_EQUATION):     # they would be repeated instead of calling a tool
+                t = t.replace(fixed, "")
             return re.sub(r"\s*\[\d{1,2}\]", "", t).strip()[:500] or "…"
         old = self.messages[:-1][-2 * HISTORY:]
         while old and old[0].get("role") != "user":
@@ -663,6 +679,31 @@ class _Run:
             text += " ومن الأماكن الأخرى: " + "؛ ".join(l for l, _ in labels[4:8]) + "."
         return self.result("clarify", text, [l for l, _ in labels])
 
+    def _same_with_other_rain(self) -> ToolCall | None:
+        """"And tomorrow?" after a scenario: the previous call with the rain of this question (the guard checks it like any other call)."""
+        tool, args = self.ctx.get("last_tool"), self.ctx.get("last_args") or {}
+        if not safeguard.only_changes_rain(self.question) or "rain_mode" not in args:
+            return None
+        new = {k: v for k, v in args.items() if k not in RAIN_ARGS}
+        if self.values.rain_mm:
+            return ToolCall(tool, new | {"rain_mode": "scenario", "scenario_mm": next(iter(self.values.rain_mm))})
+        tomorrow = (self.now.date() + timedelta(days=1)).isoformat()
+        day = next((str(d) for d in self.values.dates), tomorrow)
+        return ToolCall(tool, new | {"rain_mode": "forecast"} | ({} if day == tomorrow else {"forecast_date": day}))
+
+    def _runoff_explained(self, chat: list) -> dict | None:
+        """"What does runoff mean?", "what is the equation?": the project's own words and the closest passage of its source; no text of the model."""
+        texts = [t for t, asked in ((RUNOFF_MEANING, safeguard.asks_runoff_meaning(self.question)), (RUNOFF_EQUATION, safeguard.asks_equation(self.question))) if asked]
+        if not texts or re.search(r"\d", arabic.digits(self.question)) or self.values.dates or safeguard.asks_texts(self.question):
+            return None                                             # also asks for a result or for what a document says: the normal way
+        self.assists.append("fixed_explanation")
+        self._execute([ToolCall("search_documents", {"query": self.question[:500]})], chat)
+        source = next(((n, p) for n, p in self.evidence.passages.items() if "NRCS" in json.dumps(p, ensure_ascii=False) and "runoff" in str(p.get("passage")).lower()), None)
+        if source:
+            texts.append(QUOTES_TITLE + f"\n- [{source[0]}] «{documents.snippet(source[1].get('passage'), self.queries, 350)}»" if RUNOFF_MEANING in texts
+                         else f"المرجع: NRCS, National Engineering Handbook, Part 630, Chapter 10 [{source[0]}]")       # a formula is damaged in extracted text
+        return self.result("ok", "\n\n".join(texts), grounding={"assists": self.assists, "removed_sentences": [], "fixed_answer": []}, model=self._model_info())
+
     def _resume(self) -> ToolCall | None:
         """The answer to our own question (a button or a short reply) completes the waiting call."""
         p, reply = self.ctx.get("pending"), self.question
@@ -729,6 +770,15 @@ class _Run:
             main = [p for p in main if p.get("tool") != "list_layers"]
         facts = list(dict.fromkeys(x for p in main for x in compose.headline(p)))
         data = [p for p in self.payloads if p.get("tool") != "search_documents"]
+        fixed, replaced = self._sensitive(data, no_tool), ""
+        if fixed:                                                   # flood, safety, probability, arriving water, closing: the answer is built by code
+            self.assists.append("fixed_answer")
+            own = [s for s in split_sentences(kept) if not (re.search(r"\[\d{1,2}\]", s) and self.passages) and not (no_tool and _only_asks(s))]
+            replaced, kept = " ".join(own), "\n".join(s for s in split_sentences(kept) if s not in own)
+            facts = safeguard.result_lines([p for p in main if p.get("tool") != "search_documents"])
+        codes = {x.removeprefix("forbidden claim: ") for r in removed for x in r["problems"]}
+        meaning = [t for t, wanted in ((RUNOFF_MEANING, safeguard.asks_runoff_meaning(self.question) or "water_from_soil" in codes),
+                                       (RUNOFF_EQUATION, safeguard.asks_equation(self.question) or "own_formula" in codes)) if wanted]
         has_number = bool(re.search(r"\d", re.sub(r"\[\d+\]", "", arabic.digits(kept))))
         has_cite = bool(re.search(r"\[\d{1,2}\]", kept))
         nothing = bool(self.passages) and any(verify.nothing_found(s) for s in split_sentences(kept))
@@ -738,12 +788,15 @@ class _Run:
             direct = verify.answers_question(self.a.model, self.question, kept)
             self.rounds.append({"answers_question": direct, "seconds": round(time.perf_counter() - t0, 2)})
         parts, fallback, options, status = [], None, [], "ok"
-        if direct in NOT_THE_ANSWER:
+        if direct in NOT_THE_ANSWER and not meaning:
             parts.append(NOT_THE_ANSWER[direct])
         if kept and (data or has_cite or nothing or not self.passages):
             parts.append(kept)
-        note = self._own_sentence(kept, removed, data)
-        if note:
+        parts = meaning + parts                                     # the definition and the equation are the project's own, with their source
+        note = safeguard.lead(fixed) if fixed else self._own_sentence(kept, removed, data)
+        if fixed:
+            parts.insert(0, note)
+        elif note:
             parts.insert(0, note) if note.endswith(NOT_A_DEPTH) or note == FLOOD_UNKNOWN or "verdict_removed" in self.assists else parts.append(note)
         quotes = {}
         for c in claims:
@@ -752,17 +805,17 @@ class _Run:
         if quotes and has_cite:
             parts.append(QUOTES_TITLE + "\n" + "\n".join(f"- [{n}] «{q}»" for n, q in sorted(quotes.items())))
         lost = [r for r in removed if r["problems"] != [NO_FORECAST_CLAIM]]         # what those say is written by code anyway
-        if data and facts and (not kept or lost or not has_number):
+        if data and facts and (fixed or not kept or lost or not has_number):
             fallback = "facts_added"
             parts.append(FACTS_TITLE + "\n\n" + _lines(facts))
-        if self.passages and not has_cite and not nothing:
+        if self.passages and not has_cite and not nothing and not meaning and not fixed:
             fallback = "quotes_added"
             quotes = [f"[{n}] {documents.snippet(p.get('passage'), self.queries, 350)}"
                       for n, p in list(self.evidence.passages.items())[:2]]
             parts.append("لم أتمكن من صياغة إجابة موثّقة من الوثائق. هذه أقرب المقاطع بنصها الأصلي:\n\n" + "\n\n".join(quotes))
         if not self.payloads and any(e["code"] in EXACT for e in self.errors):
-            parts = []                                              # the exact message, not a paraphrase
-        if self.evidence.no_rain and arabic.mentions(self.question, *SAFETY_WORDS) and NOT_A_PROMISE not in parts:
+            parts = [safeguard.lead(fixed)] if fixed else []                                              # the exact message, not a paraphrase
+        if self.evidence.no_rain and arabic.mentions(self.question, *SAFETY_WORDS) and NOT_A_PROMISE not in " ".join(parts):
             parts.append(NOT_A_PROMISE)                             # "is it safe?" is never left open because a forecast is missing
         for e in self.errors:
             if e["text"] and e["text"] not in " ".join(parts):
@@ -780,15 +833,21 @@ class _Run:
         if missing and status == "ok":                              # the user decides what to look at instead
             options = list(dict.fromkeys(["سيناريو افتراضي: 50 ملم", *(
                 f"توقع يوم {day}" for e in missing if (day := ((e.get("details") or {}).get("latest_available") or {}).get("forecast_day")))]))
-        grounding = {"model_text": self.raw_text, "first_text": self.first_text, "assists": self.assists, "removed_sentences": removed, "fallback": fallback, "document_claims": claims, "answers_question": direct,
+        grounding = {"model_text": self.raw_text, "first_text": self.first_text, "assists": self.assists, "removed_sentences": removed, "fixed_answer": fixed, "replaced_text": replaced, "fallback": fallback, "document_claims": claims, "answers_question": direct,
                      "cited": sorted({int(n) for n in re.findall(r"\[(\d{1,2})\]", kept)})}
         grounding["cited_documents"] = [self.evidence.passages[n].get("chunk_id") for n in grounding["cited"] if n in self.evidence.passages]
         return self.result(status, "\n\n".join(parts), options, grounding=grounding, model=self._model_info())
 
+    def _sensitive(self, data: list, no_tool: bool) -> list[str]:
+        """The decisions the question asks for that the system may not make ([] = ordinary question, or only documents were asked)."""
+        before = [str(m["content"]) for m in self.messages if m.get("role") == "user"][:-1]
+        found = safeguard.topics(self.question, before[-1] if before else "")
+        if no_tool and self.route == "outside_project" and not arabic.mentions(self.question, *PROJECT_WORDS):
+            return []
+        return found if data or self.errors or no_tool or "closure" in found else []
+
     def _own_sentence(self, kept: str, removed: list, data: list) -> str | None:
         """The project's fixed sentence, when a claim about depth or safety was removed or the user asks whether runoff is a water level."""
-        if asks_outcome(self.question) and (data or self.evidence.no_rain):
-            return FLOOD_UNKNOWN
         if not data:
             return None
         codes = {p for r in removed for p in r["problems"]}
@@ -796,7 +855,8 @@ class _Run:
         if runoff and ("forbidden claim: depth" in codes or arabic.mentions(self.question, *DEPTH_WORDS)) and not re.search(
                 r"(?:ليس|ليست|لا\s+(?:يعني|يمثل|يساوي))\s+(?:\w+\s+){0,4}[\"«“]?(?:ارتفاع|عمق|منسوب)", arabic.plain(kept)):
             return ("لا. " if arabic.mentions(self.question, *DEPTH_WORDS) else "") + NOT_A_DEPTH
-        if codes & {"forbidden claim: safety", "forbidden claim: no_risk", "forbidden claim: no_flood", "forbidden claim: will_flood", "forbidden claim: flood_outcome"} or (
+        if codes & {f"forbidden claim: {c}" for c in ("safety", "no_risk", "no_flood", "will_flood", "flood_outcome", "flood_claim", "danger_claim", "safety_claim",
+                                                      "chance_claim", "closure_claim", "impact_claim", "water_arrival")} or (
                 "verdict_removed" in self.assists):
             return NOT_A_PROMISE
         return None

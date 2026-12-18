@@ -9,7 +9,7 @@ It shows two things side by side and never mixes them into one score:
 - **Static susceptibility:** the Flood Hazard Index (FHI) of Shadeed (2019) at the school.
 - **Tomorrow's modelled runoff:** calculated from the ECMWF IFS rain forecast with the SCS curve number equation.
 
-> This is a screening tool. It is not a flood forecast and not a warning. Zero modelled runoff is not a guarantee of safety.
+> This is a screening tool. It is not a flood forecast and not a warning. Zero modelled runoff is not a guarantee of safety. It does not say whether water reaches a school or whether a school should close.
 
 ## What works
 

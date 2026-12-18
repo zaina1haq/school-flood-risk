@@ -11,7 +11,7 @@ Reviewed and committed (`802dd4c`):
 - `pcbs_indicator` can read PostgreSQL. All 8,221 values equal the CSV file, which stays the default and the named fallback (`docs/DATABASE.md`).
 - The 11 spatial references were calculated a third time, without QGIS and without project code: all equal. Two need a decision by eye (Q09, Q16).
 
-After that commit, waiting for Zaina's review:
+Committed and pushed (`4bc111e`):
 
 - Basmala's checksum equals the file on Zaina's laptop; her Windows results are recorded as hers (`docs/PGVECTOR_INSTALL_PROCEDURE.md`, 0.1).
 - New database backup; pgvector installed by Zaina, loaded and checked: same answers as the files (same document, 0.7).
@@ -20,10 +20,16 @@ After that commit, waiting for Zaina's review:
 - Two faults found in the live check and corrected (`docs/AGENT_ARCHITECTURE.md`, 3.3): a scenario carried into a question about tomorrow, and "water will inundate schools".
 - The hourly refresh renews the list of forecast runs in PostgreSQL (`docs/FORECAST_REFRESH.md`, 1.1).
 
+Pre-freeze corrections, waiting for Zaina's review (not committed):
+
+- Fixed answers for flood, safety, probability, arriving water and closing schools; stricter sentence check; definition of runoff (`docs/AGENT_ARCHITECTURE.md`, 3.4; `docs/SCIENCE_SUMMARY.md`, 3).
+- Requirements table: technical requirements, template examples, scope limitations and open points are now separate.
+
 ## Zaina
 
 - [x] Install pgvector.
-- [ ] Review the integration, then approve the commit of the last changes and the push.
+- [x] Review the integration; commit and push `4bc111e`.
+- [ ] Review and approve the pre-freeze corrections.
 - [ ] Confirm the QGIS references by hand, above all Q09 and Q16.
 - [ ] Restart Windows once and check that the refresh, PostgreSQL and Ollama start by themselves.
 - [ ] Approve the freeze, then the acceptance and blind runs.
@@ -37,6 +43,7 @@ After that commit, waiting for Zaina's review:
 - [ ] Check the documents and PCBS parts of the requirements table and the setup guide.
 - [ ] Say whether the data package (corpus, index, PCBS files) for submission is complete.
 - [ ] Review citations in the acceptance run.
+- [ ] New website (branch `basmala`, `52658f9`, not merged): change the sentences that say water *reaches* a school and the labels "dry" and "danger"; then tests and a live check. Streamlit stays the interface for the demonstration and the evaluation.
 
 ## Claude (only after approval)
 

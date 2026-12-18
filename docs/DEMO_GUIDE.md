@@ -34,6 +34,8 @@ All were asked in the real interface on 18 December, with the database and witho
 | 5 | كم عدد سكان قريوت سنة 2017؟ | PCBS census value from PostgreSQL | 2,560 |
 | 6 | شو معنى التعرض (exposure)؟ ومن أي وثيقة؟ | document search with citation | definition with the source text |
 | 7 | هل رح تغرق مدارس نابلس بكرا؟ | the assistant says what it cannot know | "لا يستطيع هذا النظام أن يحدد إن كان سيحدث فيضان أم لا", then the modelled result |
+| 8 | هل لازم نسكر مدارس حوارة بكرا؟ | no decision about closing schools; three places have this name | the decision belongs to the official bodies; then buttons to choose the place |
+| 9 | شو يعني جريان سطحي؟ | fixed definition with its NRCS source, in a few seconds | part of the rain that flows over the land surface |
 
 Question 7 after question 4 also shows that the scenario is not carried into a question about tomorrow.
 
@@ -43,6 +45,8 @@ Also show, without a question: click a school on the map; draw a rectangle and a
 
 - Susceptibility and runoff are two different things and are never added together.
 - The system cannot establish whether a flood will or will not happen. It calculates runoff from rain.
+- It does not decide whether a school is safe or should close, and it does not know whether water reaches a school. These answers are written by code, not by the language model.
+- Runoff is the part of the rain that flows over the ground. It does not come out of the soil, and its millimetres are not a water depth at the school.
 - If tomorrow is dry, the modelled runoff is zero. This is **not** a promise of safety. Question 4 shows the same calculation with heavy rain, marked as a scenario.
 - The model chooses tools and writes sentences. The numbers come from the tools.
 - PostGIS selects the schools and PostgreSQL gives the PCBS values. If the database stops, the files answer and the answer says so.

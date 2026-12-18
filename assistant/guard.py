@@ -21,7 +21,7 @@ from datetime import timedelta
 
 import jsonschema
 
-from assistant import arabic
+from assistant import arabic, safeguard
 from assistant.state import SELECTION
 
 LOCATION_KEYS = {"lat", "lon", "x", "y", "place_id", "name"}
@@ -465,7 +465,8 @@ class Guard:
                     "The user gives a hypothetical rain amount: use rain_mode='scenario' with scenario_mm."))
             repairs.append("scenario_mm removed (not used without rain_mode='scenario')")
         if mode == "none":                                           # rain that the user asked about is never left out silently
-            if not (v.dates or v.rain_mm) and (arabic.mentions(q, *WITHOUT_RAIN) or not arabic.mentions(q, *RAIN_WORDS)):
+            if not (v.dates or v.rain_mm) and (
+                    arabic.mentions(q, *WITHOUT_RAIN) or not (arabic.mentions(q, *RAIN_WORDS) or safeguard.topics(q))):
                 return None
             args.pop("rain_mode")
             repairs.append("rain_mode: 'none' replaced by the forecast (the user asks about rain or runoff)")

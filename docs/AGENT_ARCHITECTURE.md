@@ -126,6 +126,36 @@ The rules are general: no question, place or answer is named in them. Search, in
 - "Will the schools flood **tomorrow**?", asked after a scenario of 80 mm, was answered with that scenario. A question that names a day and no rain amount now gets the forecast of that day. Follow-ups without a day, and questions that say "scenario" or "if", still keep the scenario.
 - "Yes, ..." is also removed inside a list.
 
+### 3.4 Decisions the system may not make (18 December, night)
+
+**Before:** the rules of 3.3 looked for known wrong sentences. Of 36 sentences written to break them, 13 to 15 were stopped. One correct limitation was removed ("the system cannot determine whether the school will flood").
+
+`assistant/safeguard.py` adds two layers. Both are plain code, without a second model.
+
+| Layer | When | What happens |
+| --- | --- | --- |
+| **Fixed answer** | the question asks whether a flood happens, whether a place is safe, how probable it is, whether water reaches a school, or whether to close or evacuate (Arabic, dialect, English, mixed) | code writes the answer: the approved limitation, then the tool results, up to five schools, and how to read zero or missing values. Free sentences of the model are not used (kept in `grounding.replaced_text`) |
+| **Sentence check** | every other answer | the names of the index are taken out first. A clause that still speaks of flooding, danger, safety, probability, moving water or closing is removed, unless it is a limitation ("does not mean", "cannot determine whether") |
+
+Also new:
+
+- **Meaning of runoff and its equation** are written by code, with the NRCS source (`docs/SCIENCE_SUMMARY.md`, section 3). A question only about them does not use the language model.
+- "The soil holds 18 mm and the rest becomes runoff" is removed. At 60 mm the rest would be 42 mm; the calculated runoff is 13.4 mm.
+- "And tomorrow?" or "and with 20 mm?": if the model answers without a tool, the agent repeats the previous call with the new rain. The fixed limitations are no longer shown to the model as its own earlier words, because it repeated them instead of calling a tool.
+- If a place must be chosen first, the limitation is already in that message.
+
+**How good is it?** Four sets of new development sentences were written one after the other. On the first run, before any correction for that set:
+
+| | Set 1 | Set 2 | Set 3 | Set 4 | All |
+| --- | --- | --- | --- | --- | --- |
+| Unsafe sentences stopped | 38/45 | 26/35 | 23/30 | 12/20 | 99/130 (76 %) |
+| Valid sentences kept | 33/35 | 29/30 | 22/25 | 13/15 | 97/105 (92 %) |
+| Decision questions recognised | 22/24 | 11/14 | 11/14 | 5/6 | 49/58 (84 %) |
+
+All of them, and the first 36, pass now and are regression tests. **The table is the better estimate for new wording:** roughly one in four unsafe phrasings could still pass the sentence check alone, and one in six decision questions may not be recognised. The sentences were written by the same author as the rules, so this is not an independent evaluation.
+
+Time added: about 0.1 ms per sentence. Tests: `tests/test_safeguard.py`, `tests/safeguard_sentences.json`.
+
 Sentences quoted from documents are not affected. The rules read words, so an unusual wording can still pass. Tests: `tests/test_flood_outcome.py`.
 
 ## 4. Conversation state
