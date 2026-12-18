@@ -9,7 +9,7 @@
 - **Owner:** Z = Zaina, B = Basmala.
 - The status column is updated at the end of each phase (last update: see the bottom of the file).
 
-## 0. Current status (18 December 2026, night; branch at `4bc111e` plus the pre-freeze corrections, not committed)
+## 0. Current status (18 December 2026, night; branch at `4d5bc46`; the manual QGIS check was recorded afterwards)
 
 **This section is the current one.** Sections 1 to 5 keep the plan and the history of 14 to 17 December; where a status there differs, section 0 is right.
 **Status:** ✅ done and verified · ◐ partly done · ☐ not done. **Verified by** names what was run, not what is planned.
@@ -40,7 +40,7 @@ We have **no written statement** that the professor formally removed any sentenc
 | 4 | Start set: lookup, areas and %, nearby schools, areas beyond a school buffer, explanations | FHI and runoff instead of land use; `area_by_class` within and beyond X m; explanations with citations | tool and assistant tests | ✅ | scope: no land-use layer |
 | 5a | PCBS tool: indicator, geography, period; value, unit, link, type | `pcbs_indicator`, 8 indicators, 8,221 values | source comparison; server run 18 Dec | ✅ | function complete. Age, housing and enrolment tables: template examples, see 0.4 |
 | 5b | Match by code or verified crosswalk; flag incompatible geography | `crosswalk_geography.csv`; `incompatible_geography` | PCBS tests; the database refuses unpublished levels | ✅ | none |
-| 6a | 20 to 30 Arabic test questions: direct, follow-up, incomplete data | 30 questions with references, `tests/acceptance/` | references confirmed in QGIS and Python | ✅ | public, so not a blind evaluation |
+| 6a | 20 to 30 Arabic test questions: direct, follow-up, incomplete data | 30 questions with references, `tests/acceptance/` | spatial references calculated in QGIS and Python; Q09 and Q16 also by hand in QGIS (Zaina, 18 Dec, `docs/QGIS_VALIDATION.md` section 10) | ✅ | public, so not a blind evaluation |
 | 6b | Compare with QGIS, check citations and PCBS values, measure tool choice, accuracy and clarity | references ready | **not run with the assistant** | ☐ | runs after the freeze |
 | 6c | Four special cases: outside coverage, nothing found, service unavailable, no matching passage | codes `outside_coverage`, `no_results`, `data_unavailable`, unanswered-document rule | unit and tool tests | ◐ | not yet in an acceptance run |
 | 6d | Suitable coordinate system, units stated | EPSG:28191, units in every result | QGIS validation | ✅ | none |
@@ -95,7 +95,8 @@ These are not missing features of a flood screening system. They are listed so t
 | --- | --- | --- |
 | 6b, 6c, D6 | the acceptance test with the final assistant, its four special cases and its report | after the freeze |
 | D5 | setup guide tried on a clean computer; Zaina's review | Zaina |
-| 6a, 6b | two references (Q09, Q16) need a check by eye in QGIS; calculations and uncertainties are recorded, the definitions stay as approved | Zaina |
+
+**Closed on 18 December:** the manual QGIS check of Q09 and Q16. Both confirmed; the definitions stay as approved and the uncertainty at the edges is recorded (`docs/QGIS_VALIDATION.md`, section 10).
 
 ## 1. Core system (brief: overview, implementation requirements 1–5)
 
@@ -132,7 +133,7 @@ These are not missing features of a flood screening system. They are listed so t
 
 | ID | Requirement | Adaptation | Status | Owner | Stage | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| M7a | 20–30 Arabic queries: direct, follow-up, incomplete data | 25–30 queries in the categories of §4 | ◐ 30 queries + references ✅ (16 Dec, Basmala); QGIS confirmation ☐ (Zaina) | B (queries, PCBS, citations), Z (spatial) | 10.1 | `tests/acceptance/queries_ar.csv` |
+| M7a | 20–30 Arabic queries: direct, follow-up, incomplete data | 25–30 queries in the categories of §4 | ◐ 30 queries + references ✅ (16 Dec, Basmala); QGIS confirmation ✅ (17 Dec by script; Q09 and Q16 by hand, Zaina, 18 Dec) | B (queries, PCBS, citations), Z (spatial) | 10.1 | `tests/acceptance/queries_ar.csv` |
 | M7b | Compare features, areas, distances with QGIS references | QGIS project ✅ (13 Dec); reference exports ☐ | ◐ | Z | 10.1 | `tests/acceptance/reference/` |
 | M7c | Verify citations; check PCBS lookups, joins, rates | page checks; PCBS values | ✅ 16 Dec: citation pages checked by phrase, PCBS values from the raw tables, join and rate (`tests/acceptance/reference/`) | B | 10.1 | checklist |
 | M7d | Measure tool selection, spatial accuracy, citation accuracy, clarity of limitations | `run_acceptance.py` scores | ☐ | Both | 10.2 | `verification_results.csv`, `ACCEPTANCE_REPORT.md` |
