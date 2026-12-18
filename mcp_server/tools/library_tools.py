@@ -112,9 +112,12 @@ def pcbs_indicator(indicator: str | None = None, geography=None, period: str | N
     tool = "pcbs_indicator"
     q = {"indicator": indicator, "geography": geography, "period": period}
     from src import pcbs
+    from mcp_server import pcbs_store
     try:
+        rows_db, store = pcbs_store.table(indicator if isinstance(indicator, str) else None)     # None = the CSV file
+        store_warnings = [pcbs_store.V.FALLBACK_WARNING] if store["fallback_reason"] else []
         if indicator is None:
-            t = pcbs.list_indicators()
+            t = pcbs.list_indicators(rows_db)
             rows = [{"indicator": r.indicator, "label_en": r.label_en, "label_ar": r.label_ar, "unit": r.unit,
                      "data_type": r.data_type, "published_levels": list(r.levels), "periods": list(r.periods),
                      "source_title": r.source_title, "source_url": r.source_url} for r in t.itertuples()]
@@ -124,35 +127,36 @@ def pcbs_indicator(indicator: str | None = None, geography=None, period: str | N
                                               "levels and periods.",
                                 "message_ar": f"{len(rows)} مؤشرًا من الجهاز المركزي للإحصاء، كل منها متوفر فقط على "
                                               "المستويات والفترات المنشورة."},
-                      {"indicators": rows}, limitations=["pcbs_published_level"],
+                      {"indicators": rows, "statistics_store": store}, warnings=store_warnings, limitations=["pcbs_published_level"],
                       sources=[_pcbs_source({})])
         if geography is None or (isinstance(geography, str) and not geography.strip()):
             return error(tool, "invalid_input", "geography is required (a PCBS / COD-AB / MoE code or a name).",
                          "حدّد المنطقة (رمزًا أو اسمًا).", query=q)
         if period is not None and not isinstance(period, str):
             period = str(period)
-        r = pcbs.indicator(indicator, _geo_key(geography), period)
+        r = pcbs.indicator(indicator, _geo_key(geography), period, table=rows_db)
     except FileNotFoundError as exc:
         raise data.DataUnavailable(f"missing dataset: {public_path(exc.filename or 'data/processed/pcbs')}") from None
     st = r["status"]
     if st == "unknown_indicator":
         return error(tool, "invalid_input", f"Unknown PCBS indicator {indicator!r}.", "المؤشر غير معروف.", query=q,
-                     details={"available": r["available"]})
+                     details={"available": r["available"], "statistics_store": store})
     if st == "unknown_geography":
         return error(tool, "unknown_place", f"No PCBS geography matches {geography!r}.",
-                     "لا توجد وحدة إحصائية بهذا الاسم أو الرمز.", query=q)
+                     "لا توجد وحدة إحصائية بهذا الاسم أو الرمز.", query=q, details={"statistics_store": store})
     if st == "ambiguous_geography":
         return error(tool, "ambiguous_place", f"Several PCBS geographies match {geography!r}; choose one (by code).",
-                     "يوجد أكثر من وحدة إحصائية بهذا الاسم؛ اختر واحدة.", query=q, candidates=r["candidates"])
+                     "يوجد أكثر من وحدة إحصائية بهذا الاسم؛ اختر واحدة.", query=q, candidates=r["candidates"],
+                     details={"statistics_store": store})
     if st == "incompatible_geography":
         return error(tool, "incompatible_geography",
                      r.get("message_en") or f"PCBS does not publish {indicator} for this geography.",
                      r.get("message_ar") or "لا ينشر الجهاز المركزي للإحصاء هذا المؤشر لهذه الوحدة.", query=q,
-                     details={k: r[k] for k in ("published_levels", "geography", "parent") if k in r})
+                     details={**{k: r[k] for k in ("published_levels", "geography", "parent") if k in r}, "statistics_store": store})
     if st == "unavailable_period":
         return error(tool, "no_results", f"No PCBS value of {indicator} for this geography and period.",
                      "لا توجد قيمة منشورة لهذه الفترة.", query=q,
-                     details={"available_periods": r.get("available_periods", []), "geography": r.get("geography")})
+                     details={"available_periods": r.get("available_periods", []), "geography": r.get("geography"), "statistics_store": store})
     value_ok = st == "ok"
     simple = {"indicator": r["indicator"], "label_en": r["label_en"], "label_ar": r["label_ar"],
               "geography_level": r["geography_level"], "geography_code": r["geography_code"],
@@ -164,8 +168,8 @@ def pcbs_indicator(indicator: str | None = None, geography=None, period: str | N
                              f"PCBS marks this value as not available ('..') for {r['geography_name_en']}, {r['period']}."),
               "message_ar": (f"{r['label_ar']}، {r['geography_name_ar']}، {r['period']}: {r['value']:g} (الجهاز المركزي للإحصاء)."
                              if value_ok else "القيمة غير متوفرة ('..') في جدول الجهاز المركزي للإحصاء.")}
-    return ok(tool, q, simple, {**r}, units={"value": r["unit"]},
-              warnings=[] if value_ok else ["value_not_available_in_source"],
+    return ok(tool, q, simple, {**r, "statistics_store": store}, units={"value": r["unit"]},
+              warnings=store_warnings + ([] if value_ok else ["value_not_available_in_source"]),
               limitations=["pcbs_published_level"], sources=[_pcbs_source(r)])
 
 

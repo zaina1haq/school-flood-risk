@@ -9,6 +9,72 @@
 - **Owner:** Z = Zaina, B = Basmala.
 - The status column is updated at the end of each phase (last update: see the bottom of the file).
 
+## 0. Current status (18 December 2026, commit `47e0726` with later changes that are not committed yet)
+
+**This section is the current one.** Sections 1 to 5 keep the plan and the history of 14 to 17 December; where a status there differs, section 0 is right.
+**Status:** ✅ done and verified · ◐ partly done · ☐ not done. **Verified by** names what was run, not what is planned.
+"Scope" = the pilot of the brief (Ramallah, land use) was replaced by school flood screening in Nablus, as the professor suggested (`docs/TEAM_DECISIONS_2026-12-11.md`).
+
+### 0.1 Mandatory
+
+| ID | Requirement of the brief | Implementation | Verified by | Status | Gap |
+| --- | --- | --- | --- | --- | --- |
+| 1a | Layer catalogue: name, source, coverage, fields, date, query capability | `catalogue/layers.yaml`, tools `list_layers`, `describe_layer` | `tests/test_catalogue.py` and the server run of 18 Dec | ✅ | none |
+| 1b | Planning documents indexed with municipality, plan and page per passage | 10 documents, 253 passages with document and page (PDF) or section (project files) | checksums of the installed index, 18 Dec; page checks by phrase (Basmala, 16 Dec) | ◐ | scope: hazard and school-safety documents, no municipal plan |
+| 2a | Read-only MCP server | `mcp_server/`, 13 tools | 18 Dec: real server over stdio, 13 tools, all 13 marked read-only | ✅ | none |
+| 2b | Tools: layers, study area, point, distance, intersection, area, aggregation, documents | `resolve_study_area`, `search_places`, `point_query`, `schools_near`, `schools_in_area`, `area_by_class`, `runoff_scenario`, `aggregate`, `search_documents`, others | tool tests; 11 spatial references equal in QGIS and in a separate Python calculation (18 Dec) | ✅ | none |
+| 2c | Structured results with units, sources, geometry | common result format, `docs/MCP_TOOLS.md` | format tests for every tool | ✅ | none |
+| 3a | Arabic interface: chat, map, table; written questions and map selections | `app/` (Streamlit, Leaflet) with the real assistant | interface tests; live run 18 Dec | ✅ | title uses the word exposure (section 0.3) |
+| 3b | Short answer, interactive map, table when requested | H9 answer: text, layers, table, sources, limits | every assistant answer in the tests passes the contract check | ✅ | none |
+| 3c | One focused question when place or distance is unclear | `ambiguous_place`, `needs_radius` become one question with buttons | `tests/test_assistant_agent.py` | ✅ | none |
+| 4 | Start set: lookup, areas and %, nearby schools, areas beyond a school buffer, explanations | FHI and runoff instead of land use; `area_by_class` within and beyond X m; explanations with citations | tool and assistant tests | ✅ | scope: no land-use layer |
+| 5a | PCBS tool: indicator, geography, period; value, unit, link, type | `pcbs_indicator`, 8 indicators, 8,221 values | source comparison; server run 18 Dec | ◐ | no census age, no housing, no student enrolment |
+| 5b | Match by code or verified crosswalk; flag incompatible geography | `crosswalk_geography.csv`; `incompatible_geography` | PCBS tests; the database refuses unpublished levels | ✅ | none |
+| 6a | 20 to 30 Arabic test questions: direct, follow-up, incomplete data | 30 questions with references, `tests/acceptance/` | references confirmed in QGIS and Python | ✅ | public, so not a blind evaluation |
+| 6b | Compare with QGIS, check citations and PCBS values, measure tool choice, accuracy and clarity | references ready | **not run with the assistant** | ☐ | runs after the freeze |
+| 6c | Four special cases: outside coverage, nothing found, service unavailable, no matching passage | codes `outside_coverage`, `no_results`, `data_unavailable`, unanswered-document rule | unit and tool tests | ◐ | not yet in an acceptance run |
+| 6d | Suitable coordinate system, units stated | EPSG:28191, units in every result | QGIS validation | ✅ | none |
+| D1 | Deliverable: server and tool source | `mcp_server/`, `src/` | full test run 18 Dec | ✅ | none |
+| D2 | Deliverable: document index | `scripts/build_rag_index.py`, `rag/index/` | checksums 18 Dec | ✅ | index files are not in Git; hand them over as a package |
+| D3 | Deliverable: PCBS import and crosswalk | `scripts/import_pcbs.py`, `src/pcbs.py` | source comparison | ✅ | data files are not in Git; hand them over as a package |
+| D4 | Deliverable: working prototype | `app/`, `assistant/` | live run | ✅ | none |
+| D5 | Deliverable: setup guide with data sources | `README.md`, `docs/SETUP_GUIDE.md`, `docs/DATA_SOURCES.md` | drafts of 18 Dec | ◐ | Zaina's review; not tried on a clean computer |
+| D6 | Deliverable: test set with results | `tests/acceptance/` | none yet | ☐ | results and report are missing |
+| R1 | Reporting rule: PCBS at published geography and date; totals beside buffer results | PCBS tool, separate columns, no division | PCBS tests | ✅ | none |
+| R2 | Credit OpenStreetMap; dated extract; one facility per school | credit in map and footer; extract of 2 Dec; 231 schools without duplicates | code review 18 Dec | ✅ | OSM schools serve only for comparison |
+| R3 | Follow-ups keep area, distance and layers | `assistant/state.py` | assistant tests | ✅ | none |
+
+### 0.2 Required by the professor orally, or by the team
+
+| Requirement | Implementation | Verified by | Status |
+| --- | --- | --- | --- |
+| Local language model with Ollama (oral, 16 Dec) | Qwen3.5-4B; other hosts and cloud models refused | unit tests; live run | ✅ |
+| S per cell, constant in time, no averages (P1 to P3) | `src/runoff.py` | QGIS: 563,470 cells equal | ✅ |
+| Forecast for tomorrow, renewed by itself | hourly Windows task | ran again after the laptop was switched on, 18 Dec | ✅ |
+| PostGIS (team decision, **not in the brief**) | schema `sfr`; three school tools | server run 18 Dec without fallback, and with the database unreachable | ✅ |
+| PCBS in PostgreSQL (team decision) | `mcp_server/pcbs_store.py`, own switch, CSV as named fallback | 8,221 values and 12 whole answers equal to the CSV; live run 18 Dec without fallback | ✅ |
+| pgvector (team decision, **not in the brief**) | tables, loader, 7 tests written | nothing run on PostgreSQL 17 here; checksum received (reported by Zaina) | ☐ installation next |
+
+### 0.3 Not supported scientifically, so not claimed
+
+| Point | Why | What is said instead |
+| --- | --- | --- |
+| Exposure in the interface title and the first line of older texts | no exposure is calculated | proposal: "فحص المدارس: القابلية للفيضان والجريان المحسوب", or a wording Basmala and Zaina choose |
+| Whether a flood will or will not happen | runoff is calculated, floods are not | the fixed sentence that the system cannot establish it, then the modelled result |
+| Any flood probability, flood depth or flood risk level | not modelled and not validated | susceptibility class and modelled runoff, apart |
+| Model quality on new questions | 53 development questions were used for corrections | stated as development results only |
+| MiniLM better than other models | small sample: 47 answerable questions, 24 of them Arabic | practical engineering decision |
+
+### 0.4 Optional or outside the scope
+
+| Item of the brief | Decision |
+| --- | --- |
+| Parcels, road corridors, road lengths, building footprints, clinics, parks, walking routes | not implemented: no data in our scope, or marked as an extension in the brief |
+| Neighbourhood summaries | PCBS locality polygons are used; there are no neighbourhood boundaries |
+| Age 5 to 14, housing, student enrolment (questions 23, 24, 26) | not imported; the tool says that the indicator is not available |
+| GeoMOLG services | school layer needs a token; not used (T6) |
+| The six integrated questions | answered as domain equivalents; land use and plan provisions are missing |
+
 ## 1. Core system (brief: overview, implementation requirements 1–5)
 
 | ID | Requirement (brief, shortened) | Our adaptation | Status | Owner | Stage | Component | Acceptance / evidence |

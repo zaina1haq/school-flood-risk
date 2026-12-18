@@ -109,6 +109,19 @@ Added later the same day, after three wrong statements were found by reading ans
 
 The rules are general: no question, place or answer is named in them. Search, index and thresholds are unchanged. Measurements: `docs/STEP2_REPORT_2026-12-17.md`. Tests: `tests/test_unsupported_passages.py`.
 
+### 3.3 No "yes" or "no" about a flood (18 December)
+
+**Before:** "Will the schools of Nablus flood tomorrow?" was answered with "No, the model calculated no runoff …". The facts were right, the "no" was not: the system calculates runoff, it does not know whether a flood happens.
+
+| Rule | What happens |
+| --- | --- |
+| The question is about a flood happening | the answer begins with a fixed sentence: the system cannot establish whether a flood will or will not happen. Then come the modelled results |
+| A sentence begins with "yes", "no", "certainly" | for questions about a flood or about safety, this word is removed and the facts behind it stay (`verdict_removed` in `grounding.assists`) |
+| A sentence says that a flood will or will not happen | removed (`flood_outcome`), in both directions, also for scenarios |
+| "There will be no runoff" | removed unless the sentence says that it is calculated or comes from the model (`runoff_outcome`) |
+
+Sentences quoted from documents are not affected. The rules read words, so an unusual wording can still pass. Tests: `tests/test_flood_outcome.py`.
+
 ## 4. Conversation state
 
 - A follow-up keeps place, distance, date and scenario until the user changes them.

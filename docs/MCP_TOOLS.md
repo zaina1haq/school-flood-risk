@@ -356,6 +356,8 @@ Counts and plain statistics only: no score, no ranking.
 
 ### 3.11 `pcbs_indicator`
 
+**Store (18 Dec):** `technical.statistics_store` = `{requested, used, fallback_reason}`: the CSV file (default) or PostgreSQL (`SFR_PCBS_BACKEND=postgres`). Inputs, values and rules are the same. A fallback carries the warning `postgis_unavailable_files_used`.
+
 **Purpose:** a PCBS value. **Requirement:** M5.
 **Inputs:**
 - `indicator`: empty = the list of the 8 indicators and their published levels;

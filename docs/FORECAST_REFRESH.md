@@ -73,7 +73,7 @@ No threshold, weight or probability was added. FHI and runoff stay separate.
 .venv\Scripts\python scripts\refresh_forecast.py --no-screening
 ```
 
-### 2.1 Scheduling (AUD2-F02): proposal, not installed
+### 2.1 Scheduling (AUD2-F02): installed on Zaina's computer since 17 December 2026
 
 `scripts/scheduling/install_refresh_task.ps1` defines one Windows Task Scheduler task per user. Without arguments it **only prints** the task XML and writes it to `scripts/scheduling/refresh_task.generated.xml` (git-ignored). It registers the task only with `-Install`.
 

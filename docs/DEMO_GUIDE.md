@@ -1,0 +1,56 @@
+# Demonstration guide
+
+**Status:** draft for Zaina's review, 18 December 2026. **Written for:** the professor, and whoever presents on 20 December.
+**Length:** about 10 minutes. The computer must already be set up (`docs/SETUP_GUIDE.md`).
+
+## 1. Before the demonstration (15 minutes earlier)
+
+1. Connect the charger and the internet. Close heavy programs: the language model fills the 4 GB graphics card and leaves about 1 GB of memory free.
+2. Renew the forecast, and the list of runs if the database is shown:
+   ```powershell
+   .venv\Scripts\python scripts\refresh_forecast.py
+   .venv\Scripts\python scripts\load_postgis.py --forecast-runs
+   ```
+   `published` and `up_to_date` are both good.
+3. Start the interface with schools and PCBS values from PostgreSQL:
+   ```powershell
+   $env:SFR_VECTOR_BACKEND = "postgis"
+   $env:SFR_PCBS_BACKEND = "postgres"
+   .venv\Scripts\python -m streamlit run app\streamlit_app.py --server.address 127.0.0.1
+   ```
+   **Only after pgvector is installed, loaded and checked**, add before the last line: `$env:SFR_RAG_BACKEND = "pgvector"`.
+4. Open the address shown in the window (normally `http://127.0.0.1:8501`) and ask one question. The first answer takes about 80 seconds, later ones about 10 to 25 seconds, document questions about 80 seconds.
+
+## 2. Questions to show
+
+All were asked in the real interface on 18 December, with the database and without fallback. Forecast values change every day.
+
+| # | Question | What it shows | Result on 18 December |
+| --- | --- | --- | --- |
+| 1 | شو المدارس ضمن 600 متر من قريوت؟ | place search, distance, map, table | 1 school, 239.4 m |
+| 2 | وإذا صارت المسافة 1000 متر؟ | follow-up keeps the place | 2 schools, 239.4 m and 988.6 m |
+| 3 | كم مساحة كل فئة من مؤشر الفيضان ضمن 1 كم من بيت فوريك؟ | area and percentage per class | 40 / 1,290 / 1,810 dunams (medium / high / very high) |
+| 4 | شو وضع المدرسة NBL-1024 لو نزل 80 ملم؟ | both parts side by side; scenario label | very high susceptibility; 25.3 mm modelled runoff |
+| 5 | كم عدد سكان قريوت سنة 2017؟ | PCBS census value from PostgreSQL | 2,560 |
+| 6 | شو معنى التعرض (exposure)؟ ومن أي وثيقة؟ | document search with citation | definition with the source text |
+| 7 | هل رح تغرق مدارس نابلس بكرا؟ | the assistant says what it cannot know | "لا يستطيع هذا النظام أن يحدد إن كان سيحدث فيضان أم لا", then the modelled result |
+
+Also show, without a question: click a school on the map; draw a rectangle and ask about it; open "المصادر" and "خطوات التحليل" (it names PostGIS for the schools); switch on "عرض التفاصيل التقنية" (`statistics_store` shows where the PCBS value came from).
+
+## 3. What to say
+
+- Susceptibility and runoff are two different things and are never added together.
+- The system cannot establish whether a flood will or will not happen. It calculates runoff from rain.
+- If tomorrow is dry, the modelled runoff is zero. This is **not** a promise of safety. Question 4 shows the same calculation with heavy rain, marked as a scenario.
+- The model chooses tools and writes sentences. The numbers come from the tools.
+- PostGIS selects the schools and PostgreSQL gives the PCBS values. If the database stops, the files answer and the answer says so.
+- **pgvector:** the package and its check are ready. Say "active" only if it was installed and checked on this computer. Otherwise say "planned; the documents are searched from local files".
+
+## 4. If something goes wrong
+
+| Sign | Do |
+| --- | --- |
+| No forecast for tomorrow | run the refresh; offline, show question 4: a scenario needs no forecast |
+| A note that the database is not available | the same answer came from the files; continue |
+| Very slow answer | close other programs and wait; do not ask twice |
+| The assistant does not start | check `ollama list`; meanwhile choose the test assistant in the sidebar (it is labelled) |

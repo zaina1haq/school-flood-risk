@@ -38,6 +38,8 @@ erDiagram
   locality ||--o{ school_locality : ""
   locality |o--o{ place : "PCBS code"
   school |o--o{ place : "kind = school"
+  indicator ||--o{ indicator_level : "published at"
+  indicator_level ||--o{ indicator_value : "only these levels"
   indicator ||--o{ indicator_value : has
 
   governorate { text pcode PK
@@ -63,7 +65,11 @@ erDiagram
   forecast_run { text run_id PK
                  date forecast_day
                  text runoff_file }
+  indicator { text indicator PK }
+  indicator_level { text indicator PK,FK
+                    text geography_level PK }
   indicator_value { text indicator PK,FK
+                    text geography_level FK
                     text geography_code PK
                     text period PK
                     float value "NULL = not available" }
@@ -76,17 +82,18 @@ Full definitions with all rules: `db/schema_sfr.sql`.
 | Table | Rows | Content | File |
 | --- | --- | --- | --- |
 | `data_source` | 6 | publisher, licence, date, link | `SOURCES` in `mcp_server/responses.py` |
-| `import_file` | 6 | file, SHA-256, rows, import time | the files below |
+| `import_file` | 7 | file, SHA-256, rows, import time | the files below |
 | `governorate` | 17 | COD-AB boundaries: 16 governorates and Latrun No Man's Land (no PCBS code, kept as in the source) | `pse_admin2.shp` |
 | `locality` | 613 | PCBS locality boundaries | `localities_pcbs.gpkg` |
 | `school` | 323 | schools of Nablus Governorate (Ministry / UNICEF 2015) and their raster cell | `schools_primary_moe2015.gpkg` |
 | `school_locality` | 323 | the verified PCBS locality of each school and how it was verified | `school_locality_nablus.csv` |
 | `place` | 4,079 | names for the search; 6 localities have no verified location (NULL) | `gazetteer.csv` |
-| `forecast_run` | 5 | day, model run, time window, raster file names | metadata of the bundles |
+| `forecast_run` | one per published run | day, model run, time window, raster file names | metadata of the bundles |
 | `indicator`, `indicator_level`, `indicator_value` | 8, 16 and 8,221 with `--pcbs` (empty without) | PCBS values exactly as published, only at the levels PCBS publishes them | `pcbs_indicators.csv` |
 
 - **The PCBS tables are filled with `--pcbs`** (Basmala agreed on 17 Dec and added `indicator_level`: the database refuses a value at a level PCBS does not publish, a period that is not `2017` or `2024/2025` in form, and a negative value). `--check` compares every one of the 8,221 values with the file. The PCBS tool still reads its file.
-- **`forecast_run` is information only.** The tools choose tomorrow's forecast from the validated bundles, never from this table.
+- **The PCBS tool reads these tables when `SFR_PCBS_BACKEND=postgres`** (18 December, `mcp_server/pcbs_store.py`). The default is the CSV file. Values, units, periods, sources and notes come from PostgreSQL; names of places come from the crosswalk file, which also finds the place.
+- **`forecast_run` is information only.** It is not renewed by the hourly refresh: run `load_postgis.py --forecast-runs`, otherwise `--check` reports a different number of runs. The tools choose tomorrow's forecast from the validated bundles, never from this table.
 - **Rules inside the database:** 13 references between tables, unique keys, valid and non-empty polygons, correct coordinate system, locality code inside its governorate, forecast window after the model run.
 
 ## 4. Spatial SQL and indexes
@@ -109,7 +116,8 @@ Full definitions with all rules: `db/schema_sfr.sql`.
 | `schools_near`, `schools_in_area`, `aggregate` with an area | yes | they select points by distance or polygon |
 | `resolve_study_area`, `area_by_class`, `runoff_scenario`, `point_query` | no | they count raster cells |
 | `search_places` | no | spelling variants and similarity are text rules in Python; no spatial question |
-| `school_profile`, `pcbs_indicator`, `search_documents`, `list_layers`, `describe_layer` | no | lookup by code or text |
+| `pcbs_indicator` | PostgreSQL tables, own switch | values by code and period; no spatial question |
+| `school_profile`, `search_documents`, `list_layers`, `describe_layer` | no | lookup by code or text |
 
 ## 5. Setup on a new computer
 
@@ -127,6 +135,7 @@ Needs PostgreSQL 17 with PostGIS, the project data (`docs/SETUP_GUIDE.md` sectio
 3. **Switch the tools to PostGIS**, in the terminal that starts the assistant:
    ```
    $env:SFR_VECTOR_BACKEND = "postgis"
+   $env:SFR_PCBS_BACKEND = "postgres"      # PCBS values, needs load_postgis.py --pcbs
    ```
 
 | When | Command |
@@ -146,6 +155,8 @@ Needs PostgreSQL 17 with PostGIS, the project data (`docs/SETUP_GUIDE.md` sectio
 - Causes: `no_connection`, `schema_missing`, `role_is_not_read_only`, `database_copy_is_out_of_date`, `query_failed`, `driver_not_installed`.
 - **An old copy is refused.** The checksums stored at the import are compared with the files on this computer.
 - After a failure the database is tried again after 30 seconds.
+- **PCBS values** follow the same rules with `SFR_PCBS_BACKEND` (`files`, `postgres`) and `SFR_PCBS_FALLBACK` (`files`, `none`). `technical.statistics_store` (in an error: `details.statistics_store`) names what was requested and used. One more cause: `pcbs_tables_are_empty`.
+- **Same numbers, 18 December:** all 8,221 rows and every column are equal to the CSV, the 56 empty values stay empty, and 12 complete answers are identical with both stores, errors included. One label differs: "Jerusalem J1" has no crosswalk row, so the tool cannot find it by name in either store. Tests: `tests/test_pcbs_store.py`.
 
 ## 7. Security
 

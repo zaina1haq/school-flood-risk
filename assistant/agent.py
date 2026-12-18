@@ -14,7 +14,7 @@ import threading
 import time
 
 from assistant import arabic, compose, documents, prompt, settings, state, verify
-from assistant.evidence import NO_FORECAST_CLAIM, Evidence, check_text, collect, fix_school_names, fix_wording, recite, split_sentences, tidy
+from assistant.evidence import NO_FORECAST_CLAIM, Evidence, asks_outcome, check_text, collect, drop_verdict, fix_school_names, fix_wording, recite, split_sentences, tidy
 from assistant.guard import FOLLOW_UP, RAIN_WORDS, Decision, Guard, Turn, model_schema
 from assistant.llm import ChatModel, ModelError, ModelTimeout, ModelUnavailable, ToolCall, create
 from assistant.mcp_client import McpTools, McpUnavailable, ToolResult
@@ -30,6 +30,8 @@ SMALL_TALK = (r"^\s*(?:مرحبا|اهلا|السلام عليكم|صباح|مس
               r"(?:مين انت|من انت|شو بتعمل|ماذا تستطيع|كيف تساعد|شو بتقدر)")
 # The project's own sentence replaces a removed claim about safety or water depth, so that the question is still answered.
 NOT_A_PROMISE = "النتائج لا تعني أن المكان آمن ولا أن فيضانًا سيحدث."
+FLOOD_UNKNOWN = ("لا يستطيع هذا النظام أن يحدد إن كان سيحدث فيضان أم لا. ما يحسبه هو جريان ماء المطر في كل خلية، "
+                 "وعدم وجود جريان محسوب لا يعني أن المكان آمن.")
 NOT_THE_ANSWER = {                                                      # true sentences from the documents that are not (all of) what was asked
     "no": "لم أجد في الوثائق إجابة مباشرة عن هذا السؤال. ما يلي مذكور فيها عن موضوع قريب، ولا يكفي كإجابة:",
     "partly": "وجدت في الوثائق إجابة عن جزء من السؤال فقط:",
@@ -253,6 +255,11 @@ class _Run:
     def _clean(self, text: str) -> tuple[str, list, list]:
         """(text that passed every check, removed sentences, document checks)."""
         v = self.values
+        if any(p.get("tool") != "search_documents" for p in self.payloads) and (
+                asks_outcome(self.question) or arabic.mentions(self.question, *SAFETY_WORDS)):
+            text, verdict = drop_verdict(text)                      # no result says "yes" or "no" to a flood or to safety
+            if verdict and "verdict_removed" not in self.assists:
+                self.assists.append("verdict_removed")
         text = recite(fix_wording(fix_school_names(text, self.evidence), self.evidence), self.evidence)
         kept, removed = check_text(text, self.evidence, {float(x) for x in v.rain_mm | v.distances_m | v.bare})
         claims: list = []
@@ -737,7 +744,7 @@ class _Run:
             parts.append(kept)
         note = self._own_sentence(kept, removed, data)
         if note:
-            parts.insert(0, note) if note.endswith(NOT_A_DEPTH) else parts.append(note)
+            parts.insert(0, note) if note.endswith(NOT_A_DEPTH) or note == FLOOD_UNKNOWN or "verdict_removed" in self.assists else parts.append(note)
         quotes = {}
         for c in claims:
             if c.get("verdict") == "supported" and c.get("by") != "formula" and f"[{c['passage']}]" in kept:
@@ -780,6 +787,8 @@ class _Run:
 
     def _own_sentence(self, kept: str, removed: list, data: list) -> str | None:
         """The project's fixed sentence, when a claim about depth or safety was removed or the user asks whether runoff is a water level."""
+        if asks_outcome(self.question) and (data or self.evidence.no_rain):
+            return FLOOD_UNKNOWN
         if not data:
             return None
         codes = {p for r in removed for p in r["problems"]}
@@ -787,7 +796,8 @@ class _Run:
         if runoff and ("forbidden claim: depth" in codes or arabic.mentions(self.question, *DEPTH_WORDS)) and not re.search(
                 r"(?:ليس|ليست|لا\s+(?:يعني|يمثل|يساوي))\s+(?:\w+\s+){0,4}[\"«“]?(?:ارتفاع|عمق|منسوب)", arabic.plain(kept)):
             return ("لا. " if arabic.mentions(self.question, *DEPTH_WORDS) else "") + NOT_A_DEPTH
-        if codes & {"forbidden claim: safety", "forbidden claim: no_risk", "forbidden claim: no_flood", "forbidden claim: will_flood"}:
+        if codes & {"forbidden claim: safety", "forbidden claim: no_risk", "forbidden claim: no_flood", "forbidden claim: will_flood", "forbidden claim: flood_outcome"} or (
+                "verdict_removed" in self.assists):
             return NOT_A_PROMISE
         return None
 
