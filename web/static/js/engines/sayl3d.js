@@ -20,11 +20,12 @@ function saylMap(canvas, data, opt) {
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true; scene.add(ground);
 
   function u8(b64) { var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
-  var W = data.W, H = data.H, sb = u8(data.S10), S16 = new Uint16Array(sb.buffer), CL = u8(data.cls);
+  if (data.ia_ratio != null) SaylModel.setRatio(data.ia_ratio);
+  var W = data.W, H = data.H, sb = u8(data.S), S16 = new Uint16Array(sb.buffer), CL = u8(data.cls);
   var cells = [];
   for (var i = 0; i < W * H; i++) if (S16[i] !== 65535) cells.push(i);
   var N = cells.length, S = new Float32Array(N), K = new Uint8Array(N), X = new Float32Array(N), Z = new Float32Array(N);
-  for (var n = 0; n < N; n++) { var id = cells[n]; S[n] = S16[id] / 10; K[n] = CL[id]; X[n] = (id % W) - W / 2 + 0.5; Z[n] = Math.floor(id / W) - H / 2 + 0.5; }
+  for (var n = 0; n < N; n++) { var id = cells[n]; S[n] = S16[id]; K[n] = CL[id]; X[n] = (id % W) - W / 2 + 0.5; Z[n] = Math.floor(id / W) - H / 2 + 0.5; }
   var geo = new T.BoxGeometry(0.9, 1, 0.9); geo.translate(0, 0.5, 0);
   var mesh = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), N);
   mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
@@ -76,16 +77,16 @@ function saylMap(canvas, data, opt) {
   function targets() {
     var R = st.rain, G = st.grid;
     for (var n = 0; n < N; n++) {
-      if (G) { var gv = G[cells[n]]; R = gv === 65535 ? 0 : gv / 10; }
+      var gq = G ? G[cells[n]] : 0;
       if (st.mode === 'hazard') { tgt[n] = HH[K[n]] || 0.6; var c = HZ[K[n]] || DRY; tcol[n * 3] = c[0]; tcol[n * 3 + 1] = c[1]; tcol[n * 3 + 2] = c[2]; continue; }
-      var s = S[n], ia = 0.2 * s, q = R > ia ? (R - ia) * (R - ia) / (R + 0.8 * s) : 0;
+      var q = G ? (gq === 65535 ? 0 : gq / 100) : SaylModel.Q(R, S[n]);
       tgt[n] = 0.6 + q * 0.8;
       if (q <= 0) { tcol[n * 3] = DRY[0]; tcol[n * 3 + 1] = DRY[1]; tcol[n * 3 + 2] = DRY[2]; }
       else { var t = Math.min(q / 45, 1); if (t < 0.4) lerp3(W1, W2, t / 0.4, tcol, n * 3); else lerp3(W2, W3, (t - 0.4) / 0.6, tcol, n * 3); }
     }
     anim = true; dirty = true;
   }
-  function status(s) { if (st.statuses) { var v = st.statuses[s.id]; return v > 0 ? v : 0; } return st.rain > s.ia ? 2 : (st.rain > s.ian ? 1 : 0); }
+  function status(s) { var k = st.statuses ? (st.statuses[s.id] || {}).status : SaylModel.status(st.rain, s); var c = SaylModel.code[k]; return c == null ? -1 : c; }
   function placePins() {
     var hl = st.highlight, any = hl.length > 0;
     for (var k = 0; k < NS; k++) {
@@ -96,7 +97,7 @@ function saylMap(canvas, data, opt) {
       var c;
       if (any && !on) c = 0xffffff;
       else if (st.mode === 'hazard') c = 0x0b0d12;
-      else c = [0x0b0d12, 0xef8a3b, 0xe5352b][status(s)];
+      else { var sc = status(s); c = sc < 0 ? 0x98a2b3 : [0x0b0d12, 0xef8a3b, 0xe5352b][sc]; }
       C.set(c); pins.setColorAt(k, C);
     }
     pins.instanceMatrix.needsUpdate = true; stems.instanceMatrix.needsUpdate = true; if (pins.instanceColor) pins.instanceColor.needsUpdate = true;
@@ -144,7 +145,7 @@ function saylMap(canvas, data, opt) {
     var b = canvas.getBoundingClientRect(); ndc.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1);
     ray.setFromCamera(ndc, camera); var hit = ray.intersectObject(pins, false)[0];
     if (!hit || hit.instanceId == null) { opt.onPick(null); return; }
-    var s = sch[hit.instanceId]; opt.onPick({ id: s.id, ar: s.ar, en: s.en, ia: s.ia, ian: s.ian, k: s.k, fhi: s.fhi, status: status(s), x: e.clientX - b.left, y: e.clientY - b.top });
+    var s = sch[hit.instanceId]; opt.onPick({ id: s.id, ar: s.ar, en: s.en, ia: s.ia, k: s.k, fhi: s.fhi, status: status(s), x: e.clientX - b.left, y: e.clientY - b.top });
   }
   function onDown(e) { downAt = [e.clientX, e.clientY]; dragging = true; last = [e.clientX, e.clientY]; idleT = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch (x) {} }
   function onMove(e) {
@@ -163,7 +164,7 @@ function saylMap(canvas, data, opt) {
   var api = {
     set: function (o) {
       var re = false;
-      if (o.forecast !== undefined) { var fk = o.forecast ? o.forecast.run_id : null; if (fk !== st.fkey) { st.fkey = fk; st.grid = o.forecast ? new Uint16Array(u8(o.forecast.R10).buffer) : null; st.statuses = o.forecast ? o.forecast.status : null; if (o.forecast) st.rain = o.forecast.rain_max || 0; re = true; } }
+      if (o.forecast !== undefined) { var fk = o.forecast ? o.forecast.run_id : null; if (fk !== st.fkey) { st.fkey = fk; st.grid = o.forecast ? new Uint16Array(u8(o.forecast.Q100).buffer) : null; st.statuses = o.forecast ? o.forecast.schools : null; if (o.forecast) st.rain = o.forecast.rain_max || 0; re = true; } }
       if (o.rain !== undefined && o.rain !== null && !st.grid && o.rain !== st.rain) { st.rain = o.rain; re = true; }
       if (o.mode && o.mode !== st.mode) { st.mode = o.mode; re = true; }
       if (o.autorotate !== undefined) st.autorotate = o.autorotate;
@@ -183,7 +184,6 @@ function saylMap(canvas, data, opt) {
     },
     setPick: function (f) { opt.onPick = f; },
     zoom: function (f) { camT.r = Math.max(60, Math.min(900, camT.r * f)); idleT = performance.now(); dirty = true; },
-    counts: function (R) { var a = [0, 0, 0]; sch.forEach(function (s) { a[R > s.ia ? 2 : (R > s.ian ? 1 : 0)]++; }); return a; },
     dispose: function () { cancelAnimationFrame(raf); if (ro) ro.disconnect(); if (io) io.disconnect(); renderer.dispose(); }
   };
   api.set(opt);

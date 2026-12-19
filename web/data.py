@@ -1,21 +1,26 @@
-"""Data for the website: every 100 m cell of Nablus Governorate for the 3D map, and the latest forecast.
+"""Data for the website: the 3D map and the forecast, from the same functions as the assistant's tools.
 
-Everything here is read from the same files and functions as the MCP server (mcp_server.data) and the
-screening code (src.schools), so the website shows the same numbers as the assistant.
+Nothing is calculated here that the MCP tools do not calculate the same way:
 
-- map_data():      S (retention) and FHI class of every cell in a window around the governorate, the 323
-                   schools with their two rain thresholds, and a few place labels.
-- forecast_data(): the newest forecast run on disk: rain in the same window, and the runoff status of
-                   every school from src.schools.screening_table (T13).
+- map_data():      the 100 m cells of Nablus Governorate (S and FHI class from mcp_server.data.static_grids),
+                   the 323 schools, and the wording of the tools (status and FHI class labels).
+                   For a uniform rain scenario the page needs, per school, only the retention S of its cell
+                   (`s`), the smallest S among the valid cells within 500 m (`sn`) and the 500 m coverage
+                   (`cov`). With Ia = IA_RATIO * S the status rules of src.screening.runoff_status become:
+                   R > Ia(s) -> runoff_at_school; coverage insufficient -> insufficient_data;
+                   R > Ia(sn) -> runoff_nearby; otherwise no_modelled_runoff.
+                   tests/test_web.py compares this with point_query.cell_report for every school.
+- forecast_data(): mcp_server.data.rain_context("forecast"), the same call the tools make: tomorrow's
+                   forecast only, never an archived one in its place. Status, R, Ia and Q of each school come
+                   from point_query.cell_report; the map gets the published Q grid itself.
 
-School thresholds (from the SCS-CN rule Q > 0 only when R > Ia, Ia = 0.2 S, config.IA_RATIO):
-- ia   rain at which runoff starts in the school's own cell -> "runoff_at_school" (uniform rain)
-- ian  smallest Ia among the valid cells of the 500 m neighbourhood -> "runoff_nearby" (uniform rain)
-tests/test_web.py checks that these thresholds give the same status as screening_table.
+Runoff in the page (web/static/js/engines/model.js) is the same equation as src.runoff.scs_runoff, in the
+same order of operations; tests/test_web.py runs both on the same numbers.
 """
 from __future__ import annotations
 
 import base64
+import math
 import threading
 from functools import lru_cache
 
@@ -24,12 +29,14 @@ import pandas as pd
 from rasterio.features import geometry_mask
 
 from mcp_server import data as D
+from mcp_server.responses import mm_display, mm_value
+from mcp_server.tools.point_query import FHI_CLASS_TEXT, STATUS_SHORT, cell_report
 from src import config
-from src.schools import screening_table, window_offsets
+from src.schools import neighbourhood_stats, window_offsets
 
-STATUS_CODE = {"no_modelled_runoff": 0, "runoff_nearby": 1, "runoff_at_school": 2, "insufficient_data": -1}
 LABEL_IDS = ["gn:282615", "loc:151185", "loc:151215"]      # Nablus city, Huwwara, Beita (always labelled)
 N_LABELS = 12
+NODATA16 = 65535
 _LOCK = threading.Lock()
 
 
@@ -37,9 +44,17 @@ def _b64(a: np.ndarray) -> str:
     return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
 
 
+def _text(v) -> str | None:
+    return None if v is None or (isinstance(v, float) and math.isnan(v)) else str(v)
+
+
+def _num(v, nd=1):
+    return None if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), nd)
+
+
 @lru_cache(maxsize=1)
 def window() -> dict:
-    """Cells of Nablus Governorate (COD-AB ADM2 polygon) and the window around them, on the master grid."""
+    """Cells of Nablus Governorate (COD-AB ADM2 polygon, cell centre inside) and the window around them."""
     g = D.static_grids()
     gov = D.governorates()
     poly = gov.loc[gov.adm2_pcode == config.NABLUS_ADM2_PCODE, "geometry"].iloc[0]
@@ -52,38 +67,46 @@ def window() -> dict:
     return {"r0": r0, "c0": c0, "H": r1 - r0, "W": c1 - c0, "cells": cells, "transform": transform}
 
 
+def labels() -> dict:
+    """The tools' own wording, so the website says exactly what the assistant says."""
+    return {"status": {k: {"en": v[0], "ar": v[1]} for k, v in STATUS_SHORT.items()},
+            "fhi_class": {str(k): {"en": v[0], "ar": v[1]} for k, v in FHI_CLASS_TEXT.items()}}
+
+
 @lru_cache(maxsize=1)
 def map_data() -> dict:
     g, w = D.static_grids(), window()
     r0, c0, H, W, cells = w["r0"], w["c0"], w["H"], w["W"], w["cells"]
-    S = g["S"][r0:r0 + H, c0:c0 + W]
+    S = g["S"]
+    Sw = S[r0:r0 + H, c0:c0 + W]
     K = g["FHI_class"][r0:r0 + H, c0:c0 + W]
-    s10 = np.where(cells, np.round(np.nan_to_num(S) * 10), 65535).astype("<u2")
+    if np.any(np.isfinite(Sw) & (np.mod(Sw, 1) != 0)):
+        raise ValueError("S is expected in whole millimetres (uint16 raster)")
+    s16 = np.where(cells, np.nan_to_num(Sw), NODATA16).astype("<u2")      # whole mm, exact
     k8 = np.where(cells, np.clip(np.nan_to_num(K), 0, 5), 0).astype("u1")
-    Ia = config.IA_RATIO * g["S"]
-    F = g["FHI"]
+    sch = D.schools()
+    rows, cols = sch.row.to_numpy(int), sch.col.to_numpy(int)
+    cov = neighbourhood_stats(D.scenario_grids(0.0)[1], rows, cols, 500)["coverage_500"].tolist()
     dr, dc = window_offsets(500)
     out = []
-    for _, s in D.schools().iterrows():
-        r, c = int(s.row), int(s.col)
+    for i, s in enumerate(sch.itertuples()):
+        r, c = rows[i], cols[i]
         rr, cc = r + dr, c + dc
-        ok = (rr >= 0) & (rr < Ia.shape[0]) & (cc >= 0) & (cc < Ia.shape[1])
-        near = Ia[rr[ok], cc[ok]]
+        ok = (rr >= 0) & (rr < S.shape[0]) & (cc >= 0) & (cc < S.shape[1])
+        near = S[rr[ok], cc[ok]]
         near = near[np.isfinite(near)]
-        fhi = float(F[r, c]) if np.isfinite(F[r, c]) else None
+        s_here = S[r, c]
+        f = g["FHI"][r, c]
         out.append({"id": s.school_id, "ar": _text(s.name_ar), "en": _text(s.name_en), "locality": _text(s.locality_name),
-                    "r": r - r0, "c": c - c0,
-                    "ia": round(float(Ia[r, c]), 1) if np.isfinite(Ia[r, c]) else None,
-                    "ian": round(float(near.min()), 1) if near.size else None,
-                    "fhi": None if fhi is None else round(fhi, 2), "k": int(g["FHI_class"][r, c])})
-    return {"W": W, "H": H, "cell_m": 100, "n_cells": int(cells.sum()), "S10": _b64(s10), "cls": _b64(k8),
-            "schools": out, "labels": _labels(w), "ia_ratio": config.IA_RATIO,
-            "sources": ["S and FHI: Shadeed et al. (2019)", "Schools: Ministry of Education (2015)",
-                        "Boundary: COD-AB", "Place names: GeoNames, PCBS"]}
-
-
-def _text(v) -> str | None:
-    return None if v is None or (isinstance(v, float) and np.isnan(v)) else str(v)
+                    "r": int(r - r0), "c": int(c - c0),
+                    "s": None if not np.isfinite(s_here) else int(s_here),
+                    "sn": int(near.min()) if near.size else None, "cov": cov[i],
+                    "ia": _num(config.IA_RATIO * s_here) if np.isfinite(s_here) else None,
+                    "fhi": _num(f, 2) if np.isfinite(f) else None, "k": int(g["FHI_class"][r, c])})
+    return {"W": W, "H": H, "cell_m": 100, "n_cells": int(cells.sum()), "S": _b64(s16), "cls": _b64(k8),
+            "ia_ratio": config.IA_RATIO, "schools": out, "labels": _labels(w), "text": labels(),
+            "sources": ["S and FHI: Shadeed (2019)", "Schools: Ministry of Education / UNICEF 2015 (HDX)",
+                        "Boundary: OCHA COD-AB", "Place names: GeoNames, PCBS"]}
 
 
 def _labels(w: dict) -> list[dict]:
@@ -101,32 +124,37 @@ def _labels(w: dict) -> list[dict]:
     return out
 
 
-def latest_run():
-    """Newest forecast run on disk (by forecast day, then model run), or None."""
-    runs = D.available_runs()["runs"]
-    return runs[-1] if runs else None
-
-
-def forecast_data() -> dict:
-    """Rain of the newest run in the map window, and the status of every school (src.schools.screening_table)."""
-    found = latest_run()
-    if found is None:
-        return {"ok": False, "text_ar": "لا يوجد توقع مطر على هذا الجهاز بعد.", "text_en": "No rain forecast on this computer yet."}
-    run, fresh = found
+def forecast_data(now=None) -> dict:
+    """Tomorrow's forecast exactly as the tools see it (mcp_server.data.rain_context), per school and per cell.
+    `now` is only for tests (the same argument as rain_context)."""
     with _LOCK:
-        R, Q = D.run_grids(run)
-        g, w = D.static_grids(), window()
-        schools = D.schools()
-        t = screening_table(schools, R, g["S"], Q, g["FHI"], run=run.run_id, window_local_date=run.window_local_date)
+        ctx, err = D.rain_context("forecast", now=now)
+        if err is not None:
+            code, en, ar, details = err
+            latest = (details or {}).get("latest_available")
+            return {"ok": False, "code": code, "text_en": en, "text_ar": ar,
+                    "latest_day": latest.get("forecast_day") if latest else None}
+        sch = D.schools()
+        rep = cell_report(sch.row.to_numpy(int), sch.col.to_numpy(int), ctx)
+    w = window()
     r0, c0, H, W, cells = w["r0"], w["c0"], w["H"], w["W"], w["cells"]
-    Rw = R[r0:r0 + H, c0:c0 + W]
-    vals = Rw[cells & np.isfinite(Rw)]
-    r10 = np.where(cells & np.isfinite(Rw), np.round(np.clip(np.nan_to_num(Rw), 0, 6000) * 10), 65535).astype("<u2")
-    status = {sid: STATUS_CODE.get(st, -1) for sid, st in zip(t.school_id, t.runoff_status)}
-    counts = {k: int(sum(1 for v in status.values() if v == code)) for k, code in
-              (("at_school", 2), ("nearby", 1), ("dry", 0), ("no_data", -1))}
-    ia = [s["ia"] for s in map_data()["schools"] if s["ia"] is not None]
-    summary = D.run_summary(run, fresh)
-    return {"ok": True, **summary, "rain_min": round(float(vals.min()), 1) if vals.size else None,
-            "rain_max": round(float(vals.max()), 1) if vals.size else None,
-            "lowest_threshold": round(min(ia), 1), "counts": counts, "status": status, "R10": _b64(r10)}
+    Qw, Rw = ctx.Q[r0:r0 + H, c0:c0 + W], ctx.R[r0:r0 + H, c0:c0 + W]
+    valid = cells & np.isfinite(Qw)
+    q100 = np.where(valid, np.minimum(np.ceil(np.nan_to_num(Qw) * 100), NODATA16 - 1), NODATA16).astype("<u2")
+    rv = Rw[cells & np.isfinite(Rw)]
+    schools = {}
+    for s, x in zip(sch.school_id, rep):
+        schools[s] = {"status": x["runoff_status"], "R": mm_value(x["R_mm"]), "Ia": mm_value(x["Ia_mm"]),
+                      "Q": mm_value(x["Q_mm"]), "Q_en": mm_display(x["Q_mm"]), "Q_ar": mm_display(x["Q_mm"], "ar"),
+                      "pct500": x["i2_500"]["pct_cells_with_runoff"]}
+    counts = {k: sum(1 for v in schools.values() if v["status"] == k) for k in STATUS_SHORT}
+    t = ctx.technical
+    return {"ok": True, "run_id": t.get("run_id"), "forecast_day": ctx.simple.get("forecast_day"),
+            "freshness_status": ctx.simple.get("freshness_status"), "is_tomorrow": ctx.simple.get("is_tomorrow"),
+            "label_en": ctx.simple.get("label_en"), "label_ar": ctx.simple.get("label_ar"),
+            "model_run_utc": t.get("model_run_utc"), "window_start_utc": t.get("window_start_utc"),
+            "window_end_utc": t.get("window_end_utc"), "timezone": t.get("timezone"),
+            "warnings": ctx.warnings, "limitations": ctx.limitations,
+            "rain_min": _num(rv.min()) if rv.size else None, "rain_max": _num(rv.max()) if rv.size else None,
+            "lowest_threshold": _num(min(config.IA_RATIO * x["s"] for x in map_data()["schools"] if x["s"] is not None)),
+            "counts": counts, "schools": schools, "Q100": _b64(q100)}

@@ -5,7 +5,7 @@
   var P = window.htmPreact, html = P.html;
   var dataPromise = null;
   window.saylMapData = function () {
-    if (!dataPromise) dataPromise = fetch('/api/map').then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); });
+    if (!dataPromise) dataPromise = fetch('/api/map').then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); }).then(function (d) { window.saylMapText = d.text; return d; });
     return dataPromise;
   };
   function hasGL() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
@@ -26,6 +26,7 @@
     }
     componentDidMount() {
       var self = this;
+      window.saylMapData().then(function () { if (!self.dead) self.forceUpdate(); }).catch(function () { });
       if (!hasGL() || !window.THREE) { this.setState({ noGL: true }); return; }
       (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { return window.saylMapData(); }).then(function (d) {
         if (self.dead || !self.cv) return;
@@ -36,10 +37,11 @@
     componentWillUnmount() { this.dead = true; if (this.map) this.map.dispose(); }
     render(p, s) {
       var o = this.opts(), ar = o.lang === 'ar', hz = o.mode === 'hazard', self = this;
+      var T = (window.saylMapText || null), lab = function (grp, k, fb) { return T && T[grp][k] ? T[grp][k][ar ? 'ar' : 'en'] : fb; };
       var sw = hz
-        ? [['#D3DFEC', ar ? 'منخفض جداً' : 'very low'], ['#A9C2E0', ar ? 'منخفض' : 'low'], ['#F6D77A', ar ? 'متوسط' : 'medium'], ['#F5AB63', ar ? 'عالٍ' : 'high'], ['#E5352B', ar ? 'عالٍ جداً' : 'very high']]
-        : [['#C4CCD8', ar ? 'جافة' : 'dry'], ['#9DB7FF', ar ? 'قليل' : 'a little'], ['#1F4BFF', ar ? 'كثير' : 'a lot']];
-      var pk = hz ? [] : [['#E5352B', ar ? 'ماء عند المدرسة' : 'water at the school'], ['#EF8A3B', ar ? 'ماء قرب المدرسة (حتى 500 م)' : 'water near the school (within 500 m)'], ['#0B0D12', ar ? 'المدرسة جافة' : 'school stays dry']];
+        ? [['#D3DFEC', lab('fhi_class', '1', 'Very low')], ['#A9C2E0', lab('fhi_class', '2', 'Low')], ['#F6D77A', lab('fhi_class', '3', 'Medium')], ['#F5AB63', lab('fhi_class', '4', 'High')], ['#E5352B', lab('fhi_class', '5', 'Very high')]]
+        : [['#C4CCD8', ar ? 'لا جريان' : 'none'], ['#9DB7FF', ar ? 'قليل' : 'a little'], ['#1F4BFF', ar ? 'أكثر' : 'more']];
+      var pk = hz ? [] : [['#E5352B', lab('status', 'runoff_at_school', 'Runoff computed here')], ['#EF8A3B', lab('status', 'runoff_nearby', 'Runoff computed nearby (within 500 m)')], ['#0B0D12', lab('status', 'no_modelled_runoff', 'No runoff computed within 500 m')], ['#98A2B3', lab('status', 'insufficient_data', 'Not enough data')]];
       var showControls = p.controls !== false && !s.noGL, showLegend = p.legend !== false;
       var label = ar ? 'خريطة ثلاثية الأبعاد لمحافظة نابلس' : '3D map of Nablus Governorate';
       return html`<div dir=${ar ? 'rtl' : 'ltr'} style=${'position:relative;width:100%;height:' + (p.h || '100%') + ';min-height:320px;overflow:hidden;font-family:' + (ar ? "'IBM Plex Sans Arabic',sans-serif" : 'Geist,Inter,sans-serif')}>
@@ -54,8 +56,9 @@
         </div>
         <span style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:16px;background:rgba(255,255,255,.92);border:1px solid #E4E7EC;font-size:13px;color:#475467">${ar ? 'اسحب لتدوير الخريطة، وانقر على مدرسة' : 'Drag to turn the map, click a school'}</span>`}
         ${showLegend && html`<div style="position:absolute;bottom:16px;inset-inline-start:16px;max-width:300px;background:rgba(255,255,255,.95);border:1px solid #E4E7EC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
-          <span style="font-size:13px;font-weight:600">${hz ? (ar ? 'مدى سهولة غمر الأرض بالمياه' : 'How easily the land floods') : (ar ? 'مياه المطر الجارية على الأرض' : 'Rainwater running off the ground')}</span>
+          <span style="font-size:13px;font-weight:600">${hz ? (ar ? 'مؤشر خطر الفيضان (FHI)، لا يتغير مع المطر' : 'Flood Hazard Index (FHI), does not change with rain') : (ar ? 'الجريان السطحي المحسوب (مم)' : 'Modelled runoff (mm)')}</span>
           <div style="display:flex;gap:3px">${sw.map(function (x) { return html`<span style="flex:1;display:flex;flex-direction:column;gap:4px"><span style=${'height:8px;border-radius:2px;background:' + x[0]}></span><span style="font-size:11px;color:#475467">${x[1]}</span></span>`; })}</div>
+          ${!hz && html`<span style="font-size:11px;color:#667085">${ar ? 'دبابيس المدارس:' : 'School pins:'}</span>`}
           ${pk.map(function (x) { return html`<span style="display:flex;align-items:center;gap:8px;font-size:12px;color:#344054"><span style=${'width:10px;height:10px;border-radius:50%;background:' + x[0]}></span>${x[1]}</span>`; })}
         </div>`}
       </div>`;

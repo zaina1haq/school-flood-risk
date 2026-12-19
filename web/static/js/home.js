@@ -2,11 +2,15 @@
    three daily checks, a raindrop's trip and the numbers. Data: /api/map (3D map) and /api/forecast. */
 (function () {
   var P = window.htmPreact, html = P.html;
-  var COUNTS = null;                       // [at_school, nearby] for uniform rain 0..100 mm, from the map thresholds
+  var COUNTS = null, MAP = null;           // status counts for uniform rain 0..100 mm (SaylModel, same rules as src/screening.py)
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function day(s) { if (!s) return ''; var p = s.split('-'); return +p[2] + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0]; }
   function mix(a, b, t) { return '#' + [0, 2, 4].map(function (i) { var x = parseInt(a.substr(i, 2), 16), y = parseInt(b.substr(i, 2), 16); return ('0' + Math.round(x + (y - x) * t).toString(16)).slice(-2); }).join(''); }
   function ss(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  // Each number is documented: tests counted with pytest --collect-only (19 Dec); 104,329 and 8,221 in docs/DATABASE.md and
+  // docs/SCIENCE_SUMMARY.md; 10 documents and 253 passages in catalogue/layers.yaml.
+  var NUMBERS = [['1,630', 'automated tests in the repository, run with pytest (by hand; there is no automatic test service)'], ['104,329', 'distances between schools checked again in QGIS: no difference'],
+    ['8,221', 'PCBS census values loaded into the database, all equal to the source'], ['253', 'passages from 10 documents that the assistant can search and cite']];
   function goAgent() { try { sessionStorage.setItem('sayl-wipe', '1'); } catch (e) { } window.location.href = '/app'; }
 
   class Home extends P.Component {
@@ -33,12 +37,12 @@
       } });
       this.soakApi = saylSoak(el.soak, { onChange: function (v) { self.setState({ soak: v }); } });
       this.fx = saylFx(el.root, el.fx, {});
-      var texts = ['934', '104,329', '8,221', '98%'], lv = [0.86, 0.8, 0.9, 0.98];
+      var texts = NUMBERS.map(function (x) { return x[0]; }), lv = [0.86, 0.8, 0.9, 0.84];
       this.tanks.forEach(function (c, i) { saylTank(c, { text: texts[i], level: lv[i] }); });
       fetch('/api/forecast').then(function (r) { return r.json(); }).then(function (f) { self.setState({ fc: f }); }).catch(function () { self.setState({ fc: { ok: false } }); });
       window.saylMapData().then(function (d) {
-        var t = []; for (var R = 0; R <= 100; R++) { var a = 0, n = 0; d.schools.forEach(function (s) { if (s.ia != null && R > s.ia) a++; else if (s.ian != null && R > s.ian) n++; }); t.push([a, n]); }
-        COUNTS = t; self.forceUpdate();
+        var t = []; for (var R = 0; R <= 100; R++) t.push(SaylModel.counts(R, d.schools));
+        COUNTS = t; MAP = d; self.forceUpdate();
       });
       var gl = false; try { var c = document.createElement('canvas'); gl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { }
       if (gl && window.THREE) {
@@ -103,47 +107,48 @@
     }
     render(_, s) {
       var self = this, H = s.H, isMap = s.phase === 'map', ch = s.ch, fc = s.fc, fok = fc && fc.ok;
-      var fresh = fok && fc.freshness_status !== 'past' && fc.freshness_status !== 'unknown';
-      var fcTitle = !fok ? 'The forecast.' : fc.freshness_status === 'tomorrow' ? 'Tomorrow\u2019s forecast.' : fc.freshness_status === 'today' ? 'Today\u2019s forecast.' : 'The latest forecast.';
-      var fcAll = fok ? fc.counts.at_school + fc.counts.nearby : 0;
+      var N = MAP ? MAP.schools.length : 323, NC = MAP ? MAP.n_cells.toLocaleString('en-US') : '';
+      var fcTitle = !fc ? 'Tomorrow\u2019s forecast.' : !fok ? 'No forecast for tomorrow yet.' : 'Tomorrow\u2019s forecast.';
+      var fcAt = fok ? fc.counts.runoff_at_school : 0, fcNear = fok ? fc.counts.runoff_nearby : 0;
       var CH = [
-        { t: 'Welcome to Nablus Governorate.', b: 'Every square is 100 m wide, 60,507 of them. Every pin is one of its 323 schools. Drag the map to turn it.' },
-        { t: 'Some ground floods more easily.', b: 'Researchers scored how easily each square floods. Red and tall means the land floods easily.' },
-        { t: 'Now you make it rain.', b: 'Press and hold the button. Watch where the water starts to run and which schools it reaches.' },
-        { t: 'Fly to a town.', b: 'Pick a town, then click any school pin to open its card.' },
+        { t: 'Welcome to Nablus Governorate.', b: 'Every square is 100 m wide' + (NC ? ', ' + NC + ' of them' : '') + '. Every pin is one of its ' + N + ' schools. Drag the map to turn it.' },
+        { t: 'Some land is more prone to flooding.', b: 'This is the Flood Hazard Index (FHI) of Shadeed et al. (2019), in five classes. It combines nine factors, among them slope, drainage, mean yearly rainfall, surface cover and population density. It has no date and does not change with the rain.' },
+        { t: 'Now you make it rain.', b: 'Press and hold to drop the same rain on every square. Blue squares are where the model computes runoff: rain the ground does not hold. The map does not show where that water flows or how deep it gets.' },
+        { t: 'Fly to a town.', b: 'Pick a town, then click any school pin to see what the model computes for its square and the 500 m around it.' },
         { t: fcTitle,
-          b: !fc ? 'Loading the forecast\u2026' : !fok ? (fc.text_en || 'No forecast is available yet.') :
-            'For ' + day(fc.forecast_day) + ' the forecast is ' + (fc.rain_min === fc.rain_max ? fc.rain_max + ' mm everywhere' : fc.rain_min + ' to ' + fc.rain_max + ' mm') + '. ' +
-            (fcAll === 0 ? 'Water only starts running at the first schools above ' + fc.lowest_threshold + ' mm, so every school stays dry.'
-              : fc.counts.at_school + ' schools would have water at the school and ' + fc.counts.nearby + ' more nearby.') +
-            (fresh ? '' : ' This forecast is from an earlier day; a newer one has not been downloaded yet.') }
+          b: !fc ? 'Loading the forecast\u2026' : !fok ? (fc.text_en || 'No forecast for tomorrow is available yet.') + ' Sayl never shows an older forecast as tomorrow\u2019s.' :
+            'Rain forecast for ' + day(fc.forecast_day) + ' (Palestine time, ECMWF model, about 9 km): ' + (fc.rain_min === fc.rain_max ? fc.rain_max + ' mm everywhere' : fc.rain_min + ' to ' + fc.rain_max + ' mm') + '. ' +
+            (fcAt + fcNear === 0 ? 'No runoff is computed at any school or within 500 m of one. That is not a guarantee of safety.'
+              : 'Runoff is computed at ' + fcAt + ' schools and within 500 m of ' + fcNear + ' more. This does not say that water reaches them.') }
       ];
       var R = ch === 3 ? (s.rain || 50) : ch === 2 ? s.rain : 0;
-      var cnt = ch === 4 ? (fok ? [fc.counts.at_school, fc.counts.nearby] : [0, 0]) : (COUNTS ? COUNTS[Math.max(0, Math.min(100, Math.floor(R)))] : [0, 0]);
+      var C0 = { runoff_at_school: 0, runoff_nearby: 0, no_modelled_runoff: N, insufficient_data: 0 };
+      var cnt = ch === 4 ? (fok ? fc.counts : C0) : (COUNTS ? COUNTS[Math.max(0, Math.min(100, Math.floor(R)))] : C0);
       var storm = (ch === 2 || ch === 3) ? Math.min(1, R / 90) : 0;
       var TOWNS = [['Nablus', 'Nablus city'], ['Beita', 'Beita'], ['Huwwara', 'Huwwara'], ['\u2018Aqrab\u0101', 'Aqraba']];
-      var pop = s.pop, HZ = ['', 'very low', 'low', 'medium', 'high', 'very high'];
-      var rNow = ch === 4 && fok ? null : R, popSt = pop ? pop.status : 0;
-      var ST = [['Stays dry', '#F2F4F7', '#344054'], ['Water nearby', '#FFF6ED', '#C4320A'], ['Water at the school', '#FEF3F2', '#D92D20']];
-      var soak = (s.soak || [{ P: 0, Q: 0, ia: 33.9 }, { P: 0, Q: 0, ia: 9 }, { P: 0, Q: 0, ia: 1 }]).map(function (v) { var run = v.Q > 0.05; return { P: v.P.toFixed(0), S: (v.P - v.Q).toFixed(0), Q: v.Q.toFixed(1), ia: v.ia.toFixed(0), pill: v.P < 0.5 ? 'Dry' : run ? 'Water is running' : 'Soaking it up', bg: run ? '#1F4BFF' : v.P < 0.5 ? '#F2F4F7' : '#ECFDF3', fg: run ? '#FFFFFF' : v.P < 0.5 ? '#475467' : '#067647' }; });
+      var pop = s.pop, T = MAP ? MAP.text : null, KEY = { 2: 'runoff_at_school', 1: 'runoff_nearby', 0: 'no_modelled_runoff', '-1': 'insufficient_data' };
+      var rNow = ch === 4 && fok ? null : R, popKey = pop ? KEY[pop.status] : 'no_modelled_runoff', popF = pop && ch === 4 && fok ? fc.schools[pop.id] : null;
+      var STC = { no_modelled_runoff: ['#F2F4F7', '#344054'], runoff_nearby: ['#FFF6ED', '#C4320A'], runoff_at_school: ['#FEF3F2', '#D92D20'], insufficient_data: ['#F2F4F7', '#475467'] };
+      var stText = function (k) { return T ? T.status[k].en : k; }, fhiText = function (k) { return T && T.fhi_class[String(k)] ? T.fhi_class[String(k)].en : 'no data'; };
+      var soak = (s.soak || [{ P: 0, Q: 0, ia: 33.9 }, { P: 0, Q: 0, ia: 9 }, { P: 0, Q: 0, ia: 1 }]).map(function (v) { var run = v.Q > 0.05; return { P: v.P.toFixed(0), S: (v.P - v.Q).toFixed(0), Q: v.Q.toFixed(1), ia: v.ia.toFixed(0), pill: v.P < 0.5 ? 'No rain yet' : run ? 'Runoff' : 'All held by the ground', bg: run ? '#1F4BFF' : v.P < 0.5 ? '#F2F4F7' : '#ECFDF3', fg: run ? '#FFFFFF' : v.P < 0.5 ? '#475467' : '#067647' }; });
       var L = this.lens(), Map3D = window.SaylMap3D;
       var cards = [
-        { n: '01 \u00b7 THE GROUND', t: 'How much rain can the ground hold?', b: 'Soil drinks rain. Rock, roofs and roads don\u2019t. For every 100 m square we know how many millimetres it can hold before water starts to run.', bg: '#FFFFFF', fg: '#0B0D12', art: '#F2F5FF', i: 0 },
-        { n: '02 \u00b7 THE RAIN', t: 'How much rain is coming?', b: 'Every morning Sayl reads the European weather forecast (ECMWF) for the next 24 hours, square by square.', bg: '#1F4BFF', fg: '#FFFFFF', art: 'rgba(255,255,255,.14)', i: 1 },
-        { n: '03 \u00b7 THE SCHOOLS', t: 'Does the water reach a school?', b: 'Sayl checks the square under each school and the 500 m around it, and shows the answer next to the long-term flood hazard.', bg: '#0B0D12', fg: '#FFFFFF', art: '#F6F7F9', i: 2 }
+        { n: '01 \u00b7 THE GROUND', t: 'How much rain can the ground hold?', b: 'Soil holds rain. Rock, roofs and roads hold little. For every 100 m square the published data give how many millimetres it holds before runoff starts.', bg: '#FFFFFF', fg: '#0B0D12', art: '#F2F5FF', i: 0 },
+        { n: '02 \u00b7 THE RAIN', t: 'How much rain is forecast for tomorrow?', b: 'Sayl uses the total rain forecast for tomorrow, from midnight to midnight Palestine time, from the European ECMWF model (points about 9 km apart). Where the hourly update is installed, a new model run is checked for every hour. An older forecast is never shown as tomorrow\u2019s.', bg: '#1F4BFF', fg: '#FFFFFF', art: 'rgba(255,255,255,.14)', i: 1 },
+        { n: '03 \u00b7 THE SCHOOLS', t: 'Is runoff computed at or near a school?', b: 'Sayl looks at the square under each school and the 500 m around it, and shows the result next to the Flood Hazard Index. It does not say whether water reaches the school or how deep it would be.', bg: '#0B0D12', fg: '#FFFFFF', art: '#F6F7F9', i: 2 }
       ];
       var ART = [
         html`<svg width="220" height="170" viewBox="0 0 220 170" aria-hidden="true"><rect x="10" y="70" width="200" height="90" rx="10" fill="#E7D3B3"/><rect x="10" y="70" width="200" height="12" rx="4" fill="#7BA05B"/><rect x="10" y="88" width="200" height="34" fill="#1F4BFF" opacity=".28"/><path d="M60 20v26M90 10v30M120 22v24M150 12v28" stroke="#1F4BFF" stroke-width="3" stroke-linecap="round"/></svg>`,
-        html`<svg width="220" height="170" viewBox="0 0 220 170" aria-hidden="true"><path d="M60 100a28 28 0 0 1 4-56 38 38 0 0 1 72 8 24 24 0 0 1 4 48z" fill="#fff"/><path d="M70 120l-6 14M100 120l-6 14M130 120l-6 14" stroke="#fff" stroke-width="4" stroke-linecap="round"/><text x="150" y="160" font-family="Geist Mono, monospace" font-size="16" fill="#fff">24 h</text></svg>`,
+        html`<svg width="220" height="170" viewBox="0 0 220 170" aria-hidden="true"><path d="M60 100a28 28 0 0 1 4-56 38 38 0 0 1 72 8 24 24 0 0 1 4 48z" fill="#fff"/><path d="M70 120l-6 14M100 120l-6 14M130 120l-6 14" stroke="#fff" stroke-width="4" stroke-linecap="round"/><text x="150" y="160" font-family="Geist Mono, monospace" font-size="15" fill="#fff">tomorrow</text></svg>`,
         html`<svg width="220" height="170" viewBox="0 0 220 170" aria-hidden="true"><circle cx="110" cy="95" r="62" fill="none" stroke="#1F4BFF" stroke-width="2" stroke-dasharray="5 6"/><path d="M84 112V88l26-16 26 16v24zM102 112v-14h16v14" fill="#fff" stroke="#0B0D12" stroke-width="3" stroke-linejoin="round"/><text x="150" y="40" font-family="Geist Mono, monospace" font-size="14" fill="#1F4BFF">500 m</text></svg>`
       ];
       var trip = [
-        { n: '01 \u00b7 CLOUD', t: 'It rains on Nablus', b: 'The forecast says how many millimetres fall on each square tomorrow.', d: 'M30 60a16 16 0 0 1 3-31 22 22 0 0 1 42 4 14 14 0 0 1 3 27z', o: 1 },
-        { n: '02 \u00b7 GROUND', t: 'The ground drinks', b: 'Soil soaks up the first millimetres. Nothing runs yet.', d: 'M14 80h92M14 92h92M14 104h92', o: 0.7 },
-        { n: '03 \u00b7 RUNOFF', t: 'The rest runs', b: 'When the ground is full, extra rain runs over the surface.', d: 'M10 84c14-8 26-8 40 0s26 8 40 0 20-6 20-6', o: 0.5 },
-        { n: '04 \u00b7 SCHOOL', t: 'Sayl checks the school', b: 'Is water running at the school, nearby, or nowhere?', d: 'M36 104V70l24-16 24 16v34zM52 104V88h16v16', o: 0.3 }
+        { n: '01 \u00b7 CLOUD', t: 'Rain is forecast', b: 'The forecast gives tomorrow\u2019s rain total, in mm, for each square.', d: 'M30 60a16 16 0 0 1 3-31 22 22 0 0 1 42 4 14 14 0 0 1 3 27z', o: 1 },
+        { n: '02 \u00b7 GROUND', t: 'The ground holds the first rain', b: 'Soil, plants and small dips hold the first millimetres (Ia). No runoff yet.', d: 'M14 80h92M14 92h92M14 104h92', o: 0.7 },
+        { n: '03 \u00b7 RUNOFF', t: 'Part of the rest runs off', b: 'Above Ia, part of the extra rain becomes runoff. The ground still keeps some of it.', d: 'M10 84c14-8 26-8 40 0s26 8 40 0 20-6 20-6', o: 0.5 },
+        { n: '04 \u00b7 SCHOOL', t: 'Sayl reports a status', b: 'Runoff computed at the school, within 500 m, or not at all. Where the water then flows is not modelled.', d: 'M36 104V70l24-16 24 16v34zM52 104V88h16v16', o: 0.3 }
       ];
-      var tanks = ['automatic tests run on every change', 'distances measured a second time in QGIS', 'census numbers loaded, and not one changed', 'of 53 test questions sent to the right tool'];
+      var tanks = NUMBERS.map(function (x) { return x[1]; });
       var openAgent = function () { self.setState({ wipe: true }); setTimeout(goAgent, 600); };
       var btn = 'height:42px;padding:0 14px;border-radius:10px;border:1px solid #D0D5DD;background:#fff;font-weight:500;cursor:pointer';
       return html`<div ref=${this.set_root} style="position:relative;font-family:Geist,Inter,system-ui,sans-serif;font-size:16px;line-height:1.55">
@@ -169,8 +174,9 @@
    <div style="max-width:1320px;width:100%;margin:0 auto;padding:0 32px 120px;box-sizing:border-box">
     <div style="max-width:640px;display:flex;flex-direction:column;gap:22px;pointer-events:auto">
      <span style="align-self:flex-start;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:16px;background:rgba(255,255,255,.9);border:1px solid #E4E7EC;color:#344054;font-size:14px">${s.noGL ? 'Scroll down to start' : 'Move your mouse to wipe the glass'}</span>
-     <h1 ref=${this.set_h1} style="margin:0;font-weight:600;font-size:clamp(44px,6vw,76px);line-height:1;letter-spacing:-.04em;text-shadow:0 2px 24px rgba(255,255,255,.9)">Know which schools the rain will reach.</h1>
-     <p lang="ar" dir="rtl" style="margin:0;font-family:'IBM Plex Sans Arabic',sans-serif;font-size:22px;font-weight:600;color:#1F4BFF;text-align:left">اعرف أيّ المدارس سيصلها السيل.</p>
+     <h1 ref=${this.set_h1} style="margin:0;font-weight:600;font-size:clamp(44px,6vw,76px);line-height:1;letter-spacing:-.04em;text-shadow:0 2px 24px rgba(255,255,255,.9)">See where rain turns into runoff around each school.</h1>
+     <p lang="ar" dir="rtl" style="margin:0;font-family:'IBM Plex Sans Arabic',sans-serif;font-size:22px;font-weight:600;color:#1F4BFF;text-align:left">اعرف أين يتحوّل المطر إلى جريان سطحي حول كل مدرسة.</p>
+     <p style="margin:0;font-size:15px;color:#344054;max-width:560px;text-shadow:0 1px 12px rgba(255,255,255,.9)">A screening tool for the ${MAP ? MAP.schools.length : 323} schools of Nablus Governorate. Not a flood forecast and not a warning.</p>
      <div ref=${this.set_btns} style="display:flex;gap:12px;flex-wrap:wrap">
       <button type="button" data-magnetic="1" onClick=${function () { var r = self.el.journey.getBoundingClientRect(); window.scrollTo({ top: window.scrollY + r.top - 68 + L.dive + 2, behavior: 'smooth' }); }} style="height:54px;padding:0 26px;border-radius:14px;border:0;background:#1F4BFF;color:#fff;font-weight:600;font-size:16px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(31,75,255,.7)">Dive into Nablus</button>
       <button type="button" data-magnetic="1" onClick=${openAgent} style="height:54px;padding:0 24px;border-radius:14px;border:1px solid #D0D5DD;background:rgba(255,255,255,.92);font-weight:500;font-size:16px;cursor:pointer">Check a school</button>
@@ -193,12 +199,14 @@
    ${ch === 2 && html`<div style="display:flex;align-items:center;gap:12px">
     <button class="hold" type="button" onPointerDown=${function (e) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { } self.hold(true); }} onPointerUp=${function () { self.hold(false); }} onPointerCancel=${function () { self.hold(false); }} onKeyDown=${function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); self.hold(true); } }} onKeyUp=${function () { self.hold(false); }} style="position:relative;overflow:hidden;flex:1;height:64px;border:0;border-radius:16px;background:#0B0D12;color:#fff;font-weight:600;font-size:17px;cursor:pointer;touch-action:none">
      <span style=${'position:absolute;left:0;top:0;bottom:0;width:' + s.rain + '%;background:#1F4BFF'}></span><span style="position:relative">${s.rain > 0 ? 'Hold to rain \u00b7 ' + s.rain + ' mm' : 'Press and hold to rain'}</span></button>
-    <button type="button" onClick=${function () { self.hold(false); self.setState({ rain: 0 }); self.syncRain(0, 2); }} style="height:64px;padding:0 16px;border-radius:16px;border:1px solid #D0D5DD;background:#fff;font-weight:500;cursor:pointer">Dry out</button></div>`}
+    <button type="button" onClick=${function () { self.hold(false); self.setState({ rain: 0 }); self.syncRain(0, 2); }} style="height:64px;padding:0 16px;border-radius:16px;border:1px solid #D0D5DD;background:#fff;font-weight:500;cursor:pointer">Reset</button></div>`}
    ${ch === 3 && html`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${TOWNS.map(function (t) { var on = s.town === t[0]; return html`<button type="button" data-magnetic="1" aria-pressed=${on} onClick=${function () { self.setState({ town: t[0], pop: null }); }} style=${'height:46px;border-radius:12px;border:1px solid ' + (on ? '#1F4BFF' : '#D0D5DD') + ';background:' + (on ? '#1F4BFF' : '#fff') + ';color:' + (on ? '#fff' : '#0B0D12') + ';font-weight:500;cursor:pointer'}>${t[1]}</button>`; })}</div>`}
    ${ch >= 2 && html`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-    <div style="border-radius:12px;background:#FEF3F2;padding:10px 12px"><div style="font-size:26px;font-weight:600;color:#D92D20">${cnt[0]}</div><div style="font-size:12px;color:#7A271A">water at school</div></div>
-    <div style="border-radius:12px;background:#FFF6ED;padding:10px 12px"><div style="font-size:26px;font-weight:600;color:#C4320A">${cnt[1]}</div><div style="font-size:12px;color:#7E2410">water nearby</div></div>
-    <div style="border-radius:12px;background:#F2F4F7;padding:10px 12px"><div style="font-size:26px;font-weight:600">${323 - cnt[0] - cnt[1]}</div><div style="font-size:12px;color:#344054">dry</div></div></div>`}
+    <div style="border-radius:12px;background:#FEF3F2;padding:10px 12px"><div style="font-size:26px;font-weight:600;color:#D92D20">${cnt.runoff_at_school}</div><div style="font-size:12px;color:#7A271A">runoff at the school</div></div>
+    <div style="border-radius:12px;background:#FFF6ED;padding:10px 12px"><div style="font-size:26px;font-weight:600;color:#C4320A">${cnt.runoff_nearby}</div><div style="font-size:12px;color:#7E2410">runoff within 500 m</div></div>
+    <div style="border-radius:12px;background:#F2F4F7;padding:10px 12px"><div style="font-size:26px;font-weight:600">${cnt.no_modelled_runoff}</div><div style="font-size:12px;color:#344054">none within 500 m</div></div></div>
+   ${cnt.insufficient_data > 0 && html`<span style="font-size:12px;color:#475467">${cnt.insufficient_data} schools: not enough data.</span>`}
+   <span style="font-size:12px;color:#667085">Computed runoff does not mean water reaches a school. No runoff is not a guarantee of safety.</span>`}
    <div style="display:flex;gap:8px;align-items:center">
     <button type="button" onClick=${function () { self.setCh(Math.max(0, ch - 1), true); }} style=${btn}>Back</button>
     <button type="button" data-magnetic="1" onClick=${function () { self.setCh(ch === 4 ? 0 : ch + 1, true); }} style="height:42px;padding:0 18px;border-radius:10px;border:0;background:#1F4BFF;color:#fff;font-weight:500;cursor:pointer">${ch === 4 ? 'Start again' : 'Next'}</button>
@@ -207,14 +215,14 @@
    </div>
   </div>
   <div style="position:absolute;left:32px;bottom:32px;display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.94);border:1px solid #E4E7EC;font-size:13px;color:#344054">
-   <span style="font-weight:600;color:#0B0D12">${ch === 1 ? 'How easily the land floods' : ch === 4 ? 'Rainwater from the forecast' : 'Rainwater running off the ground'}</span>
-   <div style="display:flex;gap:3px;width:240px">${(ch === 1 ? [['#D3DFEC', 'very low'], ['#F6D77A', 'medium'], ['#F5AB63', 'high'], ['#E5352B', 'very high']] : [['#C4CCD8', 'dry'], ['#9DB7FF', 'a little'], ['#1F4BFF', 'a lot']]).map(function (l) { return html`<span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style=${'height:8px;border-radius:2px;background:' + l[0]}></span><span style="font-size:11px;color:#475467">${l[1]}</span></span>`; })}</div>
-   <span style="display:flex;gap:12px;font-size:12px"><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#E5352B"></span>water at school</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#EF8A3B"></span>nearby</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#0B0D12"></span>dry</span></span>
+   <span style="font-weight:600;color:#0B0D12">${ch === 1 ? 'Flood Hazard Index (FHI)' : ch === 4 ? 'Modelled runoff, tomorrow' : 'Modelled runoff (mm)'}</span>
+   <div style="display:flex;gap:3px;width:260px">${(ch === 1 ? [['#D3DFEC', fhiText(1)], ['#A9C2E0', fhiText(2)], ['#F6D77A', fhiText(3)], ['#F5AB63', fhiText(4)], ['#E5352B', fhiText(5)]] : [['#C4CCD8', 'none'], ['#9DB7FF', 'a little'], ['#1F4BFF', 'more']]).map(function (l) { return html`<span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style=${'height:8px;border-radius:2px;background:' + l[0]}></span><span style="font-size:11px;color:#475467">${l[1]}</span></span>`; })}</div>
+   ${ch !== 1 && html`<span style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;max-width:260px"><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#E5352B"></span>at the school</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#EF8A3B"></span>within 500 m</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#0B0D12"></span>none within 500 m</span></span>`}
   </div>
   ${pop && html`<div role="dialog" aria-label="School" style=${'position:absolute;left:' + Math.max(160, pop.x) + 'px;top:' + Math.max(260, pop.y) + 'px;width:290px;transform:translate(-50%,calc(-100% - 18px));background:#fff;border-radius:18px;box-shadow:0 24px 48px -16px rgba(16,24,40,.4);border:1px solid #E4E7EC;padding:16px 18px;display:flex;flex-direction:column;gap:10px;z-index:5'}>
    <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1"><div dir="rtl" lang="ar" style="font-family:'IBM Plex Sans Arabic',sans-serif;font-weight:600;font-size:17px;text-align:left">${pop.ar}</div><div style="font-family:'Geist Mono',monospace;font-size:11px;color:#667085">${pop.id}</div></div><button type="button" aria-label="Close" onClick=${function () { self.setState({ pop: null }); }} style="width:32px;height:32px;border-radius:8px;border:0;background:#F2F4F7;cursor:pointer;font-size:16px">×</button></div>
-   <div style=${'border-radius:12px;padding:10px 12px;font-weight:600;background:' + ST[popSt][1] + ';color:' + ST[popSt][2]}>${ST[popSt][0]}${rNow != null ? ' at ' + rNow + ' mm' : ' in the forecast'}</div>
-   <div style="font-size:14px;color:#344054">Needs <b>${pop.ia != null ? pop.ia.toFixed(1) : '?'} mm</b> of rain before water starts running here. Flood hazard of the land: <b>${HZ[pop.k] || 'no data'}</b>.</div>
+   <div style=${'border-radius:12px;padding:10px 12px;font-weight:600;background:' + STC[popKey][0] + ';color:' + STC[popKey][1]}>${stText(popKey)}<span style="font-weight:400">${rNow != null ? ' \u00b7 ' + rNow + ' mm on every square' : ' \u00b7 tomorrow\u2019s forecast'}</span></div>
+   <div style="font-size:14px;color:#344054">${popF && popF.R != null ? html`Forecast rain here <b>${popF.R} mm</b>${popF.Q > 0 ? html`, modelled runoff <b>${popF.Q_en}</b>` : ''}. ` : ''}The model computes runoff in this square once the rain passes <b>${pop.ia != null ? pop.ia.toFixed(1) : '?'} mm</b>. Flood Hazard Index (long-term): <b>${fhiText(pop.k)}</b>.</div>
   </div>`}`}
  </div>
 </section>
@@ -222,20 +230,20 @@
 <section id="soak" data-zoomout="1" style="position:relative;z-index:2;background:#F6F7F9;border-top:1px solid #EEF0F3">
  <div style="max-width:1240px;margin:0 auto;padding:104px 32px;display:flex;flex-direction:column;gap:36px">
   <div style="display:flex;flex-wrap:wrap;gap:24px 64px;align-items:flex-end;justify-content:space-between">
-   <div style="display:flex;flex-direction:column;gap:12px;max-width:680px"><span style="font-size:15px;font-weight:500;color:#1F4BFF">Try it</span><h2 style="margin:0;font-weight:600;font-size:clamp(36px,4.5vw,52px);line-height:1.04;letter-spacing:-.035em">Why does water run in some places and not others?</h2></div>
+   <div style="display:flex;flex-direction:column;gap:12px;max-width:680px"><span style="font-size:15px;font-weight:500;color:#1F4BFF">Try it</span><h2 style="margin:0;font-weight:600;font-size:clamp(36px,4.5vw,52px);line-height:1.04;letter-spacing:-.035em">Why does rain run off some ground and not other ground?</h2></div>
    <p style="margin:0;max-width:380px;font-size:17px;color:#475467">Drag the cloud over each kind of ground and watch what the rain does.</p>
   </div>
   <div style="background:#fff;border:1px solid #E4E7EC;border-radius:28px;padding:12px;box-shadow:0 30px 60px -40px rgba(16,24,40,.3)">
    <canvas ref=${this.set_soak} role="img" aria-label="A cloud you can drag over soil, rock and a road. Rain soaks into soil but runs off the road." style="display:block;width:100%;height:440px;touch-action:none"></canvas>
-   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:8px 24px 16px">${soak.map(function (g) { return html`<div style="display:flex;flex-direction:column;gap:6px"><span style=${'align-self:flex-start;font-size:13px;font-weight:600;padding:3px 10px;border-radius:12px;background:' + g.bg + ';color:' + g.fg}>${g.pill}</span><span style="font-size:14px;color:#475467">Rain <b style="color:#0B0D12">${g.P} mm</b> \u00b7 soaked in <b style="color:#0B0D12">${g.S} mm</b> \u00b7 ran off <b style="color:#1F4BFF">${g.Q} mm</b></span><span style="font-size:13px;color:#667085">Water starts running after ${g.ia} mm</span></div>`; })}</div>
+   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:8px 24px 16px">${soak.map(function (g) { return html`<div style="display:flex;flex-direction:column;gap:6px"><span style=${'align-self:flex-start;font-size:13px;font-weight:600;padding:3px 10px;border-radius:12px;background:' + g.bg + ';color:' + g.fg}>${g.pill}</span><span style="font-size:14px;color:#475467">Rain <b style="color:#0B0D12">${g.P} mm</b> \u00b7 held <b style="color:#0B0D12">${g.S} mm</b> \u00b7 runoff <b style="color:#1F4BFF">${g.Q} mm</b></span><span style="font-size:13px;color:#667085">Runoff starts after ${g.ia} mm (Ia)</span></div>`; })}</div>
   </div>
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button type="button" onClick=${function () { if (self.soakApi) self.soakApi.reset(); }} style=${btn}>Start again</button><span style="font-size:14px;color:#667085">Example ground types. Sayl does this for every 100 m square of Nablus, with the real ground data.</span></div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button type="button" onClick=${function () { if (self.soakApi) self.soakApi.reset(); }} style=${btn}>Start again</button><span style="font-size:14px;color:#667085">Illustration with example values, not measurements from Nablus. Sayl applies the same equation to every 100 m square, with the published ground data.</span></div>
  </div>
 </section>
 
 <section id="steps" data-zoomout="1" style="position:relative;z-index:3;background:#fff;border-top:1px solid #EEF0F3">
  <div style="max-width:1240px;margin:0 auto;padding:104px 32px 64px;display:flex;flex-direction:column;gap:40px">
-  <div style="display:flex;flex-direction:column;gap:12px;max-width:720px"><span style="font-size:15px;font-weight:500;color:#1F4BFF">Every day</span><h2 style="margin:0;font-weight:600;font-size:clamp(36px,4.5vw,52px);line-height:1.04;letter-spacing:-.035em">Three checks, every morning.</h2></div>
+  <div style="display:flex;flex-direction:column;gap:12px;max-width:720px"><span style="font-size:15px;font-weight:500;color:#1F4BFF">How it works</span><h2 style="margin:0;font-weight:600;font-size:clamp(36px,4.5vw,52px);line-height:1.04;letter-spacing:-.035em">From tomorrow\u2019s rain to each school, in three steps.</h2></div>
   <div style="display:flex;flex-direction:column;gap:24px">${cards.map(function (c, i) { return html`<div ref=${self.cardRef[i]} style=${'position:sticky;top:' + (100 + i * 28) + 'px;transform-origin:50% 0'}>
    <div data-tilt="1" style=${'min-height:340px;border-radius:28px;background:' + c.bg + ';color:' + c.fg + ';padding:44px;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:32px;align-items:center;box-shadow:0 30px 60px -30px rgba(16,24,40,.35)'}>
     <div style="flex:1 1 380px;display:flex;flex-direction:column;gap:14px"><span style="font-family:'Geist Mono',monospace;font-size:14px;opacity:.7">${c.n}</span><h3 style="margin:0;font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1.05">${c.t}</h3><p style="margin:0;font-size:18px;opacity:.85;max-width:520px">${c.b}</p></div>
@@ -246,7 +254,7 @@
 
 <section id="trip" ref=${this.set_trip} style=${'position:relative;z-index:4;height:' + (this.tripH() + 2.2 * window.innerHeight) + 'px;background:#0E1B3D;color:#fff'}>
  <div style=${'position:sticky;top:68px;height:' + this.tripH() + 'px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:28px'}>
-  <div style="max-width:1240px;width:100%;margin:0 auto;padding:0 32px;box-sizing:border-box;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap"><h2 style="margin:0;font-weight:600;font-size:clamp(36px,4.5vw,52px);line-height:1.04;letter-spacing:-.035em">A raindrop's trip to school.</h2><span style="font-size:15px;color:#AFC0E6">Keep scrolling: the drop moves sideways.</span></div>
+  <div style="max-width:1240px;width:100%;margin:0 auto;padding:0 32px;box-sizing:border-box;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap"><h2 style="margin:0;font-weight:600;font-size:clamp(36px,4.5vw,52px);line-height:1.04;letter-spacing:-.035em">From a raindrop to a school\u2019s status.</h2><span style="font-size:15px;color:#AFC0E6">Keep scrolling: the drop moves sideways.</span></div>
   <div ref=${this.set_track} style="display:flex;gap:24px;padding:0 32px;width:max-content;will-change:transform">${trip.map(function (t) { return html`<div data-tilt="1" style="flex:0 0 560px;height:360px;box-sizing:border-box;border-radius:26px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);padding:30px;display:flex;flex-direction:column;justify-content:space-between">
    <span style="font-family:'Geist Mono',monospace;font-size:13px;color:#8FA9FF">${t.n}</span>
    <div style="height:120px;display:flex;align-items:center;justify-content:center"><svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true"><path d=${t.d} fill="none" stroke="#8FA9FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 22c10 14 16 24 16 33a16 16 0 0 1-32 0c0-9 6-19 16-33z" fill="#1F4BFF" opacity=${t.o}/></svg></div>
@@ -258,13 +266,13 @@
 <section id="numbers" style="position:relative;z-index:5;background:#0B0D12;color:#fff">
  <div style="max-width:1240px;margin:0 auto;padding:104px 32px;display:flex;flex-direction:column;gap:44px">
   <div style="display:flex;flex-direction:column;gap:12px"><span style="font-size:15px;font-weight:500;color:#8FA9FF">Checks</span><h2 style="margin:0;font-weight:600;font-size:clamp(36px,4.5vw,52px);line-height:1.04;letter-spacing:-.035em">Built carefully. Checked twice.</h2><span style="font-size:16px;color:#98A2B3">Hover a number to make the water move.</span></div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:36px 48px">${tanks.map(function (t, i) { return html`<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid #1F2430;padding-top:18px"><canvas ref=${self.tankRef[i]} role="img" aria-label=${['934', '104,329', '8,221', '98%'][i] + ' ' + t} style="display:block;width:100%;height:130px"></canvas><span style="font-size:16px;color:#98A2B3">${t}</span></div>`; })}</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:36px 48px">${tanks.map(function (t, i) { return html`<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid #1F2430;padding-top:18px"><canvas ref=${self.tankRef[i]} role="img" aria-label=${NUMBERS[i][0] + ' ' + t} style="display:block;width:100%;height:130px"></canvas><span style="font-size:16px;color:#98A2B3">${t}</span></div>`; })}</div>
  </div>
 </section>
 
 <footer style="position:relative;z-index:5;background:#fff">
  <div style="max-width:1240px;margin:0 auto;padding:80px 32px 56px;display:flex;flex-wrap:wrap;gap:40px;align-items:center;justify-content:space-between">
-  <div style="display:flex;flex-direction:column;gap:14px;max-width:620px"><h2 style="margin:0;font-weight:600;font-size:44px;line-height:1.05;letter-spacing:-.03em">Have a question about a school? Ask Sayl in Arabic.</h2><span style="font-size:15px;color:#667085">Basmala Shtayeh and Zaina Abdalhaq \u00b7 An-Najah National University \u00b7 2026. A screening tool, not a flood warning. Data: Shadeed et al. (2019), ECMWF, Ministry of Education (2015), PCBS, COD-AB, GeoNames, Natural Earth.</span></div>
+  <div style="display:flex;flex-direction:column;gap:14px;max-width:620px"><h2 style="margin:0;font-weight:600;font-size:44px;line-height:1.05;letter-spacing:-.03em">Have a question about a school? Ask Sayl in Arabic.</h2><span style="font-size:15px;color:#667085">Basmala Shtayeh and Zaina Abdalhaq \u00b7 An-Najah National University \u00b7 2026. A screening tool: not a flood forecast and not a warning. No computed runoff is not a guarantee of safety. Data: Shadeed et al. (2019), ECMWF, Ministry of Education (2015), PCBS, COD-AB, GeoNames, Natural Earth.</span></div>
   <button type="button" data-magnetic="1" onClick=${openAgent} style="height:60px;padding:0 30px;border-radius:16px;border:0;background:#1F4BFF;color:#fff;font-weight:600;font-size:17px;cursor:pointer">Open the assistant</button>
  </div>
 </footer>

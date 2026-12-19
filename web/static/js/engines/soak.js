@@ -7,7 +7,7 @@ function saylSoak(cv, opt) {
     { name: opt.names ? opt.names[2] : 'Roofs and roads', S: 5.2, top: '#3A4150', body: '#4B5263', dot: '#5E6677', P: 0 }
   ];
   var cloud = { x: 0, y: 70, w: 170, h: 70, drag: false, dx: 0 }, drops = [], spl = [], flows = [], lastEmit = 0, started = false;
-  function Q(P, S) { var ia = 0.2 * S; return P > ia ? (P - ia) * (P - ia) / (P + 0.8 * S) : 0; }
+  var Q = SaylModel.Q;                       // same equation as src/runoff.py (engines/model.js)
   function blocks() { var gap = 36, bw = (W - gap * 4) / 3, y = H - 170; return G.map(function (b, i) { return { x: gap + i * (bw + gap), y: y, w: bw, h: 130 }; }); }
   function resize() { W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); if (!started) { var B = blocks(); cloud.x = B[0].x + B[0].w / 2 - cloud.w / 2; started = true; } }
   function under() { var cx = cloud.x + cloud.w / 2, B = blocks(); for (var i = 0; i < 3; i++) if (cx >= B[i].x - 10 && cx <= B[i].x + B[i].w + 10) return i; return -1; }
@@ -24,7 +24,7 @@ function saylSoak(cv, opt) {
     raf = requestAnimationFrame(frame); t++;
     g.clearRect(0, 0, W, H);
     var B = blocks(), u = under(), raining = u >= 0;
-    if (raining) { G[u].P = Math.min(120, G[u].P + 0.32); if (opt.onChange && now - lastEmit > 120) { lastEmit = now; opt.onChange(G.map(function (b) { return { P: b.P, Q: Q(b.P, b.S), ia: 0.2 * b.S }; })); } }
+    if (raining) { G[u].P = Math.min(120, G[u].P + 0.32); if (opt.onChange && now - lastEmit > 120) { lastEmit = now; opt.onChange(G.map(function (b) { return { P: b.P, Q: Q(b.P, b.S), ia: SaylModel.ratio() * b.S }; })); } }
     if (raining && !reduce) for (var k = 0; k < 4; k++) drops.push({ x: cloud.x + 30 + Math.random() * (cloud.w - 60), y: cloud.y + cloud.h, vy: 7 + Math.random() * 3 });
     g.strokeStyle = 'rgba(31,75,255,0.45)'; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath();
     for (var i = drops.length - 1; i >= 0; i--) {
@@ -72,7 +72,7 @@ function saylSoak(cv, opt) {
   raf = requestAnimationFrame(frame);
   return {
     moveTo: function (i) { var B = blocks(); cloud.x = B[i].x + B[i].w / 2 - cloud.w / 2; },
-    reset: function () { G.forEach(function (b) { b.P = 0; }); if (opt.onChange) opt.onChange(G.map(function (b) { return { P: 0, Q: 0, ia: 0.2 * b.S }; })); },
+    reset: function () { G.forEach(function (b) { b.P = 0; }); if (opt.onChange) opt.onChange(G.map(function (b) { return { P: 0, Q: 0, ia: SaylModel.ratio() * b.S }; })); },
     dispose: function () { cancelAnimationFrame(raf); if (ro) ro.disconnect(); }
   };
 }
