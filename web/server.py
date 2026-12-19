@@ -72,8 +72,21 @@ async def api_forecast(_: Request):
                              "error": type(exc).__name__})
 
 
+def _model_reachable() -> bool:
+    """The full assistant needs the local language model server (Ollama); without it the page offers the test mode."""
+    import urllib.request
+    host = os.environ.get("SFR_LLM_HOST", "http://127.0.0.1:11434").rstrip("/")
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(host + "/api/tags", timeout=1.5) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 async def api_status(_: Request):
-    return JSONResponse({"real": real_answer is not None, "test": True})
+    real = real_answer is not None and await run_in_threadpool(_model_reachable)
+    return JSONResponse({"real": real, "test": True})
 
 
 def _clean_messages(raw) -> list[dict]:
