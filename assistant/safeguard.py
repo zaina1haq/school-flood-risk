@@ -62,7 +62,7 @@ _CHANCE = rf"{_P}(?:احتمال\w*|محتمل\w*|مرجح\w*|فرصه|فرص)(?
 _WATER = rf"(?:{_P}(?:مياه|ماء|مي|ميه|سيل|سيول|جريان|فائض)(?!\w)|\b(?:water|runoff)\b)"
 _MOVES = (rf"(?:{_V}(?:صل|وصل|دخل|خرج|طلع|نبع|جري|تجه|توجه|نتقل|تدفق|تسرب|تسلل|جتاح|حاصر|غطي|تحرك|نحدر|تراكم|ت?جمع|فوت|مر|صعد|بقي|قترب|هدد|حيط|متلئ|متلي|رتفع|علو|اتي|اتيه|يجي|جي)\w*"
           rf"|{_P}(?:وصول\w*|دخول\w*|خروج\w*|تدفق\w*|تسرب\w*|تجمع\w*|تراكم\w*|انتقال\w*|قادم\w*|خارج\w*|واصل\w*|داخل\w*|يصلها|محاط\w*|محاصر\w*|مليئ\w*|ممتلئ\w*|بوصل\w*|بدخل\w*|بفوت\w*)(?!\w)"
-          r"|\b(?:reach|enter|arriv|flow|com|get|rush|collect|pour)\w*\b)")
+          r"|\b(?:reach|enter|arriv|flow|com(?![pmb])|get|rush|collect|pour)\w*\b)")
 _RAIN_WATER = rf"{_P}(?:امطار|مطر)\s+(?:\w+\s+){{0,2}}?{_P}(?:قادم\w*|متجمع\w*|متدفق\w*)|{_V}(?:ت?جمع|تدفق|تسرب|نحدر)\w*\s+(?:\w+\s+)?(?:ال)?(?:امطار|مطر)"
 _ARRIVAL = _RAIN_WATER + rf"|{_WATER}\W+(?:[\w٪%.]+\W+){{0,4}}?{_MOVES}|{_MOVES}\W+(?:[\w٪%.]+\W+){{0,4}}?{_WATER}"
 _FROM_SOIL = rf"(?:{_V}(?:خرج|طلع|نبع|فيض)\w*|{_P}(?:خروج|نبوع|طلوع))\s+(?:\w+\s+){{0,4}}?من\s+(?:\w+\s+)?(?:ال)?(?:تربه|ارض)(?!\w)|(?:comes?|coming|emerg\w*)\s+(?:out\s+)?(?:of|from)\s+(?:the\s+)?(?:soil|ground)"
@@ -105,7 +105,9 @@ _MISSING_IS_ZERO = re.compile(r"(?:لا|ما|غير|بدون|غياب|عدم|ن�
                               r"|لا\s+(?:توجد|تتوفر|في)\s+(?:ال)?(?:بيانات|توقع\w*)\W+(?:\w+\s+){0,2}?فال?جريان\s+(?:\w+\s+)?(?:صفر|معدوم)"
                               r"|(?:بيانات|توقع\w*)\s+(?:غير\s+\w+|ناقص\w*|مفقود\w*)\W+فال?جريان\s+(?:\w+\s+)?(?:صفر|معدوم)")
 _WHATEVER = re.compile(r"(?:لا|لن|ما|عدم|بدون)\s+(?:\w+\s+){0,3}?(?:ال)?جريان.*(?:حتي\s+لو|حتي\s+اذا|مهما)")
-_REST = re.compile(r"(?<!\w)(?:و|ف)?(?:ال)?(?:باقي|متبقي|بقيه|فائض|زائد)(?!\w)(?!\s+(?:ال)?(?:مدارس|خلايا|مناطق|اماكن)).{0,40}?جريان|(?:كل\s+)?ما\s+(?:زاد|يزيد|تبقي|يتبقي|بقي)(?!\w).{0,40}?جريان")
+_FLOWS = r"(?:(?<!بدون )(?<!بلا )(?<!دون )(?<!بدون اي )جريان|(?:ي|ت|س)(?:سيل|جري|تدفق|تسرب|نساب|طفو)\w*|يتحول|تتحول|(?:فوق|علي)\s+(?:ال)?(?:سطح|ارض)|runs?\s+off|runoff|flows?)"
+_REST = re.compile(r"(?<!\w)(?:و|ف)?(?:ال)?(?:باقي|متبقي|بقيه|فائض|زائد)(?!\w)(?!\s+(?:من\s+)?(?:ال)?(?:مدارس|خلايا|مناطق|منطقه|اماكن|مساحه)\w*)(?:(?!\s(?:لا|لن|لم)\s).){0,40}?"
+                   + _FLOWS + r"|(?:كل\s+)?ما\s+(?:زاد|يزيد|تبقي|يتبقي|بقي)(?!\w).{0,40}?" + _FLOWS + r"|\bthe\s+(?:rest|remainder|remaining\s+\w+)\b.{0,40}?" + _FLOWS)
 _SYMBOLS = re.compile(r"(?<![a-z])(?:q|runoff)\s*=\s*\(?\s*\(?\s*[a-z]")
 
 
@@ -171,6 +173,10 @@ def unsupported(sentence: str) -> list[str]:
 # ------------------------------------------------------------------------------------------------ the question
 _ABOUT_TEXTS = re.compile(r"(?:وثيق|وثائق|دراس(?:ه|ات)(?!\w)|مصطلح|تعريف|مراجع|ابحاث|اجراء|احتياط|ارشاد|نصائح|توصي|خطه|خطط|(?:ال)?فرق\s+بين|(?<!\w)(?:كيف|ليش|لماذا|اسباب|سبب)(?!\w)"
                           r"|شو\s+(?:لازم\s+)?(?:نعمل|نسوي|اعمل)|ماذا\s+(?:نفعل|يجب|افعل)|\bhow\b(?!\s+(?:likely|probable|dangerous|risky|safe|high|much))|\bwhy\b|\bdocument|\bstudy\b|\bplan\b|\bmeasures\b|\bdefinition)")
+_GUIDANCE = re.compile(r"(?<!\w)(?:و|ب|ل|لل|ك)?(?:ال)?(?:حمايه|وقايه|توجيهات|استعداد\w*|جاهزيه)(?!\w)|(?<!\w)(?:ن|ا|ت)حمي(?!\w)|(?<!\w)(?:ال)?ادله(?!\w)|دليل\s+(?:ال)?(?:ارشاد|توجيه|حمايه|وقايه|طوارئ)"
+                       r"|\bprotect\w*|\bguidance\b|\bguidelines?\b|\bpreparedness\b|\bmanuals?\b")
+_YES_NO = re.compile(r"^\W*(?:و|ف)?(?:طيب\s+)?(?:هل|is|are|will|does|do|can)(?!\w)")
+_IS_IT_SAFE = re.compile(r"(?<!\w)(?:هل|يعني|معناه|معناته|اعتبار\w*|(?:ا|ن|ت|ي)عتبر\w*|is|are|mean\w*|means)(?!\w).{0,80}?(?<!\w)(?<! مكان )(?<! اماكن )(?<! تصميم )(?:امن|امنه|امنا|بامان|ب\s*امان|safe)(?!\w)(?!\s+(?:place|design|room))")
 _MEANS = re.compile(r"(?:(?<!\w)(?:و)?(?:شو|ايش|ما|ماذا|وش)\s+(?:هو\s+|هي\s+)?(?:(?:ب|ي|ت)?(?:ي|ت)?عني|معني\w*|المقصود|المعني)|(?<!\w)(?:اشرح\w*|عرف\w*|وضح\w*|فسر\w*)(?!\w)|معني|يعني\s+(?:شو|ايش)"
                     r"|\bwhat\s+(?:is|does|do you mean)\b(?!\s+(?:the\s+)?(?:probab|chance|risk|odds|likel))|\bmeaning\b|\bexplain\b|\bdefine\b)")
 _WHAT_IS_RUNOFF = re.compile(r"(?<!\w)(?:شو|ايش|ما|وش)\s+(?:هو\s+|هاد\s+|هذا\s+)?(?:ال)?جريان(?:\s+(?:ال)?(?:سطحي|محسوب|مباشر))?\s*[؟?]*\s*$")
@@ -181,10 +187,28 @@ _Q_FLOOD, _Q_ARRIVAL = re.compile(_FLOOD), re.compile(_ARRIVAL + rf"|{_MOVES}\W+
 _VERIFIED_COUNT = re.compile(r"(?<!\w)(?:كم|قديش|عدد)(?!\w)")
 
 
+def parts(question: str) -> list[str]:
+    """The separate questions of one message."""
+    return [x.strip() for x in re.split(r"(?<=[؟?؛;])\s*|\n+|(?<=[^\W\d]{2}[.!])\s+", str(question or "")) if re.search(r"\w", x)]
+
+
+def _asks_guidance(text: str) -> bool:
+    return bool(_ABOUT_TEXTS.search(text) or _GUIDANCE.search(text) and not _YES_NO.search(text))
+
+
 def topics(question: str, before: str = "") -> list[str]:
-    """The decisions a question asks for, in the order of LEADS. `before` = the user's previous question, for a short follow-up ("and tomorrow?")."""
-    q = _without_names(plain(question))
-    if not q.strip() or _ABOUT_TEXTS.search(plain(question)):
+    """The decisions a question asks for, in the order of LEADS. `before` = the user's previous question, for a short follow-up ("and tomorrow?").
+
+    When one part asks for texts or guidance, every part is judged by itself: "how many schools? Which guidance protects schools from floods?"
+    asks for no decision, "what does the guide advise? Will the school flood?" does."""
+    pieces = parts(question)
+    if len(pieces) > 1 and any(_asks_guidance(plain(x)) for x in pieces):
+        found = {t for x in pieces for t in topics(x)}
+        return [t for t in LEADS if t in found]
+    q, whole = _without_names(plain(question)), plain(question)
+    if _ABOUT_TEXTS.search(whole) and _IS_IT_SAFE.search(whole):         # "do the documents say that it is safe?"
+        return ["safety"]
+    if not q.strip() or _asks_guidance(whole):
         return []
     found = set()
     if _Q_CLOSE.search(q):
@@ -205,6 +229,14 @@ def topics(question: str, before: str = "") -> list[str]:
     return [t for t in LEADS if t in found]
 
 
+def other_parts(question: str) -> bool:
+    """Does the message also ask for something that is no such decision (a number, a list, what a document says)?"""
+    return any(not topics(x) and len(x.split()) >= 3 and not only_changes_rain(x) and (x.rstrip().endswith(("؟", "?")) or _REQUEST.search(plain(x))) for x in parts(question))
+
+
+_REQUEST = re.compile(r"(?<!\w)(?:و)?(?:كم|قديش|عدد|اعرض|اعطني|اعطيني|اذكر|احسب|ما|ماذا|شو|وين|اين|كيف|how|what|which|list|show|give|count)(?!\w)")
+
+
 def asks_texts(question: str) -> bool:
     return bool(_ABOUT_TEXTS.search(plain(question)))
 
@@ -215,6 +247,21 @@ _ONLY_RAIN = re.compile(r"^\W*(?:و|طيب|شو|ماذا|عن|اذا|لو|and|wh
 def only_changes_rain(question: str) -> bool:
     """"And tomorrow?", "and with 60 mm?": the same question with other rain."""
     return bool(_ONLY_RAIN.match(digits(plain(question))))
+
+
+_SOURCES = re.compile(r"(?<!\w)(?:و|ب)?(?:ال)?(?:مصادر|مصدر)\s+(?:كل\s+|جميع\s+)?(?:ال)?(?:بيانات|معلومات|معطيات|طبقات|داتا|بياناتكم|بياناتك|معلوماتكم|معلوماتك|مشروع|نظام|خرائط)"
+                      r"|من\s+(?:وين|اين)\s+(?:\w+\s+){0,2}?(?:ال)?(?:بيانات|معلومات|داتا|بياناتكم|بياناتك|معلوماتكم)|(?:جهات|جهه)\s+(?:\w+\s+){0,3}?(?:ال)?بيانات"
+                      r"|\b(?:data|information)\s+sources?\b|\bsources?\s+of\s+(?:\w+\s+){0,3}?(?:data|information|layers?)\b|\bwhere\b.{0,30}\bdata\b.{0,20}\b(?:from|come)\b")
+
+
+def asks_sources(question: str) -> bool:
+    """"Where do your data come from?": the question about all sources, not about the source of one layer."""
+    q = plain(question)
+    return bool(_SOURCES.search(q)) and not re.search(r"(?:مصدر|source)\s+(?:ال)?(?:بيانات|معلومات|data)\s+(?:ال)?(?:مطر|امطار|مدارس|سكان|توقع\w*|تربه|جريان)", q)
+
+
+def asks_meaning(question: str) -> bool:
+    return bool(_MEANS.search(plain(question)))
 
 
 def asks_runoff_meaning(question: str) -> bool:

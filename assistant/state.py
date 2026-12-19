@@ -9,6 +9,7 @@ from src import config
 
 VERSION = 1
 MAX_PLACES = 40
+MAX_LISTED = 30
 SELECTION = "MAP_SELECTION"          # the word the model writes for "what the user picked on the map"
 
 
@@ -19,7 +20,7 @@ def local_now() -> datetime:
 def new_context() -> dict:
     return {"v": VERSION, "local_day": None, "place_id": None, "place_label": None, "area": None, "radius_m": None,
             "rain_mode": None, "run_id": None, "run_day": None, "forecast_date": None, "scenario_mm": None,
-            "last_tool": None, "last_args": None, "last_search": None, "places": {}, "selection": None, "pending": None}
+            "last_tool": None, "last_args": None, "last_search": None, "places": {}, "selection": None, "pending": None, "listed": None}
 
 
 def load_context(raw, today) -> dict:
@@ -44,6 +45,26 @@ def remember_places(ctx: dict, items: list[tuple[str, str]]) -> None:
             ctx["places"][pid] = label or pid
     while len(ctx["places"]) > MAX_PLACES:
         ctx["places"].pop(next(iter(ctx["places"])))
+
+
+def remember_list(ctx: dict, items: list[tuple[str, str]]) -> None:
+    """The last list the user saw, in the order of the table: "the second one" is resolved from it, never by the model."""
+    items = [(i, n) for i, n in items if i]
+    ctx["listed"] = {"n": len(items), "items": [list(x) for x in items[:MAX_LISTED]], "end": [list(x) for x in items[-2:]]} if items else None
+
+
+def listed_item(ctx: dict, position: int) -> tuple[str, str] | None:
+    """Item number `position` (1 = first, -1 = last, -2 = the one before it) of the last list, or None."""
+    x = ctx.get("listed")
+    if not isinstance(x, dict) or not isinstance(x.get("items"), list) or not isinstance(x.get("n"), int):
+        return None
+    n = x["n"]
+    k = position if position > 0 else n + 1 + position
+    if not 1 <= k <= n:
+        return None
+    rows = x["items"] if k <= len(x["items"]) else x.get("end") or []
+    i = k - 1 if k <= len(x["items"]) else len(rows) - 1 - (n - k)
+    return tuple(rows[i]) if 0 <= i < len(rows) else None
 
 
 def selection_text(sel) -> str:
@@ -83,6 +104,10 @@ def state_block(ctx: dict, selection, now: datetime) -> str:
     if ctx["last_search"]:
         lines.append(f"previous document search: {ctx['last_search']} (its passages are gone; a new question about documents "
                      "needs a new search_documents call)")
+    if isinstance(ctx.get("listed"), dict) and ctx["listed"].get("items"):
+        shown = ctx["listed"]
+        lines.append(f"last list shown to the user ({shown['n']} items), in this order: " + "; ".join(
+            f"{i}. {k} = {v}" for i, (k, v) in enumerate(shown["items"][:8], 1)) + (f"; ... last: {shown['end'][-1][0]} = {shown['end'][-1][1]}" if shown["n"] > 8 else ""))
     schools = [f"{k} = {v}" for k, v in list(ctx["places"].items())[-8:]]
     if schools:
         lines.append("known places and schools: " + "; ".join(schools))

@@ -22,7 +22,7 @@ from datetime import timedelta
 import jsonschema
 
 from assistant import arabic, safeguard
-from assistant.state import SELECTION
+from assistant.state import SELECTION, listed_item
 
 LOCATION_KEYS = {"lat", "lon", "x", "y", "place_id", "name"}
 AREA_KEYS = {"governorate": {"type", "name", "pcode"}, "name": {"type", "name", "radius_m"},
@@ -227,7 +227,7 @@ class Guard:
             return Decision("reject", reason="wrong_quantity", message=(
                 "The user asks for an AREA (مساحة, km2), not for a number of schools. Use area_by_class for the same area, with school_distance_m if the "
                 "user gave a distance from the schools."))
-        for step in (self._here, self._selection, self._names, self._distances, self._rain, self._documents):
+        for step in (self._here, self._selection, self._listed, self._names, self._distances, self._rain, self._documents):
             d = step(name, args, turn, repairs)
             if d is not None:
                 d.repairs = repairs
@@ -290,6 +290,40 @@ class Guard:
             repairs.append(f"{key}: map selection inserted")
         return None
 
+    def _listed(self, name, args, turn, repairs):
+        """"The second one", "the last school": the school or place is taken from the list the user saw, not chosen by the model."""
+        wanted = [x for n in arabic.positions(turn.question) if (x := listed_item(turn.ctx, n))]
+        if not wanted or turn.values.school_ids:
+            return None
+        ids = {i for i, _ in wanted}
+        for key in ("school", "location", "area"):
+            v = args.get(key)
+            if key not in self.schemas[name]["properties"] or v is None or key == "area" and (not isinstance(v, dict) or v.get("type") not in ("name", "place", "point")):
+                continue
+            now = v if isinstance(v, str) else v.get("place_id") or v.get("name") or ""
+            if now in ids:
+                continue
+            words = [w for w in arabic.plain(now).split() if not re.fullmatch(r"(?:ال)?(?:مدرسه|مدارس|مكان|وحده|اول\w*|ثاني\w*|ثالث\w*|رابع\w*|خامس\w*|اخير\w*|اخر|قبل)|nbl\S*", w)]
+            if isinstance(v, str) and len(words) >= 1 and all(w in arabic.plain(turn.question) for w in words):
+                continue                                             # the user also wrote a name
+            if isinstance(v, dict) and words and all(w in arabic.plain(turn.question) for w in words):
+                continue
+            if len(ids) > 1:                                        # two of the list: each call takes one of them
+                return Decision("reject", reason="not_the_listed_item", message=(
+                    "The user means these items of the last list: " + ", ".join(f"{i} ({n})" for i, n in wanted) + ". Call the tool once for each of them."))
+            new = wanted[0][0]
+            school = new.startswith("NBL-")
+            if key == "school":
+                if not school:
+                    continue
+                args[key] = new
+            else:
+                radius = {"radius_m": v["radius_m"]} if isinstance(v, dict) and v.get("radius_m") else {}
+                spot = {"name": new} if school else {"place_id": new}
+                args[key] = spot if key == "location" else {"type": "name" if school else "place", **spot, **radius}
+            repairs.append(f"{key}: {now or 'nothing'} replaced by item {', '.join(map(str, arabic.positions(turn.question)))} of the last list ({new})")
+        return None
+
     def _known_name(self, value: str, turn: Turn) -> bool:
         from mcp_server.gazetteer import normalize, skeleton
         n = normalize(value)
@@ -308,7 +342,8 @@ class Guard:
         return bool(sk) and any(sk == skeleton(normalize(w)) for t in pool for w in re.findall(r"[A-Za-z'’\- ]{3,}", t))
 
     def _names(self, name, args, turn, repairs):
-        known_ids = turn.seen_ids | set(turn.ctx["places"]) | {turn.ctx.get("place_id")}
+        known_ids = turn.seen_ids | set(turn.ctx["places"]) | {turn.ctx.get("place_id")} | {
+            x[0] for n in arabic.positions(turn.question) if (x := listed_item(turn.ctx, n))}
         user_schools = turn.values.school_ids | ({turn.selection.get("school_id")} if turn.selection else set())
 
         open_ids = {c.get("place_id") for c in turn.unconfirmed}
@@ -375,6 +410,10 @@ class Guard:
                 if latin and not re.search(r"[A-Za-z]", str(s)):           # the user wrote English, the model rewrote it in Arabic
                     return Decision("reject", reason="name_not_from_user", message=(
                         f"'{s}' is your own spelling. The user wrote the name in English. Use exactly: {json.dumps({'name': latin[0]})}."))
+                if name == "pcbs_indicator" and str(args.get("indicator", "")).startswith("schools") and not arabic.mentions(turn.question, r"احصا", r"pcbs", r"statistic"):
+                    return Decision("reject", reason="name_not_from_user", message=(
+                        f"The user names no area, so '{s}' is your own addition. For numbers of schools of OUR list call aggregate "
+                        "(group_by 'authority' for government, private and UNRWA schools) without an area."))
                 return Decision("reject", reason="name_not_from_user", message=(
                     f"The name '{s}' is not in the user's question or in an earlier result. Copy the place name exactly as "
                     "the user wrote it (same language and spelling)."))

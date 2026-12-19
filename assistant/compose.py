@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 
+from assistant.arabic import plain
 from assistant.documents import glossary, snippet
 
 CLASS_AR = {1: "منخفضة جدًا", 2: "منخفضة", 3: "متوسطة", 4: "مرتفعة", 5: "مرتفعة جدًا"}
@@ -17,6 +18,9 @@ AUTHORITY_AR = {"government": "حكومية", "private": "خاصة", "UNRWA": "�
 NOT_SAFETY = "عدم وجود جريان في النموذج ليس ضماناً للسلامة."
 MODEL_LIST = 8                     # rows of a list that the model reads; the table shows all rows
 NO_RUNOFF_AR = "لا جريان محسوب"
+NO_FHI = "لا توجد هنا بيانات لمؤشر القابلية للفيضان (FHI): القيمة غير معروفة، وهي ليست صفرًا وليست فئة من الفئات الخمس."
+NABLUS_SCHOOLS_ONLY = ("تنبيه: قائمة المدارس في المشروع تشمل محافظة نابلس فقط. المسافات هنا محسوبة من مدارس نابلس وحدها، ومدارس المحافظات الأخرى غير داخلة، "
+                       "لذلك لا تدل هذه الأرقام على بعد المنطقة عن كل المدارس.")
 STATIC_ONLY = "فئة القابلية للفيضان تصف المكان بشكل عام، ولا تعني أن فيضانًا سيحدث في يوم محدد."
 SCENARIO_LABEL = "سيناريو افتراضي — ليس توقعاً"                # exact wording of the H9 contract
 MANDATORY = ("scenario_hypothetical", "archived_forecast", "provider_run_unverified", "no_runoff_not_safe", "static_vs_forecast")
@@ -27,6 +31,11 @@ def _drop(x):
     if isinstance(x, dict):
         out = {}
         for k, v in x.items():
+            if k.endswith("_dunum") and isinstance(x.get(k[:-6] + "_km2"), (int, float)):
+                continue                                               # written together with its km²
+            if k.endswith("_km2") and k != "area_geometry_km2" and isinstance(v, (int, float)):
+                out[k[:-4]] = area_text(v)
+                continue
             if k.endswith("_en") and (k[:-3] + "_ar") in x and x.get(k[:-3] + "_ar"):
                 continue
             if k in ("shown_separately_ar", "shown_separately_en", "meaning_ar", "meaning_en", "scope", "scope_en", "note_en",
@@ -38,6 +47,8 @@ def _drop(x):
                 v = {_word(g): n for g, n in v.items() if n}           # "Very low: 0" misled the model
             elif k == "fhi_class" and v in CLASS_AR:
                 v = CLASS_AR[v]                                        # the model read "class 5" as the lowest class
+            elif k == "fhi_class" and not v:
+                v = "no FHI data here: unknown, not zero and not a class"
             elif k in ("status", "runoff_status") and v in STATUS_AR:
                 v = (STATUS_AR if x.get("school_id") else {**STATUS_AR, "runoff_at_school": "جريان محسوب في الموقع نفسه"})[v]
             elif k in ("class_en", "class_ar"):
@@ -49,6 +60,27 @@ def _drop(x):
     if isinstance(x, list):
         return [_drop(v) for v in x]
     return x
+
+
+def area_text(km2: float) -> str:
+    """The same area in both units the project uses, so that nobody has to convert: 0.22 كم² (220 دونم)."""
+    return f"{km2:,.2f} كم² ({km2 * 1000:,.0f} دونم)"
+
+
+_AREA_TEXT = re.compile(r"([\d,]+\.\d\d) كم² \(([\d,]+ دونم)\)")
+
+
+def with_hectares(text: str, question: str) -> str:
+    """Adds the hectares to the areas written by `area_text` when the user asks for this unit (1 km² = 100 ha)."""
+    if not re.search(r"هكتار|\bhectares?\b|\bha\b", plain(question)):
+        return text
+    return _AREA_TEXT.sub(lambda m: f"{m[1]} كم² ({m[2]}، {float(m[1].replace(',', '')) * 100:,.0f} هكتار)", text)
+
+
+def area_without_runoff(simple: dict) -> float | None:
+    """Cells with data and no calculated runoff (km²); cells without data are not part of it."""
+    a, b = simple.get("valid_area_km2"), simple.get("area_with_runoff_km2")
+    return round(a - b, 2) if isinstance(a, (int, float)) and isinstance(b, (int, float)) else None
 
 
 def _word(group: str) -> str:
@@ -64,7 +96,41 @@ def school_row(s: dict) -> dict:
             "rain_mm": s.get("rain_mm"), "authority": s.get("authority"), "runoff_display": ro.get("runoff_display", s.get("runoff_display"))}
 
 
-def for_model(payload: dict, passages: list | None = None, queries: list | None = None) -> str:
+def _named_first(rows: list, question: str) -> list:
+    """Groups the user names come first: the model reads only the first 15."""
+    def bare(x):
+        return re.sub(r"(?<!\w)ال", "", plain(x or ""))
+    q = f" {re.sub(r'[^\w]+', ' ', bare(question))} "
+    def named(g):
+        return any(n and len(n) > 2 and re.search(rf" [وبلف]?{re.escape(n)} ", q) for n in (bare(g.get("label_ar")), bare(g.get("label_en")))) if isinstance(g, dict) else False
+    return sorted(rows, key=lambda g: not named(g))
+
+
+def missing_fhi(payloads: list[dict]) -> str | None:
+    """The sentence about a place without FHI data; None when every result has its value."""
+    for p in payloads:
+        s = p.get("simple") or {}
+        a = s.get("part1_static_susceptibility") or s.get("static_susceptibility")
+        if isinstance(a, dict) and a.get("fhi") is None:
+            return NO_FHI
+        if p.get("tool") in ("schools_near", "schools_in_area"):
+            n = sum(1 for x in map(school_row, s.get("schools") or []) if not x["fhi_class"])
+            if n:
+                return f"{n} من المدارس في النتيجة بدون بيانات لمؤشر القابلية للفيضان (FHI): قيمتها غير معروفة، وليست صفرًا."
+    return None
+
+
+def schools_outside_list(payloads: list[dict]) -> str | None:
+    """A distance from schools outside Nablus: the list has no schools there, so "far from a school" is not known for that area."""
+    for p in payloads:
+        s = p.get("simple") or {}
+        others = [g for g in s.get("governorates") or [] if g.get("name_en") != "Nablus" and (g.get("share_pct") or 0) > 0]
+        if others and isinstance(s.get("schools"), dict) and s["schools"].get("school_distance_m"):
+            return NABLUS_SCHOOLS_ONLY
+    return None
+
+
+def for_model(payload: dict, passages: list | None = None, queries: list | None = None, question: str = "") -> str:
     """The result as compact JSON. Lists are cut to MODEL_LIST rows, with the full counts kept."""
     if not payload.get("ok"):
         e = payload.get("error") or {}
@@ -97,13 +163,16 @@ def for_model(payload: dict, passages: list | None = None, queries: list | None 
             if len(flat) > MODEL_LIST:
                 s["schools_note"] = f"The result has {len(flat)} schools. Only some are listed here; the user sees all of them."
         elif key in ("groups", "layers", "results") and isinstance(rows, list) and len(rows) > 15:
-            s[key] = rows[:15]
-            s[key + "_note"] = f"first 15 of {len(rows)}"
+            s[key] = _named_first(rows, question)[:15]
+            s[key + "_note"] = f"15 of {len(rows)}"
     if split := zones(s):                                      # say in the key which area a percentage belongs to
         d = split["distance_m"]
-        s["schools"] = {f"zone_{name}_{d:g}_m_of_a_school": {CLASS_AR[c["fhi_class"]]: {"area_km2": c["area_km2"], "pct_of_this_zone_only": c["pct_of_valid_area"]}
-                                                            for c in split[key] if c["area_km2"]}
+        s["schools"] = {f"zone_{name}_{d:g}_m_of_a_school": {"total_area_of_this_zone": area_text(split[f"{key}_km2"]), **{
+                                                                CLASS_AR[c["fhi_class"]]: {"area": area_text(c["area_km2"]), "pct_of_this_zone_only": c["pct_of_valid_area"]}
+                                                                for c in split[key] if c["area_km2"]}}
                         for key, name in (("within", "within"), ("beyond", "farther_than"))}
+    if (dry := area_without_runoff(s)) is not None:
+        s["area_without_runoff_km2"], s["pct_of_valid_area_without_runoff"] = dry, round(100 - s["pct_of_valid_area_with_runoff"], 2)
     if s.get("group_by") == "fhi_class":                       # the group itself says the class
         s["groups"] = [{k: v for k, v in g.items() if k != "by_fhi_class"} for g in s["groups"]]
     if s.get("school_id") and not s.get("name_ar"):
@@ -114,14 +183,16 @@ def for_model(payload: dict, passages: list | None = None, queries: list | None 
     out = {"ok": True, **_drop(s)}
     if payload.get("warnings"):
         out["warnings"] = payload["warnings"]
-    return json.dumps(out, ensure_ascii=False)
+    return with_hectares(json.dumps(out, ensure_ascii=False), question)
 
 
 def zones(simple: dict) -> dict | None:
     """The split 'within / farther than X m of a school' of area_by_class, or None."""
     z = simple.get("schools")
     if isinstance(z, dict) and isinstance(z.get("within"), list) and isinstance(z.get("beyond"), list) and z.get("school_distance_m"):
-        return {"distance_m": z["school_distance_m"], "within": z["within"], "beyond": z["beyond"]}
+        # the cells are 0.01 km², so the sum of the classes is the exact area of the zone
+        return {"distance_m": z["school_distance_m"], "within": z["within"], "beyond": z["beyond"],
+                **{f"{k}_km2": round(sum(c.get("area_km2") or 0 for c in z[k]), 2) for k in ("within", "beyond")}}
     return None
 
 
@@ -153,6 +224,8 @@ def headline(payload: dict) -> list[str]:
         b = s.get("part2_modelled_runoff") or s.get("modelled_runoff") or {}
         if a.get("fhi") is not None:
             out.append(f"{name}{sid}: قابلية الفيضان العامة للمكان {a.get('class_ar')} (المؤشر {a['fhi']:g}، الفئة {a.get('fhi_class')} من 5).")
+        elif a:
+            out.append(f"{name}{sid}: {NO_FHI}")
         if b:
             out.append(f"{rain}: المطر {_num(b.get('rain_mm'), 'مم')}، والجريان المحسوب {b.get('runoff_display_ar') or _num(b.get('runoff_mm'), 'مم')} "
                        f"({(STATUS_AR if sid else PLACE_STATUS_AR).get(b.get('status'), b.get('status'))}).")
@@ -182,9 +255,15 @@ def headline(payload: dict) -> list[str]:
     elif s.get("message_ar"):
         out.append(s["message_ar"])
         if split := zones(s):
-            far = {c["fhi_class"]: c for c in split["beyond"]}
-            out += [f"- {CLASS_AR[c['fhi_class']]}: {c['area_km2']:g} كم² ضمن {split['distance_m']:g} م من مدرسة، و{far[c['fhi_class']]['area_km2']:g} كم² أبعد من ذلك."
+            far, d = {c["fhi_class"]: c for c in split["beyond"]}, f"{split['distance_m']:g}"
+            out.append(f"المجموع: {area_text(split['within_km2'])} ضمن {d} م من مدرسة، و{area_text(split['beyond_km2'])} أبعد من ذلك.")
+            out += [f"- {CLASS_AR[c['fhi_class']]}: {area_text(c['area_km2'])} ضمن {d} م من مدرسة، و{area_text(far[c['fhi_class']]['area_km2'])} أبعد من ذلك."
                     for c in reversed(split["within"]) if c["area_km2"] or far[c["fhi_class"]]["area_km2"]]
+        elif (dry := area_without_runoff(s)) is not None:
+            out.append(f"المساحة بدون جريان محسوب: {area_text(dry)}، أي {100 - s['pct_of_valid_area_with_runoff']:.4g}٪ من الخلايا ذات البيانات.")
+        elif tool == "area_by_class":
+            out += [f"- {CLASS_AR[c['fhi_class']]}: {area_text(c['area_km2'])}، {c['pct_of_valid_area']:g}٪ من المساحة ذات البيانات."
+                    for c in reversed(s.get("classes") or []) if c["area_km2"]]
     if tool == "pcbs_indicator" and s.get("indicators"):
         out += [f"- {x['label_ar']}" for x in s["indicators"]]
     return [x for x in out if x]
@@ -200,7 +279,7 @@ def table(payload: dict) -> dict | None:
         cols = [("رقم المدرسة", "school_id"), ("الاسم", "name"), ("الجهة", "authority"), ("المسافة", "distance_m"),
                 ("فئة القابلية (FHI)", "fhi_class"), ("حالة الجريان", "runoff_status"), ("المطر", "rain_mm"), ("الجريان Q", "runoff_mm")]
         cols = [c for c in cols if any(r[c[1]] is not None for r in rows)]
-        fmt = {"fhi_class": lambda v: f"{v} — {CLASS_AR.get(v, '')}", "runoff_status": lambda v: STATUS_AR.get(v, v),
+        fmt = {"fhi_class": lambda v: f"{v} — {CLASS_AR[v]}" if v in CLASS_AR else "لا توجد بيانات", "runoff_status": lambda v: STATUS_AR.get(v, v),
                "authority": lambda v: AUTHORITY_AR.get(v, v), "runoff_mm": lambda v: 0 if v == 0 else v}
         units = {"المسافة": "م", "المطر": "مم", "الجريان Q": "مم"}
         g = s.get("group") or {}
@@ -227,7 +306,8 @@ def table(payload: dict) -> dict | None:
             near, far = ({c["fhi_class"]: c["area_km2"] for c in split[k]} for k in ("within", "beyond"))
             a, b = f"ضمن {split['distance_m']:g} م من مدرسة", f"أبعد من {split['distance_m']:g} م"
             return {"title_ar": f"مساحة كل فئة قابلية — {s.get('area_label_ar')}", "columns": ["الفئة", "المساحة", a, b], "units": {"المساحة": "كم²", a: "كم²", b: "كم²"},
-                    "rows": [[f"{c['fhi_class']} — {c['class_ar']}", c["area_km2"], near.get(c["fhi_class"]), far.get(c["fhi_class"])] for c in s["classes"]]}
+                    "rows": [[f"{c['fhi_class']} — {c['class_ar']}", c["area_km2"], near.get(c["fhi_class"]), far.get(c["fhi_class"])] for c in s["classes"]]
+                    + [["المجموع", round(sum(c["area_km2"] or 0 for c in s["classes"]), 2), split["within_km2"], split["beyond_km2"]]]}
         return {"title_ar": f"مساحة كل فئة قابلية — {s.get('area_label_ar')}", "columns": ["الفئة", "المساحة", "المساحة بالدونم", "النسبة من المساحة ذات البيانات"],
                 "rows": [[f"{c['fhi_class']} — {c['class_ar']}", c["area_km2"], c["area_dunum"], c["pct_of_valid_area"]] for c in s["classes"]],
                 "units": {"المساحة": "كم²", "المساحة بالدونم": "دونم", "النسبة من المساحة ذات البيانات": "%"}}
@@ -236,7 +316,7 @@ def table(payload: dict) -> dict | None:
         a = s.get("part1_static_susceptibility") or s.get("static_susceptibility") or {}
         b = s.get("part2_modelled_runoff") or s.get("modelled_runoff") or {}
         title = f"{s.get('name_ar') or s.get('name_en') or s.get('place_ar')}" + (f" ({s['school_id']})" if s.get("school_id") else "")
-        pairs = [("الجزء 1: القابلية العامة للفيضان", "قيمة المؤشر FHI", a.get("fhi"), ""), ("الجزء 1: القابلية العامة للفيضان", "الفئة", f"{a.get('fhi_class')} — {a.get('class_ar')}" if a else None, "")]
+        pairs = [("الجزء 1: القابلية العامة للفيضان", "قيمة المؤشر FHI", a.get("fhi"), ""), ("الجزء 1: القابلية العامة للفيضان", "الفئة", (f"{a['fhi_class']} — {a.get('class_ar')}" if a.get("fhi_class") else "لا توجد بيانات (غير معروفة)") if a else None, "")]
         part2 = f"الجزء 2: {label}" if label else "الجزء 2"
         for k, name, unit in (("rain_mm", "المطر", "مم"), ("soil_holds_first_mm", "ما تحتجزه التربة أولًا (Ia)", "مم"), ("runoff_mm", "الجريان المحسوب Q", "مم")):
             pairs.append((part2, name, b.get(k), unit))

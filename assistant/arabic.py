@@ -180,3 +180,30 @@ def name_candidates(question: str) -> list[str]:
 def mentions(text: str, *patterns: str) -> bool:
     t = plain(text)
     return any(re.search(p, t) for p in patterns)
+
+
+# "the second one", "ثالث مدرسة", "آخر وحدة": a position in the last list. "مدرسة ثانية" means another school and "مرة ثانية" again, so the
+# ordinal needs the article, or stands before the counted word.
+_ORDER = [("اول|اولي", "first|1st", 1), ("ثاني|ثانيه", "second|2nd", 2), ("ثالث|ثالثه|تالت|تالته", "third|3rd", 3), ("رابع|رابعه", "fourth|4th", 4),
+          ("خامس|خامسه", "fifth|5th", 5), ("سادس|سادسه", "sixth|6th", 6), ("سابع|سابعه", "seventh|7th", 7), ("ثامن|ثامنه|تامن|تامنه", "eighth|8th", 8),
+          ("تاسع|تاسعه", "ninth|9th", 9), ("عاشر|عاشره", "tenth|10th", 10)]
+_ITEM = r"(?:مدرسه|وحده|واحده|واحد|مكان|اسم|خيار|نتيجه|school|one|place|item|result)"
+_NOT_LIST = r"(?<!مره )(?<!المره )(?<!الدرجه )(?<!المرحله )(?<!بالدرجه )(?<!الصف )(?<!الفئه )(?<!فئه )(?<!الجزء )(?<!الطبقه )(?<!الخطوه )"
+_POSITIONS = [(re.compile(rf"(?<!\w){_NOT_LIST}(?:و|ف)?(?:(?:ل|ب|عن\s+)?ال|لل)(?:{ar})(?!\w)(?!\s+(?:من\s+)?(?:ثانوي|اساسي))|(?<!\w)(?:و|ف)?(?:ل|ب)?(?:{ar.split('|')[0]}{'|تاني|تانيه' if n == 2 else ''})\s+{_ITEM}(?!\w)"
+                          rf"|\bthe\s+(?:{en})\b(?!\s+(?:part|step|class|factor|layer|stage|floor))"), n) for ar, en, n in _ORDER]
+_LAST = re.compile(rf"(?<!\w)(?:و)?(?:ل|ب)?اخر\s+{_ITEM}(?!\w)|{_ITEM}\s+الاخير(?:ه)?(?!\w)|(?<!قبل )(?<!\w)(?:و)?الاخيره(?!\w)(?!\s+(?:من\s+)?(?:شهر|سنه|ايام))|\bthe\s+last\s+{_ITEM}\b")
+_BEFORE_LAST = re.compile(r"قبل\s+(?:ال)?اخير(?:ه)?(?!\w)|\b(?:second\s+to\s+last|last\s+but\s+one|next\s+to\s+last)\b")
+_NUMBERED = re.compile(rf"(?:{_ITEM}|ال{_ITEM})\s+(?:رقم|number|no\.?|#)\s*(\d{{1,2}})(?![\d-])")
+_ALSO_A_RANK = re.compile(r"(?:ال)?(?:اعلي|اكبر|اكثر|ابعد|اقرب|اقل|ادني|highest|nearest|closest|farthest|largest)(?!\w)")
+
+
+def positions(question: str) -> list[int]:
+    """Positions in the last list that the question names, in the order of the text; -1 = the last, -2 = the one before it."""
+    t = plain(question)
+    if _ALSO_A_RANK.search(t):                                       # "the second nearest school" is a new question, not the second of the list
+        return []
+    hits = [(m.start(), -2) for m in _BEFORE_LAST.finditer(t)]
+    t2 = _BEFORE_LAST.sub(lambda m: "#" * len(m[0]), t)
+    hits += [(m.start(), -1) for m in _LAST.finditer(t2)] + [(m.start(), int(m[1])) for m in _NUMBERED.finditer(t2)]
+    hits += [(m.start(), n) for rx, n in _POSITIONS for m in rx.finditer(t2)]
+    return list(dict.fromkeys(n for _, n in sorted(hits)))

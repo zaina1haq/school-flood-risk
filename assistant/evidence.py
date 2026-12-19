@@ -18,7 +18,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
-from assistant import safeguard
+from assistant import quantities, safeguard
 from assistant.arabic import digits, month_dates, plain
 
 CLASS_AR = {"very low": "منخفضه جدا", "low": "منخفضه", "medium": "متوسطه", "high": "مرتفعه", "very high": "مرتفعه جدا"}
@@ -55,6 +55,8 @@ class Evidence:
     searched: bool = False                              # a document search was made in this answer
     words: str = ""                                     # normalised text of the results and of the user's question
     people: list = field(default_factory=list)          # "Sameer Shadeed": persons named with a title in the results
+    no_fhi: bool = False                                # a place of the results has no susceptibility value (unknown, not zero and not a class)
+    statistics: set = field(default_factory=set)        # PCBS indicators that were asked for, also without a result
 
     def add(self, value, topic, unit=None, subject=None, group=None, key=""):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -83,11 +85,15 @@ def collect(ev: Evidence, payload: dict) -> None:
         raw = json.dumps([simple, query], ensure_ascii=False, default=str)
         ev.words += " " + plain(raw)
         ev.people += [n for n in re.findall(r"Dr\.?\s+([A-Z][a-z]+\s+[A-Z][a-z]+)", raw) if n not in ev.people]
+    if tool == "pcbs_indicator" and query.get("indicator"):
+        ev.statistics.add(str(query["indicator"]))
     zone = [""]                                             # "within:" / "beyond:" inside the split by distance from schools
 
     def walk(x, key, subject, group):
         if isinstance(x, dict):
             sid = x.get("school_id") or subject
+            if "fhi_class" in x and "fhi" in x and x["fhi"] is None and not x.get("fhi_class"):
+                ev.no_fhi = True
             if x.get("school_id"):
                 ev.names.setdefault(sid, x.get("name_ar") or x.get("name_en"))
                 for n in (x.get("name_ar"), x.get("name_en")):
@@ -121,6 +127,8 @@ def collect(ev: Evidence, payload: dict) -> None:
             if key == "value":
                 ev.add(x, "statistic", None, None, None, str(simple.get("indicator")))
                 return
+            if key == "fhi_class" and not x:                    # 0 is the code for "no data", never a class
+                return
             for rx, topic, unit in _KEYS:
                 if rx.search(key):
                     ev.add(x, topic, unit, subject, group, zone[0] + key)
@@ -140,6 +148,12 @@ def collect(ev: Evidence, payload: dict) -> None:
                     ev.add(float(m[0]), "runoff", "mm", subject, group, key)
 
     walk(simple, "", None, None)
+    from assistant.compose import area_without_runoff, zones
+    if (dry := area_without_runoff(simple)) is not None:
+        ev.add(dry, "area", "km2", key="area_without_runoff_km2")
+    if split := zones(simple):                              # the whole zone, not only its classes
+        for name in ("within", "beyond"):
+            ev.add(split[f"{name}_km2"], "area", "km2", key=f"{name}:total_km2")
     message = digits(plain(simple.get("message_ar") or ""))                 # e.g. "less than the soil holds first (18 mm)"
     for clause in re.split(r"[،؛:](?!\d)|\.\s", message):
         for m in _NUMBER.finditer(clause):
@@ -175,10 +189,18 @@ def collect(ev: Evidence, payload: dict) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ the check
-_UNITS = [(r"(?:سم|سنتيمتر\w*|cm)", "cm", 1), (r"(?:ملم|مم|ملليمتر\w*|مليمتر\w*|ميليمتر\w*|mm)", "mm", 1), (r"(?:كم\s*(?:²|2|مربع)|كيلومتر\w*\s+مربع\w*|km²|km2)", "km2", 1),
-          (r"(?:م\s*(?:³|3|مكعب)|متر\w*\s+مكعب\w*)", "m3", 1), (r"(?:كم|كيلومتر\w*|كيلو|km)", "m", 1000), (r"(?:دونم\w*)", "dunum", 1),
-          (r"(?:%|في المئه|بالمئه|بالمايه|في المايه)", "%", 1), (r"(?:م|متر\w*|امتار|m)", "m", 1), (r"(?:ساعه|ساعات)", "h", 1)]
+_UNITS = [(r"(?:سم|سنتيمتر\w*|cm)", "cm", 1), (r"(?:ملم|مم|ملليمتر\w*|مليمتر\w*|ميليمتر\w*|mm|millimet\w+)", "mm", 1),
+          (r"(?:كم\s*(?:²|2|مربع\w*)|كيلو\s*متر\w*\s+مربع\w*|km²|km2|sq(?:uare)?\s+k(?:ilo)?m\w*)", "km2", 1),
+          (r"(?:هكتار\w*|hectares?|ha)", "ha", 1), (r"(?:دونم\w*|dunums?|dunams?)", "dunum", 1),
+          (r"(?:م\s*(?:³|3|مكعب)|متر\w*\s+مكعب\w*|m³|m3|cubic\s+met\w+)", "m3", 1),
+          (r"(?:م\s*(?:²|2|مربع\w*)|(?:متر\w*|امتار)\s+مربع\w*|m²|m2|square\s+met\w+)", "m2", 1),
+          (r"(?:كم|كيلو\s*متر\w*|كيلو|km|kilomet\w+)", "m", 1000),
+          (r"(?:%|في المئه|بالمئه|بالمايه|في المايه|per\s?cent)", "%", 1), (r"(?:م|متر\w*|امتار|m|met(?:er|re)s?)", "m", 1), (r"(?:ساعه|ساعات|hours?)", "h", 1),
+          # units the tools never use: the number must not pass as a number without a unit
+          (r"(?:فدان\w*|افدنه|acres?|ميل|اميال|miles?|قدم|اقدام|f(?:ee|oo)?t|بوصه|بوصات|انش|inch\w*|لتر\w*|lit(?:er|re)s?|غالون\w*|gallons?|طن|اطنان|tons?|ياره?ده?|yards?)", "foreign", 1)]
 _UNITS = [(re.compile(r"\s*" + p + r"(?![\w²³])"), u, f) for p, u, f in _UNITS]
+DUNUMS = {"km2": 1000.0, "ha": 10.0, "dunum": 1.0, "m2": 0.001}                                     # 1 dunum = 1,000 m²
+_TIMES = re.compile(r"\s*(?:(الف|الاف|thousand)|(مليون|ملايين|million))(?!\w)")
 _TOPICS = [("ia", r"(?:تحتجز|تحجز|تمتص|يمتص|امتصاص|احتجاز|تحتفظ|احتفاظ|تخزن|قبل ان يبدا|الاستخلاص الاولي|\bia\b)"), ("rain", r"(?:مطر|امطار|هطول|المطريه)"),
            ("volume", r"(?:حجم)"), ("runoff", r"(?:جريان|السيح)"), ("fhi", r"(?:مؤشر|قابليه|\bfhi\b)"),
            ("distance", r"(?:مسافه|تبعد|يبعد|بعد|ضمن|نطاق|محيط|قطر|حول|خلال|دائره|خليه|شبكه)"), ("area", r"(?:مساحه)"),
@@ -252,6 +274,9 @@ def _clean(s: str) -> str:
     return re.sub(r"[*_`#]", "", plain(s))
 
 
+_TITLE = re.compile(r"(?:^|(?<=[\s(«\"،:]))[ولبف]?(?<!\d )(?:د|أ|ا|أ\.\s?د|ا\.\s?د|Dr|Prof|Mr|Mrs|Ms|Eng|al|pp?)\.$", re.I)
+
+
 def split_sentences(text: str) -> list[str]:
     out = []
     for line in text.splitlines():
@@ -261,15 +286,31 @@ def split_sentences(text: str) -> list[str]:
         marker = re.match(r"(?:\d{1,2}[.)\-]|[-•*])\s+", line)           # "12. " stays with its sentence
         head = marker[0] if marker else ""
         parts = [p.strip() for p in re.split(r"(?<=[.!؟?؛])\s+(?=\S)", line[len(head):]) if p.strip()]
-        out += [head + parts[0], *parts[1:]] if parts else []
+        joined = []
+        for x in parts:                                                    # "د. سمير": a title does not end a sentence
+            if joined and _TITLE.search(joined[-1]):
+                joined[-1] += " " + x
+            else:
+                joined.append(x)
+        out += [head + joined[0], *joined[1:]] if joined else []
     return out
 
 
 def _unit_after(s: str, pos: int):
+    times = 1
+    if m := _TIMES.match(s, pos):                                           # "514 thousand m³"
+        times, pos = 1000 if m[1] else 1_000_000, m.end()
     for rx, unit, factor in _UNITS:
         if rx.match(s, pos):
-            return unit, factor
-    return None, 1
+            return unit, factor * times
+    return None, times
+
+
+def _matches(f: Fact, shown: str, unit: str | None, factor: float) -> bool:
+    """The same quantity; an area may be given in km², dunum or hectare."""
+    if unit in DUNUMS and f.unit in DUNUMS:
+        return _same(round(f.value * DUNUMS[f.unit] / DUNUMS[unit], 6), shown, factor)
+    return _same(f.value, shown, factor) and (unit is None or f.unit == unit)
 
 
 def _same(value: float, shown: str, factor: float) -> bool:
@@ -369,6 +410,16 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
             problems.append(f"period {m[0]} is not in the results")
     body = re.sub(r"(?<!\d)(?:19|20)\d\d\s*/\s*(?:19|20)\d\d(?!\d)", " ", body)
     body = re.sub(r"^\s*(?:\d{1,2}[.)\-]|[-•])\s+", "", body)                       # list markers
+    if not from_document and ev.facts:
+        for n in sorted((n for n in ev.subjects if len(n) > 5), key=len, reverse=True):      # "مدرسة العشرين" is a name
+            if n in body and quantities.to_digits(n) != n:
+                body = body.replace(n, " ")
+        body = quantities.to_digits(body)
+        problems += _portions(body, ev) + _without(body, ev)
+    if ev.no_fhi and not ev.classes and not from_document and _CLASS_OF_PLACE.search(s) and _class_in(s):
+        problems.append("a susceptibility class is given, but there is no FHI value here")
+    if not from_document and (m := _NO_STATISTIC.search(s)) and not any(x.startswith("population" if "سكان" in m[0] else "schools") for x in ev.statistics):
+        problems.append("says that a statistic is missing, but it was not asked for")
 
     passage_text = " ".join(digits(p.get("passage") or "") + " " + str(p.get("page_label") or p.get("page") or "")
                             for n, p in ev.passages.items() if not cites or n in cites)
@@ -383,13 +434,19 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
                 continue
             if passage_text and unit == "%" and re.search(rf"(?<![\d.]){float(shown.replace(',', '')) / 100:g}(?!\d)", passage_text):
                 continue                                           # "20%" for "0.2 S"
-            near = [f for f in ev.facts if _same(f.value, shown, factor)]
+            if re.fullmatch(r"\d{2}\.\d{4,}", shown) and shown in ev.words:          # the coordinates of the place asked about
+                continue
+            if unit == "foreign":
+                problems.append(f"the unit after {shown} is not a unit of the results")
+                continue
+            near = [f for f in ev.facts if _matches(f, shown, unit, factor)]
+            if not near and unit == "%" and (_side(clause) or _side(body)) == "without":        # "16.2 % have no runoff" beside 83.8 % with runoff
+                near = [f for f in _runoff_shares(ev) if _same(round(100 - f.value, 6), shown, 1)]
             if not near and unit and re.search(r"(?:حوالي|تقريبا|نحو|قرابه)\W+(?:\w+\W+)?$", clause[:m.start()]):        # "about 240 m" for 239.4 m
                 v = float(shown.replace(",", "")) * factor
-                near = [f for f in ev.facts if f.unit == unit and abs(f.value - v) <= 0.01 * v]
-            if unit:
-                near = [f for f in near if f.unit == unit]
-            elif any(f.unit is None for f in near):
+                near = [f for f in ev.facts if unit in DUNUMS and f.unit in DUNUMS and abs(f.value * DUNUMS[f.unit] / DUNUMS[unit] - v) <= 0.01 * v
+                        or f.unit == unit and abs(f.value - v) <= 0.01 * v]
+            if not unit and any(f.unit is None for f in near):
                 near = [f for f in near if f.unit is None] + [f for f in near if f.unit]
             if not near:
                 if float(shown.replace(",", "")) * factor in user_numbers and not ev.facts:
@@ -399,7 +456,7 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
             if unit is None and not topics and not classes:
                 pass
             elif topics:
-                related = {"mm": {"rain", "runoff", "ia"}, "m": {"distance"}, "%": {"share"}, "km2": {"area"}, "dunum": {"area"},
+                related = {"mm": {"rain", "runoff", "ia"}, "m": {"distance"}, "%": {"share"}, "km2": {"area"}, "dunum": {"area"}, "ha": {"area"}, "m2": {"area"},
                            "m3": {"volume"}}.get(unit)
                 if unit == "mm":
                     said = topics | ({"rain"} if _RAIN_NEAR.search(clause[:m.start()]) else set())
@@ -422,7 +479,7 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
                 if not extreme and not any(f.subject in (sid, None) for f in near):
                     problems.append(f"{shown} belongs to another school than {sid}")
                     continue
-            if unit in ("%", "km2", "dunum"):
+            if unit == "%" or unit in DUNUMS:
                 zone = _wrong_zone(clause, shown, near)
                 if zone:
                     problems.append(zone)
@@ -465,13 +522,96 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
     return problems
 
 
+# "will have no runoff", "without runoff" beside "there is runoff": which part of the area does a share speak about?
+_WITHOUT = re.compile(r"(?<!\w)(?:و|ف)?(?:لا|لن|لم|ليس|ليست|ما|مش|بدون|بلا|دون|عدم|no|without|not)(?!\w)(?!\s+(?:ي|ت)عني)(?:\s+(?!و(?!جود|جد))\w+){0,4}?\s+(?:ب|ل)?(?:ال)?(?:جريان|runoff)(?!\w)")
+_RUNOFF = re.compile(r"(?<!\w)(?:و|ب|ل|لل)?(?:ال)?(?:جريان|runoff)(?!\w)")
+_AUTHORITIES = [("government", re.compile(r"حكومي|\bgovernment")), ("private", re.compile(r"(?<!\w)(?:ال)?خاصه(?!\w)|\bprivate\b")), ("UNRWA", re.compile(r"وكاله|غوث|اونروا|\bunrwa\b"))]
+_CLASS_OF_PLACE = re.compile(r"(?:قابلي|فئه|مؤشر|fhi)")
+_NO_STATISTIC = re.compile(r"(?<!\w)(?:و|ف)?(?:(?:لا|ما|لم)\s+(?:توجد|يوجد|تتوفر|يتوفر|تتوافر|يتوافر|ينشر|تنشر|املك|اجد|اعثر|نجد|في)|(?:غير|مش)\s+(?:متوفر|متاح|منشور)\w*)"
+                           r"(?:\s+(?!لكن|ولكن)\w+){0,5}?\s+(?:ال|لل)?سكان\w*|(?:عدد\s+)?(?:ال)?سكان\w*(?:\s+\w+){0,4}?\s+(?:غير|مش)\s+(?:متوفر|متاح|منشور|معروف)\w*")
+
+
+def _side(text: str) -> str | None:
+    """"with" or "without" runoff; None when the text speaks of both or of neither."""
+    rest = _WITHOUT.sub(" ", text)
+    without, with_ = rest != text, bool(_RUNOFF.search(rest))
+    return None if without == with_ else "without" if without else "with"
+
+
+def _runoff_shares(ev: Evidence) -> list[Fact]:
+    return [f for f in ev.facts if f.topic == "share" and "with_runoff" in f.key]
+
+
+def _without(body: str, ev: Evidence) -> list[str]:
+    """83.8 % is the share WITH runoff: it may not stand beside "without runoff"."""
+    out, shares = [], _runoff_shares(ev)
+    for clause in re.split(r"[،؛,](?!\d)|\.\s", body) if shares else []:
+        side = _side(clause)
+        if side == "with":
+            out += [f"{m[1]} is the area without runoff, the sentence says with" for m in _NUMBER.finditer(clause)
+                    for unit, factor in [_unit_after(clause, m.end())] if unit in DUNUMS and (same := [f for f in ev.facts if _matches(f, m[1], unit, factor)])
+                    and all(f.key == "area_without_runoff_km2" for f in same)]
+        if side != "without":
+            continue
+        for m in _NUMBER.finditer(clause):
+            unit, factor = _unit_after(clause, m.end())
+            if unit == "%" and any(_same(f.value, m[1], factor) for f in shares) and not any(_same(round(100 - f.value, 6), m[1], 1) for f in shares):
+                out.append(f"{m[1]}% is the share with runoff, the sentence says without")
+            elif unit in DUNUMS and any(f.key.startswith("area_with_runoff") and _matches(f, m[1], unit, factor) for f in ev.facts):
+                out.append(f"{m[1]} {unit} is the area with runoff, the sentence says without")
+    return out
+
+
+def _portions(body: str, ev: Evidence) -> list[str]:
+    """"A third", "most": compared with the shares of the result that the clause speaks about."""
+    out = []
+    for clause in re.split(r"[،؛,](?!\d)|\.\s", body):
+        for p in quantities.portions(clause):
+            classes, side, values = {c for _, c in _class_in(clause)}, _side(clause), []
+            schools = re.search(r"(?:مدارس|مدرسه|school)", clause)
+            total = max((f.value for f in ev.facts if f.key == "n_schools" and not f.group), default=0)
+            owner = next((g for g, rx in _AUTHORITIES if rx.search(clause)), None)
+            if owner and any(f.group == owner for f in ev.facts):
+                values += [100 * f.value / total for f in ev.facts if total and f.key == "n_schools" and f.group == owner]
+            elif classes and _CLASS_OF_PLACE.search(body) or classes and not side:
+                for g in ev.groups:
+                    if g["total"]:
+                        values.append(100 * sum(g["by_fhi_class"].get(c) or 0 for c in classes) / g["total"])
+                for key in ("n_schools", "by_fhi_class") if total and not ev.groups else ():      # counts grouped by class, or by class inside other groups
+                    values.append(100 * sum(f.value for f in ev.facts if f.key == key and f.group in classes) / total)
+                if not schools:
+                    by_key: dict = {}
+                    for f in ev.facts:
+                        if f.topic == "share" and f.group in classes:
+                            by_key.setdefault(f.key, {})[f.group] = f.value
+                    values += [sum(v.values()) for v in by_key.values()]
+            elif side or _RUNOFF.search(clause):
+                if not schools:
+                    values += [f.value if side != "without" else 100 - f.value for f in _runoff_shares(ev)]
+                for g in ev.groups if schools else []:
+                    if g["total"] and g["by_runoff_status"]:
+                        none = g["by_runoff_status"].get("no_modelled_runoff", 0)
+                        at = g["by_runoff_status"].get("runoff_at_school", 0)
+                        near = g["by_runoff_status"].get("runoff_nearby", 0)
+                        values += [100 * n / g["total"] for n in ((none, none + near) if side == "without" else (at, at + near))]
+            elif p.low == 50.0 and p.high == 100.0 and not re.search(r"(?:مدارس|مساحه|خلايا|منطقه|مناطق|school|area|cells)", clause):
+                continue                                                   # "most of the time", not a share of a result
+            else:
+                values += [f.value for f in ev.facts if f.topic == "share"] + [
+                    100 * f.value / total for f in ev.facts if total and f.topic == "count" and f.group]
+            if not any(p.low - 1e-9 <= v <= p.high + 1e-9 for v in values):
+                out.append(f"'{p.text}' does not match the shares of the result ({', '.join(f'{v:g}' for v in sorted({round(v, 1) for v in values})[:4]) or 'none'})")
+    return out
+
+
 def _wrong_zone(clause: str, shown: str, near: list[Fact]) -> str | None:
     """Values of the area within / farther than X m of a school may not be given for the whole area or for the other zone."""
     zones = {f.key.split(":")[0] if ":" in f.key else "" for f in near}
     if "" in zones or len(zones) != 1:
         return None
     zone = zones.pop()
-    if re.search(r"(?:الكليه|الكلي|الاجماليه|الاجمالي|مساحه\s+(?:ال)?محافظه|من\s+المحافظه|كامل)", clause):
+    named = re.search(r"(?:ضمن|اقل من|داخل|ابعد|خارج|اكثر من|تزيد).{0,25}?(?:\d|مدرس|مدارس)", clause)      # "within 1 km of a school: the total area is ..."
+    if not (named and all(f.unit != "%" for f in near)) and re.search(r"(?:الكليه|الكلي|الاجماليه|الاجمالي|مساحه\s+(?:ال)?محافظه|من\s+المحافظه|كامل)", clause):
         return f"{shown} belongs to the zone '{zone}' the school distance, not to the whole area"
     far, close = re.search(r"(?:اكثر من|ابعد|خارج|تزيد)", clause), re.search(r"(?:ضمن|اقل من|داخل)", clause)
     if (zone == "within" and far and not close) or (zone == "beyond" and close and not far):
@@ -687,12 +827,18 @@ def recite(text: str, ev: Evidence) -> str:
 
 def check_text(text: str, ev: Evidence, user_numbers: set = frozenset()) -> tuple[str, list[dict]]:
     """(text without the unsupported sentences, [{sentence, problems}])."""
-    removed, lines, head = [], [], ""
+    removed, lines, head, orphan = [], [], "", False
     for line in text.splitlines():
         keep = []
         item = re.match(r"\s*(?:[-•*]|\d+[.)])\s", line)
         for s in split_sentences(line):
             p = check_sentence(s, ev, user_numbers)
+            if item and orphan and not p and re.search(r"\d", re.sub(r"\[\d+\]", "", digits(s))) and not re.search(r"\[\d{1,2}\]", s):
+                p = ["its heading was removed, so nobody can tell what this value belongs to"]
+            if s.rstrip("*_ ").endswith((":", "：")):
+                orphan = bool(p) and bool(re.search(r"\d", digits(s)))
+            elif not item:
+                orphan = False
             if head and item and not p:                                  # "all schools here:" also governs its list items
                 p = _universal(_clean(head + " " + re.sub(r"^\s*(?:[-•*]|\d+[.)])\s+", "", s)), ev)
             if s.rstrip("*_ ").endswith(":"):

@@ -42,7 +42,8 @@ HOW TO ANSWER
   or rewrite it.
 - The class names are: منخفضة جدًا، منخفضة، متوسطة، مرتفعة، مرتفعة جدًا.
 - Never show internal names such as tool names, field names or layer ids. A PCBS locality is "تجمع سكاني", not "حي".
-- Give each number with its unit and say what it describes. Do not calculate, estimate or add numbers.
+- Give each number with its unit and say what it describes. Do not calculate, convert, estimate or add numbers, and write no fractions
+  ("a third", "most"): copy the number of the result.
 - Say whether the rain is the forecast of a day or a hypothetical scenario. A scenario is not a forecast.
 - Susceptibility (القابلية للفيضان, FHI) describes the place in general. Modelled runoff (الجريان المحسوب) is for one day
   or scenario. Mention both separately, never as one score.
@@ -74,7 +75,7 @@ NUDGE = ("[SYSTEM CHECK] You answered without a tool. If the question is about p
 ROUTE = """\
 You sort one user message of an assistant about flood screening of schools in Nablus Governorate. Choose ONE label:
 - search_documents, when the message asks for an explanation, a method, a study, an equation, a project decision, or what a school
-  should do (safety measures, preparedness, protection, evacuation);
+  should do (safety measures, preparedness, protection, evacuation), or what a term, an abbreviation or a kind of plan means;
 - another tool name, when the message needs data about schools, places, rain, runoff, susceptibility, statistics or map layers;
 - "ask_user", when the message is about the project but a necessary detail is missing that only the user knows;
 - "greeting", for a greeting, thanks or a question about what the assistant can do;

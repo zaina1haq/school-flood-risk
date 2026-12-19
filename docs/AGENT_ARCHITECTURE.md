@@ -158,6 +158,28 @@ Time added: about 0.1 ms per sentence. Tests: `tests/test_safeguard.py`, `tests/
 
 Sentences quoted from documents are not affected. The rules read words, so an unusual wording can still pass. Tests: `tests/test_flood_outcome.py`.
 
+### 3.5 A right result can still be retold wrongly (19 December, after the first evaluation)
+
+The evaluation of the frozen version of 18 December found answers in which the tool result was right and the sentence about it was wrong. The
+calculations, data, model, embeddings and search thresholds did not change; these rules were added.
+
+| Topic | Rule | Where |
+|---|---|---|
+| Units | km², dunum, hectare and m² are compared as the same area; a number with a unit the tools never use (acre, mile, litre) is refused | `evidence.py` |
+| Words | "sixteen", "a third", "most" are compared with the result like digits; a share with runoff may not stand beside "without runoff" | `quantities.py`, `evidence.py` |
+| Split by distance | totals near and far from schools are written by code; a list whose heading was removed is removed too | `compose.py`, `evidence.py` |
+| Area without runoff | cells with data minus cells with runoff; cells without data are not part of it | `compose.py` |
+| Missing FHI | code always says: unknown, not zero, not a class | `compose.py`, `agent.py` |
+| Safety | the fixed sentence also comes first when only documents were searched | `safeguard.py`, `agent.py` |
+| Several questions in one message | the fixed flood answer is for the part that asks for it; checked numbers of the other part stay | `safeguard.py`, `agent.py` |
+| "The second one" | taken by code from the last list, in the order of the table | `arabic.py`, `state.py`, `guard.py` |
+| PCBS | without an area: the only place in the question, otherwise the user is asked; what is published for the area is listed; schools per locality come from our own list | `agent.py` |
+| Terms | searched in the documents before a question is called outside the project | `agent.py` |
+| Data sources | listed by code with the names of the layer catalogue | `agent.py` |
+
+`tests/test_result_interpretation.py` holds wrong sentences that must go and right sentences that must stay. None is an evaluation question. The
+result of the first evaluation (18 of 29) belongs to the frozen version of 18 December and is not changed by these rules.
+
 ## 4. Conversation state
 
 - A follow-up keeps place, distance, date and scenario until the user changes them.

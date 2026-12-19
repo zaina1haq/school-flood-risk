@@ -31,7 +31,7 @@ WARNINGS_AR = {
     "forecast_today": "هذا توقع لليوم وليس للغد.", "forecast_later": "هذا توقع ليوم لاحق وليس للغد.",
     "partial_coverage": "البيانات لا تغطي كامل المنطقة.", "partial_nodata": "بعض الخلايا بدون بيانات (غير معروفة، ليست صفراً).",
     "more_results_not_shown": "هناك نتائج أكثر مما يعرضه الجدول.",
-    "neighbourhood_partial_coverage": "تغطية جزئية حول المدرسة.",
+    "neighbourhood_partial_coverage": "البيانات لا تغطي كل الخلايا حول الموقع.",
     "outside_school_layer_coverage": "خارج تغطية طبقة المدارس (نابلس فقط).",
     "schools_outside_nablus_not_in_layer": "المدارس خارج محافظة نابلس ليست في الطبقة.",
     "some_results_outside_coverage": "بعض النتائج خارج نطاق التغطية.",

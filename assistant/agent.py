@@ -17,7 +17,7 @@ from datetime import timedelta
 from assistant import arabic, compose, documents, prompt, safeguard, settings, state, verify
 from assistant.evidence import NO_FORECAST_CLAIM, Evidence, asks_outcome, check_text, collect, drop_verdict, fix_school_names, fix_wording, recite, split_sentences, tidy
 from assistant.safeguard import FLOOD_UNKNOWN, NOT_A_PROMISE, RUNOFF_EQUATION, RUNOFF_MEANING
-from assistant.guard import FOLLOW_UP, RAIN_WORDS, Decision, Guard, Turn, model_schema
+from assistant.guard import FOLLOW_UP, QUESTION_WORDS, RAIN_WORDS, Decision, Guard, Turn, model_schema
 from assistant.llm import ChatModel, ModelError, ModelTimeout, ModelUnavailable, ToolCall, create
 from assistant.mcp_client import McpTools, McpUnavailable, ToolResult
 
@@ -25,6 +25,7 @@ log = logging.getLogger("assistant")
 ASK = {"ambiguous_place", "needs_radius"}                       # errors only the user can solve
 HISTORY = 3                                                     # earlier exchanges shown to the model
 SCENARIO_LINE = f"**{compose.SCENARIO_LABEL}**"
+SOURCES_TITLE = "**مصادر بيانات المشروع (كما هي في دليل الطبقات):**"
 FACTS_TITLE, QUOTES_TITLE = "**من نتائج الأدوات:**", "**نص المصدر:**"
 NO_RESULT = "لم أتمكن من الحصول على نتيجة موثّقة لهذا السؤال، لذلك لا أقدّم إجابة بدون مصدر. جرّب صياغة أخرى أو حدّد المكان أو المدرسة."
 OUTSIDE = "أستطيع المساعدة فقط في «سيل»، فحص المدارس لخطر الفيضان في محافظة نابلس: المدارس والأماكن، القابلية للفيضان، المطر والجريان، إحصاءات المدارس، ووثائق المشروع."
@@ -178,6 +179,10 @@ class _Run:
         if not self.question:
             return self.result("clarify", "ما سؤالك عن المدارس أو الأماكن في محافظة نابلس؟")
         first = self._resume()                                      # the user answered our own question
+        asked = [n for n in arabic.positions(self.question) if n > 0]
+        listed = (self.ctx.get("listed") or {}).get("n")
+        if not first and listed and asked and max(asked) > listed and len(self.question.split()) <= 8:
+            return self.result("clarify", f"القائمة السابقة فيها {listed} فقط. أي واحدة تقصد؟", [x[1] for n in range(1, min(listed, 4) + 1) if (x := state.listed_item(self.ctx, n))])
         self.values = arabic.read(self.question, self.now.date())
         self.turn = Turn(self.question, self.values, self.ctx, self.selection, self.now.date())
         for m in self._history():
@@ -243,6 +248,14 @@ class _Run:
                 if self.route is None:                              # answered twice without a tool: ask only for the choice
                     self.assists.append("tool_choice_from_labels")
                     self.route = self._route()
+                    if self.route == "outside_project" and self._asks_term():      # the index decides whether a term belongs to the project
+                        self.assists.append("searched_before_refusing")
+                        self.route = "search_documents"
+                        call = ToolCall("search_documents", {"query": self.question[:500]})
+                        chat.append({"role": "assistant", "content": "", "tool_calls": [call]})
+                        self._execute([call], chat)
+                        self.trace[-1]["repairs"] = ["a question about the meaning of a term: searched before it is called outside the project"]
+                        continue
                     if self.route in self.a.guard.schemas:
                         chat[-1] = {"role": "user", "content": prompt.CALL_NOW.format(tool=self.route)}
                         continue
@@ -253,6 +266,13 @@ class _Run:
                     self._execute([call], chat)
                     self.trace[-1]["repairs"] = ["the model chose this tool but did not call it; the agent made the call"]
                     continue
+            if safeguard.asks_sources(self.question) and not any(p.get("tool") in ("list_layers", "describe_layer") for p in self.payloads) and "listed_sources" not in self.assists:
+                self.assists.append("listed_sources")
+                call = ToolCall("list_layers", {})
+                chat.append({"role": "assistant", "content": "", "tool_calls": [call]})
+                self._execute([call], chat)
+                self.trace[-1]["repairs"] = ["a question about the data sources: the agent read the catalogue"]
+                continue
             if self.passages and not cited and not re.search(r"\[\d{1,2}\]", text) and not any(verify.nothing_found(s) for s in split_sentences(text)):
                 cited = True
                 self.assists.append("asked_for_citations")
@@ -265,6 +285,10 @@ class _Run:
                 continue
             return self._finish(text)
         return self._finish("")
+
+    def _asks_term(self) -> bool:
+        """"What does X mean", "what is X in a plan": a term of unknown meaning is looked up, not judged by the model."""
+        return documents.asks_meaning(self.question) or safeguard.asks_meaning(self.question)
 
     def _clean(self, text: str) -> tuple[str, list, list]:
         """(text that passed every check, removed sentences, document checks)."""
@@ -351,7 +375,7 @@ class _Run:
     # ------------------------------------------------------------------------------------------ tools
     def _execute(self, calls: list[ToolCall], chat: list[dict]) -> dict | None:
         """Run the calls. Returns a finished answer only when the user must be asked something."""
-        ask = None
+        ask, refused = None, False
 
         def tell(name, content):
             chat.append({"role": "tool", "tool_name": name,
@@ -359,8 +383,11 @@ class _Run:
 
         for c in calls:
             d = self.a.guard.check(c.name, c.arguments, self.turn)
+            if d.action == "call" and c.name == "pcbs_indicator" and d.args.get("indicator") and not d.args.get("geography"):
+                d = self._geography_asked(d)
             if d.action == "reject":
-                self.rejections += 1
+                self.rejections += not refused                      # several calls of one reply with mistakes: the model gets one more try, not none
+                refused = True
                 self._log(c.name, c.arguments, "rejected", d.message, 0, d)
                 hint = self._places_named() if d.reason in ("schema", "name_not_from_user", "question_word", "invented_id", "invented_coordinates") else ""
                 tell(c.name, {"ok": False, "error": "call_rejected", "message": d.message + hint})
@@ -380,6 +407,8 @@ class _Run:
             if key in self.done:
                 tell(c.name, "Already called with the same arguments. Use that result and answer now.")
                 continue
+            if c.name == "pcbs_indicator" and d.args.get("indicator"):
+                self.evidence.statistics.add(str(d.args["indicator"]))
             if c.name == "search_documents":
                 r = self._search_documents(d.args)
             else:
@@ -405,7 +434,7 @@ class _Run:
                 self._remember(c.name, d.args, p)
                 if missing:                                         # the next question asks for the forecast again: it may be published by then
                     self.ctx["rain_mode"], self.ctx["scenario_mm"] = "forecast", None
-                tell(c.name, compose.for_model(p, self.passages if c.name == "search_documents" else None, self.queries)
+                tell(c.name, compose.for_model(p, self.passages if c.name == "search_documents" else None, self.queries, self.question)
                      + (prompt.NO_RAIN if missing else ""))
                 if c.name == "search_places" and self.statistic and self.turn.unconfirmed:
                     self._statistic_instead(d.args.get("query"), chat)
@@ -422,6 +451,8 @@ class _Run:
                 continue
             if code == "invalid_input":
                 self.rejections += 1
+            if code == "incompatible_geography":
+                chat[-1]["content"] += self._published_here(p)
             if missing and p is not missing:                        # the repeated call has its own answer, e.g. no school within this distance
                 self.errors.insert(0, {"tool": c.name, "code": code, "text": _error_text(p), "details": _short(p["error"].get("details"))})
                 continue
@@ -528,6 +559,71 @@ class _Run:
             collect(self.evidence, p)
             self._remember("pcbs_indicator", new, p)
             chat.append({"role": "tool", "tool_name": "pcbs_indicator", "content": compose.for_model(p)})
+
+    def _geography_asked(self, d: Decision) -> Decision:
+        """A PCBS statistic without its area: the only place the question names is used; none or several places are asked back."""
+        found: dict = {}
+        latin = [w for w in re.findall(r"[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)*", self.question) if w.split()[0] not in (*QUESTION_WORDS, "PCBS")]
+        for name in [*arabic.name_candidates(self.question), *latin]:
+            if any(name in f or f in name for f in found):
+                continue
+            s = (self.a.tools.call("search_places", {"query": name}).payload or {}).get("simple") or {}
+            if any(r.get("kind") != "school" for r in (s.get("results") or [])[:s.get("n_exact") or 0]):
+                found[name] = compose.place_label((s.get("results") or [{}])[0])
+        if not found and arabic.mentions(self.question, *FOLLOW_UP) and (last := (self.ctx.get("last_args") or {}).get("geography")):
+            found[last] = last                                          # "and how many pupils?" after a statistic of one place
+        if len(found) == 1:
+            name = next(iter(found))
+            d.args["geography"] = name
+            d.repairs.append(f"geography: '{name}' is the only place in the question")
+            self.assists.append("geography_from_the_question")
+            return d
+        return Decision("clarify", reason="needs_geography", options=list(found)[:4], repairs=d.repairs,
+                        message="لأي منطقة تريد هذه الإحصائية؟ اذكر اسم محافظة أو تجمع سكاني واحد.")
+
+    def _published_here(self, failed: dict) -> str:
+        """PCBS does not publish this statistic for this kind of area: say what it does publish there, so that the rest is not called missing."""
+        place = ((failed.get("error") or {}).get("details") or {}).get("geography") or {}
+        if not place.get("level"):
+            return ""
+        rows = (((self.a.tools.call("pcbs_indicator", {}).payload or {}).get("simple")) or {}).get("indicators") or []
+        here = [x for x in rows if place["level"] in (x.get("published_levels") or [])]
+        self.calls += 1
+        self._log("pcbs_indicator", {}, "ok" if rows else "failed", f"{len(here)} indicators for the level {place['level']}", 0, None)
+        if not here:
+            return ""
+        text = (f"\nNOTE: for {place.get('name_ar')} (level {place['level']}) PCBS publishes these indicators: " + ", ".join(x["indicator"] for x in here)
+                + ". If the question asks for one of them, call it now.")
+        if place["level"] == "locality" and arabic.mentions(self.question, r"مدرس", r"مدارس", r"school") and (own := self._schools_of_locality(place)):
+            text += f" OUR list of schools (Ministry of Education 2015, not PCBS) has {own} schools in {place.get('name_ar')}; say that this is our list."
+        return text
+
+    def _schools_of_locality(self, place: dict) -> int | None:
+        """PCBS has no school count per locality, the project's own school list has one: the same aggregate tool, reduced to this locality."""
+        args = {"group_by": "locality", "rain_mode": "none"}
+        r = self.a.tools.call("aggregate", args)
+        self.calls += 1
+        self._log("aggregate", args, _status(r), _summary(r), r.ms, None)
+        self.trace[-1]["repairs"] = ["PCBS publishes no school count for a locality; the agent took it from the project's school list"]
+        p = r.payload or {}
+        groups = [g for g in (p.get("simple") or {}).get("groups") or [] if str(g.get("group")) == str(place.get("code"))] if p.get("ok") else []
+        if not groups:
+            return None
+        p = {**p, "simple": {**p["simple"], "groups": groups, "n_groups": 1, "scope_ar": "قائمة مدارس المشروع (وزارة التربية 2015، محافظة نابلس)"}}
+        self.payloads.append(p)
+        collect(self.evidence, p)
+        self.assists.append("schools_of_the_locality_from_our_list")
+        return groups[0]["n_schools"]
+
+    def _sources_listed(self) -> list[str]:
+        """The sources of the project's data with the exact names of the catalogue: code writes them, so no name or number of a source is retold."""
+        ids = next(([x.get("id") for x in (p.get("simple") or {}).get("layers") or []] for p in self.payloads if p.get("tool") == "list_layers"), [])
+        lines = []
+        for i in ids:
+            x = ((self.a.tools.call("describe_layer", {"layer_id": i}).payload or {}).get("simple") or {}).get("layer") or {}
+            if x.get("source") and not re.match(r"(?:derived|src/|Q = )", str(x["source"]), re.I):      # computed by the project itself
+                lines.append(f"- {x.get('name_ar') or x.get('name_en')}: {x['source']}")
+        return lines
 
     def _point_instead(self, tool: str, args: dict, chat: list[dict]) -> None:
         """"What happens in the village X if it rains": the model took an area tool, which needs a distance nobody asked about."""
@@ -640,14 +736,17 @@ class _Run:
         if q.get("radius_m") or area.get("radius_m"):
             ctx["radius_m"] = q.get("radius_m") or area.get("radius_m")
         if isinstance(s.get("schools"), list) and s["schools"]:      # area tools use the same key for a summary
-            rows = [compose.school_row(x) for x in s["schools"][:10]]
-            ctx["schools"] = [f"{r['school_id']} {r['name'] or ''}".strip() for r in rows]
-            state.remember_places(ctx, [(r["school_id"], r["name"]) for r in rows])
+            rows = [compose.school_row(x) for x in s["schools"]]
+            state.remember_list(ctx, [(r["school_id"], r["name"]) for r in rows])
+            state.remember_places(ctx, [(r["school_id"], r["name"]) for r in rows[:10]])
         elif s.get("school_id"):
             state.remember_places(ctx, [(s["school_id"], s.get("name_ar") or s.get("name_en"))])
         if tool == "search_places":
             self.turn.unconfirmed = list(s.get("results") or []) if s.get("resolution") in ("ambiguous", "needs_confirmation") else []
-            state.remember_places(ctx, [(r.get("place_id"), compose.place_label(r)) for r in (s.get("results") or [])[:6]])
+            found = [(r.get("place_id"), compose.place_label(r)) for r in (s.get("results") or [])[:6]]
+            state.remember_places(ctx, found)
+            if len(found) > 1:
+                state.remember_list(ctx, found)
         rain = s.get("rain_source") or {}
         if rain.get("mode") == "scenario":
             ctx["rain_mode"], ctx["scenario_mm"], ctx["forecast_date"] = "scenario", rain.get("rain_mm"), None
@@ -674,6 +773,7 @@ class _Run:
         self.ctx["pending"] = {"kind": "place", **pending,
                                "options": {l: c.get("place_id") or c.get("geography_code") or c.get("code") for l, c in labels[:10]}}
         state.remember_places(self.ctx, [(c.get("place_id"), l) for l, c in labels[:10]])
+        state.remember_list(self.ctx, [(c.get("place_id") or c.get("geography_code") or c.get("code"), l) for l, c in labels[:10]])
         text = e["message_ar"]
         if len(labels) > 4:
             text += " ومن الأماكن الأخرى: " + "؛ ".join(l for l, _ in labels[4:8]) + "."
@@ -715,6 +815,8 @@ class _Run:
         short = len(reply.split()) <= 6
         if kind == "place":
             pick = (p.get("options") or {}).get(reply.strip())
+            if not pick and short and len(at := arabic.positions(reply)) == 1 and (item := state.listed_item(self.ctx, at[0])) and item[0] in p["options"].values():
+                pick, reply = item                                   # "the second one" instead of a button
             if not pick:
                 return None
             for key in ("location", "area", "school", "geography"):
@@ -773,9 +875,16 @@ class _Run:
         fixed, replaced = self._sensitive(data, no_tool), ""
         if fixed:                                                   # flood, safety, probability, arriving water, closing: the answer is built by code
             self.assists.append("fixed_answer")
-            own = [s for s in split_sentences(kept) if not (re.search(r"\[\d{1,2}\]", s) and self.passages) and not (no_tool and _only_asks(s))]
+            mixed = bool(data) and safeguard.other_parts(self.question)      # the other part keeps its checked results: sentences with a number
+            own = [s for s in split_sentences(kept) if not (re.search(r"\[\d{1,2}\]", s) and self.passages) and not (no_tool and _only_asks(s))
+                   and not (mixed and re.search(r"\d", re.sub(r"\[\d+\]|NBL-\d+|^\s*\d+[.)]", "", arabic.digits(s))) and not safeguard.unsupported(s))]
             replaced, kept = " ".join(own), "\n".join(s for s in split_sentences(kept) if s not in own)
             facts = safeguard.result_lines([p for p in main if p.get("tool") != "search_documents"])
+        listed = self._sources_listed() if not fixed and safeguard.asks_sources(self.question) else []
+        if listed:
+            self.assists.append("sources_listed_by_code")
+            replaced, facts = kept, [x for p in main if p.get("tool") not in ("list_layers", "describe_layer") for x in compose.headline(p)]
+            kept = "\n".join(s for s in split_sentences(kept) if re.search(r"\[\d{1,2}\]", s) and self.passages)
         codes = {x.removeprefix("forbidden claim: ") for r in removed for x in r["problems"]}
         meaning = [t for t, wanted in ((RUNOFF_MEANING, safeguard.asks_runoff_meaning(self.question) or "water_from_soil" in codes),
                                        (RUNOFF_EQUATION, safeguard.asks_equation(self.question) or "own_formula" in codes)) if wanted]
@@ -792,6 +901,8 @@ class _Run:
             parts.append(NOT_THE_ANSWER[direct])
         if kept and (data or has_cite or nothing or not self.passages):
             parts.append(kept)
+        if listed:
+            parts.insert(0, SOURCES_TITLE + "\n\n" + "\n".join(listed))
         parts = meaning + parts                                     # the definition and the equation are the project's own, with their source
         note = safeguard.lead(fixed) if fixed else self._own_sentence(kept, removed, data)
         if fixed:
@@ -805,9 +916,11 @@ class _Run:
         if quotes and has_cite:
             parts.append(QUOTES_TITLE + "\n" + "\n".join(f"- [{n}] «{q}»" for n, q in sorted(quotes.items())))
         lost = [r for r in removed if r["problems"] != [NO_FORECAST_CLAIM]]         # what those say is written by code anyway
-        if data and facts and (fixed or not kept or lost or not has_number):
+        no_area = (arabic.mentions(self.question, r"مساح", r"\barea\b") and any(p.get("tool") == "area_by_class" for p in data)
+                   and not re.search(r"كم\s*(?:²|2|مربع)|دونم|هكتار|كيلومتر\w*\s+مربع", kept))       # asked for areas, answered with percentages only
+        if data and facts and (fixed or not kept or lost or not has_number or no_area):
             fallback = "facts_added"
-            parts.append(FACTS_TITLE + "\n\n" + _lines(facts))
+            parts.append(FACTS_TITLE + "\n\n" + compose.with_hectares(_lines(facts), self.question))
         if self.passages and not has_cite and not nothing and not meaning and not fixed:
             fallback = "quotes_added"
             quotes = [f"[{n}] {documents.snippet(p.get('passage'), self.queries, 350)}"
@@ -817,6 +930,10 @@ class _Run:
             parts = [safeguard.lead(fixed)] if fixed else []                                              # the exact message, not a paraphrase
         if self.evidence.no_rain and arabic.mentions(self.question, *SAFETY_WORDS) and NOT_A_PROMISE not in " ".join(parts):
             parts.append(NOT_A_PROMISE)                             # "is it safe?" is never left open because a forecast is missing
+        if (gap := compose.missing_fhi(data)) and gap not in " ".join(parts):
+            parts.append(gap)                                       # a place without FHI data: always said by code, never left to the model
+        if note := compose.schools_outside_list(data):
+            parts.append(note)                                      # otherwise "farther than 500 m of a school" would be wrong outside Nablus
         for e in self.errors:
             if e["text"] and e["text"] not in " ".join(parts):
                 parts.append(e["text"])
@@ -844,7 +961,7 @@ class _Run:
         found = safeguard.topics(self.question, before[-1] if before else "")
         if no_tool and self.route == "outside_project" and not arabic.mentions(self.question, *PROJECT_WORDS):
             return []
-        return found if data or self.errors or no_tool or "closure" in found else []
+        return found if data or self.errors or no_tool or {"closure", "safety"} & set(found) else []
 
     def _own_sentence(self, kept: str, removed: list, data: list) -> str | None:
         """The project's fixed sentence, when a claim about depth or safety was removed or the user asks whether runoff is a water level."""
