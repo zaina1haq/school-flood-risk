@@ -10,7 +10,7 @@ Natural Earth is public domain. Download the two land files first, for example:
   https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson
   https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_land.geojson
 Usage:
-  python scripts/build_web_globe.py --ne110 ne_110m_land.geojson --ne50 ne_50m_land.geojson
+  python web/build_globe.py --ne110 ne_110m_land.geojson --ne50 ne_50m_land.geojson
 """
 from __future__ import annotations
 

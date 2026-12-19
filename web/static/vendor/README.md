@@ -7,5 +7,5 @@
 | ../fonts/geist-*.woff2 | Geist, Geist Mono (Fontsource) | 5.3.1 | SIL OFL 1.1 (../fonts/Geist-OFL.txt) |
 | ../fonts/ibm-plex-sans-arabic-*.woff2 | IBM Plex Sans Arabic (Fontsource) | 5.3.1 | SIL OFL 1.1 (../fonts/IBM-Plex-OFL.txt) |
 
-`../data/globe.json` (dots of the Earth for the opening) is built by `scripts/build_web_globe.py` from
+`../data/globe.json` (dots of the Earth for the opening) is built by `web/build_globe.py` from
 Natural Earth land (public domain) and the COD-AB boundaries already in the project.
