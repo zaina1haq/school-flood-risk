@@ -45,6 +45,8 @@ The address `127.0.0.1` keeps the interface on this computer. The sidebar also o
 
 Tests: `.venv\Scripts\python -m pytest -q`
 
+Website (optional, outside the freeze, not used for the evaluation): `.venv\Scripts\python -m web.server`, then open `http://127.0.0.1:8600`. See `docs/WEBSITE.md`.
+
 The data, the documents and the model are **not** in this repository. `docs/DATA_SOURCES.md` lists every source with its licence.
 
 ## Documentation
@@ -57,6 +59,7 @@ The data, the documents and the model are **not** in this repository. `docs/DATA
 | What is the method, and what are its limits? | `docs/SCIENCE_SUMMARY.md`, `docs/METHODOLOGY.md` |
 | Which requirement is met, and how was it checked? | `docs/REQUIREMENTS_TRACEABILITY.md`, section 0 |
 | How do the tools work? | `docs/MCP_TOOLS.md`, `docs/AGENT_ARCHITECTURE.md` |
+| How does the website work? | `docs/WEBSITE.md` |
 | What is left to do? | `docs/REMAINING_TASKS.md` |
 
 ## Credits
