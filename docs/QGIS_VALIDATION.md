@@ -8,6 +8,8 @@
 
 **Status: COMPLETE (13 Dec 2026, Zaina, QGIS 4.2.3).** All ★ sections 0–9 pass. Project: `tests/acceptance/qgis_reference.qgz` (27 layers, relative paths, no temporary layers). Evidence: 7 screenshots in `docs/figures/qgis_validation/`. Review of 13 Dec: the sampled school values were compared with a direct Python read of the same rasters (323 schools × 5 rasters, zero difference) and with Basmala's screening table (same classes and Q80).
 
+**Addition of 18 Dec 2026:** manual check of the acceptance references Q09 and Q16, section 10.
+
 **Which forecast to load**
 
 - **Reference run for the checks:** ECMWF IFS run 11 Dec 06:00 UTC, forecast for **12 Dec**. This is now an **ARCHIVED example**, chosen because it has real rain (0–4 mm), so the nearest-point patches are visible. Validation checks the _method_, so an archived reference is correct, as long as it is labelled archived.
@@ -220,3 +222,56 @@ _Data note (U6):_ the `name_ar` field holds English text for 229 of the 323 scho
 - Nablus area: 604.999 vs 605.017 km² (how QGIS measures area, §7).
 
 None changes a result. Validation complete: Step 8.1 can start.
+
+---
+
+## 10. Manual check of the references Q09 and Q16 (18 December 2026)
+
+**Done by hand by Zaina** in QGIS 4.2.3, EPSG:28191, from the original files. The steps and the expected values were prepared beforehand. **Result: both confirmed.** No reference value and no definition was changed.
+
+**Q16: cells in a drawn area, partly without FHI**
+
+| Quantity | Observed | Reference |
+| --- | --- | --- |
+| Raster cell centres in the area | 1,574 | 1,574 |
+| with an FHI value | 1,073 (68.17 %, 10.73 km²) | 1,073 |
+| NoData | 501 (5.01 km²) | 501 |
+| centres inside the area, within 2 m of its edge | 14 | 14 |
+
+**Q09: area within and beyond 500 m of a school**
+
+| Distance measured from | Within | Beyond |
+| --- | --- | --- |
+| centre of the school's 100 m cell (**approved rule**) | 621 cells, 6.21 km² | 17 cells, 0.17 km² |
+| original school point (sensitivity) | 625 cells, 6.25 km² | 13 cells, 0.13 km² |
+
+All 638 cells of the area have an FHI value; 323 schools were used.
+
+**Uncertainty that stays**
+
+- Q09: the two rules differ by 4 of 638 cells. Six cells lie exactly 500 m from the centre of a school's cell and count as "within". An answer must name the rule.
+- Q16: the 14 cells near the edge could be counted differently by another program or another coordinate conversion (0.9 % of 1,574).
+
+**One mistake, found and corrected:** the first comparison with the original school points gave 620, because the layer already reduced to 621 cells was used as input. With all 638 cells the result is 625.
+
+**Tools:** Reproject layer, Generate points (pixel centroids) inside polygons, Sample raster values, Polygons to lines, Geometry by expression, Extract within distance.
+
+**Evidence:** `Sayl_Validation.gpkg` (local, not in Git; SHA-256 `3db23c858f17ff202720954d5684984aca122d457712a7e7e4f708587061331e`). Zaina also keeps screenshots and the QGIS processing logs.
+
+| Layer | Features |
+| --- | --- |
+| `Q07_28191` (the area used for Q09) | 1 |
+| `Q09_Centroids` | 638 |
+| `Q09_Sampled` | 638, all with FHI |
+| `Q09_Within500_CellCenters` | 621 |
+| `Q09_Within500_OriginalSchools` | 625 |
+| `Q16_28191` | 1 |
+| `Q16_Boundary` | 1 |
+| `Q16_Centroids` | 1,574 |
+| `Q16_Sampled` | 1,574, of which 1,073 with FHI |
+| `Q16_Edge_2m` | 14 |
+| `Schools_Cell_Centers` | 323 |
+
+The file also holds `layer_styles`, a QGIS table with the display styles.
+
+**Check of the saved file (Python, 18 December, on a copy):** 11 layers, all in EPSG:28191, with the counts above. The areas, cell centres, FHI values, NoData cells, school cell centres and selected points equal a recalculation from the original files. QGIS and Python both use PROJ and GEOS, so the coordinate conversion itself is not checked independently.

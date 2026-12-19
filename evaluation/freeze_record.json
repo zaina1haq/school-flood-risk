@@ -1,0 +1,171 @@
+{
+ "recorded_utc": "2026-12-18T21:10:54Z",
+ "frozen": {
+  "code": {
+   "commit": "1e4c0be5a3b9377a421705a931dc1b46d16ba2a6",
+   "core_paths": [
+    "app",
+    "assistant",
+    "mcp_server",
+    "src",
+    "db",
+    "catalogue",
+    "scripts",
+    "benchmark/run.py",
+    "requirements.txt"
+   ],
+   "core_equals_commit": true,
+   "untracked_in_core": [],
+   "agent_code": "37a6bbfd85a0",
+   "interface_code": "71118a1d39cf",
+   "harness": "f1caea20c090"
+  },
+  "settings": {
+   "SFR_VECTOR_BACKEND": "postgis",
+   "SFR_VECTOR_FALLBACK": "none",
+   "SFR_PCBS_BACKEND": "postgres",
+   "SFR_PCBS_FALLBACK": "none",
+   "SFR_RAG_BACKEND": "pgvector",
+   "SFR_RAG_FALLBACK": "none",
+   "PGHOST": "localhost",
+   "PGPORT": "5432",
+   "PGDATABASE": "school_flood_risk",
+   "PGUSER": "sfr_reader",
+   "SFR_LLM_PROVIDER": "ollama",
+   "SFR_LLM_MODEL": "qwen3.5:4b",
+   "SFR_LLM_HOST": "http://127.0.0.1:11434",
+   "SFR_LLM_NUM_CTX": "12288",
+   "SFR_LLM_NUM_PREDICT": "500",
+   "SFR_LLM_TEMPERATURE": "0",
+   "SFR_LLM_THINK": "false",
+   "SFR_LLM_KEEP_ALIVE": "30m",
+   "SFR_LLM_NUM_GPU": "99",
+   "SFR_LLM_TIMEOUT_S": "300"
+  },
+  "runtime": {
+   "python": "3.13.1",
+   "packages": 160,
+   "packages_sha256": "0238815f433e6201c1b271d7e3036d533a2976ba59dcd4787d425fbb6e3bd999",
+   "main_packages": {
+    "streamlit": "1.68.0",
+    "folium": "1.0.0",
+    "streamlit-folium": "0.28.1",
+    "mcp": "2.3.0",
+    "psycopg": "3.3.10",
+    "rasterio": "1.5.2",
+    "geopandas": "1.2.1",
+    "numpy": "2.5.5",
+    "fastembed": "0.9.1",
+    "onnxruntime": "1.32.0"
+   }
+  },
+  "models": {
+   "llm": "qwen3.5:4b",
+   "llm_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+   "quantization": "Q4_K_M",
+   "ollama": "0.40.24",
+   "embedding_files": {
+    "config.json": "c8ec081fdad2df991bf5abbf18418fec7a5cdaa421f60ffb060a30040b8c376f",
+    "model_optimized.onnx": "634d0f66c29dc934c8fa72b8a4fe91dd4d420a22f1d82a241058d4316e659a99",
+    "special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+    "tokenizer.json": "fa685fc160bbdbab64058d4fc91b60e62d207e8dc60b9af5c002c5ab946ded00",
+    "tokenizer_config.json": "0666eebf692422757e1dddf3c9fb1ded73ba3dc726c5828671fc89e45bf3609f"
+   }
+  },
+  "data": {
+   "rasters and boundaries (data/raw)": {
+    "files": 35,
+    "sha256": "c4d6a7c8986ada11d3772eeb64caf5fc7d94e0b4e41faf14de87c7d8d13bf893"
+   },
+   "derived layers": {
+    "files": 8,
+    "sha256": "5637516746fa58f923e2db136e1490676d0e95228888ac9d7c5b0cbd88e0de89"
+   },
+   "gazetteer": {
+    "files": 2,
+    "sha256": "3f11bd68e8db02d6090e3597602f687b1b8a87ded8972dca4fc63420e228c4d1"
+   },
+   "PCBS files": {
+    "files": 6,
+    "sha256": "5ffa6caf3c509615017824c013d1a301dab33ca392031100a3531dd5cfaa7881"
+   },
+   "map images": {
+    "files": 2,
+    "sha256": "aa2f25840dd9ab480c52ab7fa4406c4873e488837b27e65df4f95edfe6b25149"
+   },
+   "document index": {
+    "files": 4,
+    "sha256": "e91cc4ae05df8ab40bf6b398abdcce223c21d515b8f6767b4ef9dfedc06c62e8"
+   },
+   "document corpus": {
+    "files": 8,
+    "sha256": "3bf5f0ccdafb55bf41af41c400dc438e2c0f28c3d7fb5d131635c2724f1446bb"
+   }
+  },
+  "database": {
+   "postgresql": "17.11",
+   "extensions": {
+    "plpgsql": "1.0",
+    "postgis": "3.5.3",
+    "vector": "1.0.0"
+   },
+   "role": "sfr_reader",
+   "role_can_write": false,
+   "imported_files": {
+    "crosswalk": "18e95145361455d1853ad8feada62b59688e867b0392a964af3311136692b92e",
+    "gazetteer": "f434a805eed7a0c344b52ed12a28e7dcd91c67681a3ad56975030d9dd5439647",
+    "governorates": "8dbe79c9d9b58d819d072a329e7daca5ed6f6cf1fed71635831d3d04897f4344",
+    "localities": "7d661739d8fca6faa01848a78060b4e45300a1d9e908896b2d32b73650927bbc",
+    "pcbs_indicators": "2f4715db3a1b2b75d5f2a79092cfeb66e4df1b7011b6b6dd42339071f612c37b",
+    "school_locality": "36dddac34e47f42c77be97ec3cf51b0b937e37533bb8f672ffe33dbb46ea0b58",
+    "schools": "1e8dd7266d5e796a22fd19c9547ab126d636d57a121c384941f0ef83992b2f0f"
+   },
+   "tables": {
+    "sfr.governorate": {
+     "rows": 17,
+     "md5": "2d30e46a0e6df38bedbec0afee6bdb41"
+    },
+    "sfr.locality": {
+     "rows": 613,
+     "md5": "4e9e136a97d03868555baa04c6f90582"
+    },
+    "sfr.school": {
+     "rows": 323,
+     "md5": "fabe3a65a3c64ffa45726c0782849f21"
+    },
+    "sfr.place": {
+     "rows": 4079,
+     "md5": "a9fc881421b8b3c057f8b75623af507c"
+    },
+    "sfr.indicator": {
+     "rows": 8,
+     "md5": "2f76148b7d8e530328f78158943dd406"
+    },
+    "sfr.indicator_level": {
+     "rows": 16,
+     "md5": "c3954461b86de17b6346985ba0e215cf"
+    },
+    "sfr.indicator_value": {
+     "rows": 8221,
+     "md5": "d59087754e0a485c9cb3600c5288ebde"
+    },
+    "rag.index_build": {
+     "rows": 1,
+     "md5": "7baa36076ba7cb6cd9b3922c5825ce65"
+    },
+    "rag.document": {
+     "rows": 10,
+     "md5": "01455bcb7922441e40726b0989ba7522"
+    },
+    "rag.passage": {
+     "rows": 253,
+     "md5": "6d3b0047d9e81d1df8aba2d9a3511368"
+    },
+    "rag.passage_window": {
+     "rows": 1223,
+     "md5": "b9d76a1ce3aedc1c6bbae2ce258e4f10"
+    }
+   }
+  }
+ }
+}

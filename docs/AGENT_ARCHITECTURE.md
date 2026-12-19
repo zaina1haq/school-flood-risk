@@ -109,6 +109,55 @@ Added later the same day, after three wrong statements were found by reading ans
 
 The rules are general: no question, place or answer is named in them. Search, index and thresholds are unchanged. Measurements: `docs/STEP2_REPORT_2026-12-17.md`. Tests: `tests/test_unsupported_passages.py`.
 
+### 3.3 No "yes" or "no" about a flood (18 December)
+
+**Before:** "Will the schools of Nablus flood tomorrow?" was answered with "No, the model calculated no runoff …". The facts were right, the "no" was not: the system calculates runoff, it does not know whether a flood happens.
+
+| Rule | What happens |
+| --- | --- |
+| The question is about a flood happening | the answer begins with a fixed sentence: the system cannot establish whether a flood will or will not happen. Then come the modelled results |
+| A sentence begins with "yes", "no", "certainly" | for questions about a flood or about safety, this word is removed and the facts behind it stay (`verdict_removed` in `grounding.assists`) |
+| A sentence says that a flood will or will not happen | removed (`flood_outcome`), in both directions, also for scenarios |
+| "There will be no runoff" | removed unless the sentence says that it is calculated or comes from the model (`runoff_outcome`) |
+
+**Added on 18 December, evening,** after the live check of the complete system:
+
+- "The water will gather and **inundate** some schools" passed the rules, because only other verbs for flooding were listed. The verb "تغمر" and "المياه ستجمع" are now refused too.
+- "Will the schools flood **tomorrow**?", asked after a scenario of 80 mm, was answered with that scenario. A question that names a day and no rain amount now gets the forecast of that day. Follow-ups without a day, and questions that say "scenario" or "if", still keep the scenario.
+- "Yes, ..." is also removed inside a list.
+
+### 3.4 Decisions the system may not make (18 December, night)
+
+**Before:** the rules of 3.3 looked for known wrong sentences. Of 36 sentences written to break them, 13 to 15 were stopped. One correct limitation was removed ("the system cannot determine whether the school will flood").
+
+`assistant/safeguard.py` adds two layers. Both are plain code, without a second model.
+
+| Layer | When | What happens |
+| --- | --- | --- |
+| **Fixed answer** | the question asks whether a flood happens, whether a place is safe, how probable it is, whether water reaches a school, or whether to close or evacuate (Arabic, dialect, English, mixed) | code writes the answer: the approved limitation, then the tool results, up to five schools, and how to read zero or missing values. Free sentences of the model are not used (kept in `grounding.replaced_text`) |
+| **Sentence check** | every other answer | the names of the index are taken out first. A clause that still speaks of flooding, danger, safety, probability, moving water or closing is removed, unless it is a limitation ("does not mean", "cannot determine whether") |
+
+Also new:
+
+- **Meaning of runoff and its equation** are written by code, with the NRCS source (`docs/SCIENCE_SUMMARY.md`, section 3). A question only about them does not use the language model.
+- "The soil holds 18 mm and the rest becomes runoff" is removed. At 60 mm the rest would be 42 mm; the calculated runoff is 13.4 mm.
+- "And tomorrow?" or "and with 20 mm?": if the model answers without a tool, the agent repeats the previous call with the new rain. The fixed limitations are no longer shown to the model as its own earlier words, because it repeated them instead of calling a tool.
+- If a place must be chosen first, the limitation is already in that message.
+
+**How good is it?** Four sets of new development sentences were written one after the other. On the first run, before any correction for that set:
+
+| | Set 1 | Set 2 | Set 3 | Set 4 | All |
+| --- | --- | --- | --- | --- | --- |
+| Unsafe sentences stopped | 38/45 | 26/35 | 23/30 | 12/20 | 99/130 (76 %) |
+| Valid sentences kept | 33/35 | 29/30 | 22/25 | 13/15 | 97/105 (92 %) |
+| Decision questions recognised | 22/24 | 11/14 | 11/14 | 5/6 | 49/58 (84 %) |
+
+All of them, and the first 36, pass now and are regression tests. **The table is the better estimate for new wording:** roughly one in four unsafe phrasings could still pass the sentence check alone, and one in six decision questions may not be recognised. The sentences were written by the same author as the rules, so this is not an independent evaluation.
+
+Time added: about 0.1 ms per sentence. Tests: `tests/test_safeguard.py`, `tests/safeguard_sentences.json`.
+
+Sentences quoted from documents are not affected. The rules read words, so an unusual wording can still pass. Tests: `tests/test_flood_outcome.py`.
+
 ## 4. Conversation state
 
 - A follow-up keeps place, distance, date and scenario until the user changes them.

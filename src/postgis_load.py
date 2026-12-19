@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -167,9 +168,9 @@ def problems(tables: dict) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------------ database
-def _copy(cur, name: str, t: pd.DataFrame) -> None:
+def _copy(cur, name: str, t: pd.DataFrame, schema: str = "sfr") -> None:
     from psycopg import sql
-    q = sql.SQL("COPY sfr.{} ({}) FROM STDIN").format(sql.Identifier(name), sql.SQL(", ").join(map(sql.Identifier, t.columns)))
+    q = sql.SQL("COPY {}.{} ({}) FROM STDIN").format(sql.Identifier(schema), sql.Identifier(name), sql.SQL(", ").join(map(sql.Identifier, t.columns)))
     with cur.copy(q) as out:
         for row in t.itertuples(index=False, name=None):
             out.write_row(row)
@@ -204,6 +205,47 @@ def load_forecast_runs(conn) -> int:
         cur.execute("DELETE FROM sfr.forecast_run")
         _copy(cur, "forecast_run", t)
     return len(t)
+
+
+SYNC_OPTIONS = "-c statement_timeout=10000 -c lock_timeout=5000"
+
+
+def sync_forecast_runs(connect=None) -> dict:
+    """Bring sfr.forecast_run in line with the published bundles. Never raises; reads the files, writes only this table.
+
+    Called by scripts/refresh_forecast.py after the refresh has finished and released its lock. The table is information
+    only (the tools choose a forecast from the bundles), so a database that is off changes nothing about the forecast;
+    the next hourly call catches up. `status`: updated | unchanged | not_available | failed."""
+    try:
+        import psycopg
+    except ImportError:
+        return {"status": "not_available", "reason": "driver_not_installed"}
+    env = os.environ.get
+    try:
+        conn = (connect or psycopg.connect)(host=env("PGHOST", "localhost"), port=env("PGPORT", "5432"), dbname=env("PGDATABASE", "school_flood_risk"),
+                                            user="sfr_loader", connect_timeout=3, autocommit=True, application_name="sfr_forecast_sync", options=SYNC_OPTIONS)
+    except psycopg.Error:                                          # the driver's text may name the user and host
+        return {"status": "not_available", "reason": "no_connection"}
+    try:
+        with conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute("LOCK TABLE sfr.forecast_run IN SHARE ROW EXCLUSIVE MODE")       # first the lock, then the files: the last writer has the newest list
+            t = _clean(forecast_runs())
+            before = cur.execute("SELECT count(*) FROM sfr.forecast_run").fetchone()[0]
+            if not len(t) and before:
+                return {"status": "failed", "reason": "no_published_run_found", "runs": before}        # folder missing or unreadable: keep the list
+            cur.execute("DROP TABLE IF EXISTS pg_temp.new_run")
+            cur.execute("CREATE TEMP TABLE new_run (LIKE sfr.forecast_run) ON COMMIT DROP")
+            _copy(cur, "new_run", t, schema="pg_temp")
+            different = cur.execute("SELECT count(*) FROM ((TABLE new_run EXCEPT TABLE sfr.forecast_run) UNION ALL "
+                                    "(TABLE sfr.forecast_run EXCEPT TABLE new_run)) d").fetchone()[0]
+            if different:
+                cur.execute("DELETE FROM sfr.forecast_run")
+                cur.execute("INSERT INTO sfr.forecast_run SELECT * FROM new_run")
+            return {"status": "updated" if different else "unchanged", "runs": len(t), "runs_before": before}
+    except psycopg.errors.UndefinedTable:
+        return {"status": "not_available", "reason": "schema_missing"}
+    except Exception as exc:  # noqa: BLE001 (the transaction is rolled back: the old list stays)
+        return {"status": "failed", "reason": type(exc).__name__}
 
 
 def check(conn, tables: dict) -> list[dict]:

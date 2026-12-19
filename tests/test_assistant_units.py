@@ -124,6 +124,16 @@ def test_scenario_and_forecast_are_not_mixed(guard):
     assert call("شو وضع NBL-1145 لو نزل مطر كثير؟", {"rain_mode": "scenario", "scenario_mm": 50}).reason == "needs_rain"
 
 
+def test_a_named_day_after_a_scenario_means_the_forecast_of_that_day(guard):
+    ctx = {"rain_mode": "scenario", "scenario_mm": 80}
+    area = {"area": {"type": "name", "name": "محافظة نابلس"}, "rain_mode": "scenario", "scenario_mm": 80}
+    for q in ("هل رح تغرق مدارس محافظة نابلس بكرا؟", "وبكرا في محافظة نابلس؟"):
+        assert guard.check("runoff_scenario", area, turn(q, ctx)).reason == "scenario_not_asked"
+    for q in ("نفس السيناريو لمحافظة نابلس بكرا", "ولو نزل 80 ملم بكرا في محافظة نابلس؟", "ومحافظة نابلس؟"):
+        d = guard.check("runoff_scenario", area, turn(q, ctx))
+        assert d.action == "call" and d.args["scenario_mm"] == 80, (q, d)
+
+
 def test_a_follow_up_keeps_the_scenario_until_the_user_changes_it(guard):
     ctx = {"rain_mode": "scenario", "scenario_mm": 60, "places": {"NBL-1145": "x"}}
     keep = guard.check("school_profile", {"school": "NBL-1145"}, turn("طيب والمدرسة NBL-1145؟", ctx))

@@ -18,6 +18,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
+from assistant import safeguard
 from assistant.arabic import digits, month_dates, plain
 
 CLASS_AR = {"very low": "منخفضه جدا", "low": "منخفضه", "medium": "متوسطه", "high": "مرتفعه", "very high": "مرتفعه جدا"}
@@ -198,11 +199,46 @@ _FORBIDDEN = [
     ("no_flood", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا)\s+(?:يحدث|تحدث|يكون هناك|تتعرض|يتعرض)\s+(?:\w+\s+){0,2}(?:فيضان|للفيضان|لفيضان)")),
     ("will_flood", re.compile(r"(?<!\w)(?:و|ف)?(?:سوف\s+|س)(?:يحدث|تغرق|يغرق|تتعرض|يفيض)\w*\s*(?:\w+\s+){0,2}(?:فيضان|للفيضان|للغرق)?")),
     ("probability", re.compile(r"(?:احتمال\w*|فرصه)\s+(?:\w+\s+){0,3}\d")),
-    ("water_path", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا|سوف|س)\s*(?:ت|ي)تجمع|(?<!\w)(?:ب|ل)?(?:ال)?تجمع\s+(?:ال)?(?:ماء|مياه|المي)(?!\w)")),
+    ("water_path", re.compile(r"(?<!\w)(?:و|ف)?(?:لن|لا|سوف|س)\s*(?:ت|ي)تجمع|(?<!\w)(?:ب|ل)?(?:ال)?تجمع\s+(?:ال)?(?:ماء|مياه|المي)(?!\w)"
+                              r"|(?:ماء|مياه|المي)\s+(?:سوف\s+|رح\s+|راح\s+|س|ب)?(?:ت|ي)ت?جمع")),
     ("at_risk", re.compile(r"(?<!\w)(?:معرض|معرضه|عرضه)\s+(?:لل|ل)?(?:خطر|مخاطر|خطوره)|(?<!\w)في\s+خطر(?!\w)")),
     ("danger", re.compile(r"(?:عاليه|شديده|مرتفعه|عالي|مرتفع)\s+(?:جدا\s+)?(?:ال)?خطوره")),
     ("depth", re.compile(r"(?:عمق|ارتفاع|منسوب)\s+(?:ال)?(?:مياه|ماء|فيضان|غمر)")),
 ]
+# Whether a flood happens is never a result of the tools: neither "will" nor "will not" may be said of a place or a day.
+_FLOODS = r"(?:(?:ت|ي|بت|بي|ست|سي|حت|حي)(?:غرق|ن?غمر|فيض)\w*|غرقان\w*)"
+_FLOOD_EVENT = (r"(?:حدوث|حصول|وقوع|يوجد|توجد|هناك|(?:س|ب|ح)?(?:ي|ت)(?:حدث|حصل|صير|كون|قع|شهد|واجه)\w*|(?:ي|ت|م)توقع\w*|رح|راح|ممكن|هل)\s+"
+                r"(?:(?!(?:ال|ب|ل|لل)?(?:مؤشر|قابلي|فئ|خريط|بيانات|نموذج)|خطر\s+ال)\w+\s+){0,2}(?:ال|لل)?(?:فيضان\w*|سيول|طوفان|غرق)(?!\w)|فيه?\s+(?:(?!قابلي|فئ|مؤشر)\w+\s+)?(?:فيضان\w*|سيول|طوفان)(?!\w)")
+_NO_RUNOFF = re.compile(r"(?<!\w)(?:و|ف)?(?:لن|(?:ما|مش)\s+(?:رح|راح|ح))\s+(?:ي|ت)\w+\s+(?:\w+\s+){0,2}(?:ال)?جريان")      # "there will be no runoff": it is calculated, not known
+_OUTCOME = re.compile(rf"(?<!\w)(?:و|ف)?(?:{_FLOODS}|{_FLOOD_EVENT})")
+_OPEN = re.compile(r"(?:(?:لا|ليس|ليست|لن|ما)\s+(?:\w+\s+)?(?:يعني|تعني|يضمن|تضمن|ضمان\w*|يمكن\w*|(?:ي|ت|ن)ستطيع|(?:ي|ت)ثبت|(?:ي|ت|ن)حدد|(?:ي|ت)نفي|دليل\w*|(?:ي|ت)تنبا|تنبؤ\w*|توقع\w*)"
+                   r"|(?<!\w)(?:ان كان\w*|اذا كان\w*|ما اذا|قد|ربما)(?!\w)|قابلي|عرضه|مؤشر)")
+_VERDICT = re.compile(r"^\s*(?:\*\*)?\s*(?:لا|نعم|اجل|كلا|ايوه?|اه|ابدا|اكيد|طبعا|بالتاكيد|بالطبع|مش متوقع|غير متوقع)(?:\s+(?:ابدا|طبعا|اكيد))?\s*(?:\*\*)?\s*(?:[،,.؛:!\-–—]+\s*(?:\*\*)?\s*|$)")
+
+
+def asks_outcome(question: str) -> bool:
+    """Does the user ask whether a flood happens ("will the schools flood tomorrow?"), not what the index or a term means?"""
+    return bool(_OUTCOME.search(plain(question)))
+
+
+def drop_verdict(text: str) -> tuple[str, bool]:
+    """Without a "no, ..." or "yes, ..." at the start of a sentence: the facts behind it stay, the verdict goes."""
+    out, dropped = [], False
+    for line in text.splitlines():
+        sentences = []
+        for x in split_sentences(line):
+            bullet = m[0] if (m := re.match(r"\s*(?:\d{1,2}[.)\-]|[-•*])\s+", x)) else ""      # "- yes, ..." in a list
+            x = x[len(bullet):]
+            at = [(plain(c), i) for i, c in enumerate(x)]
+            at = [(c, i) for c, i in at if len(c) == 1]                 # letters without their marks, and where each one stands
+            if m := _VERDICT.match("".join(c for c, _ in at)):
+                dropped, x = True, x[at[m.end()][1] if m.end() < len(at) else len(x):].strip()
+            if x:
+                sentences.append(bullet + x)
+        out.append(" ".join(sentences))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip(), dropped
+
+
 _INTERNAL = re.compile(r"(?<![a-z_])[a-z]+_[a-z_]+(?![a-z_])")          # describe_layer, rain_mode, ...
 _NO_INFO = re.compile(r"(?<!\w)(?:و|ف)?(?:لا|ما)\s+(?:توجد|يوجد|تتوفر|يتوفر|في|املك|نملك|لدي|لدينا)\s+(?:\w+\s+){0,3}?(?:معلومات|وثائق|دراسات|نصائح|ارشادات)")
 NO_FORECAST_CLAIM = "speaks about rain or runoff, but no forecast is available"
@@ -274,6 +310,8 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
             continue
         for m in rx.finditer(s):
             before = s[max(0, m.start() - 30):m.start()]
+            if code in ("safety", "will_flood", "no_flood", "depth", "water_path", "at_risk") and safeguard.limited(s, m.end() if code == "depth" else m.start()):
+                continue                                                       # "cannot determine whether the school will flood"
             if code == "safety" and from_document and m[0].startswith("ال") and re.search(r"(?<!\w)(?:و|ب|ل)?ال\w+\s+$", before):
                 continue                                                       # "the safe design", an attribute and not a promise
             if code == "safety" and cites and re.search(r"(?:اماكن|مكان|مواقع|موقع|منطقه|مناطق|بشكل|بطريقه)\s*$", before):
@@ -287,6 +325,12 @@ def check_sentence(sentence: str, ev: Evidence, user_numbers: set = frozenset())
                 continue
             problems.append(f"forbidden claim: {code}")
             break
+    if not from_document and not any(p.startswith("forbidden claim") for p in problems) and (m := _OUTCOME.search(s)) and not (_OPEN.search(s[:m.end()]) or safeguard.limited(s, m.start())):
+        problems.append("forbidden claim: flood_outcome")
+    if not from_document and _NO_RUNOFF.search(s) and not re.search(r"(?:محسوب|نموذج)", s):
+        problems.append("forbidden claim: runoff_outcome")
+    if not from_document and not any(p.startswith("forbidden claim") for p in problems):
+        problems += [f"forbidden claim: {code}" for code in safeguard.unsupported(sentence)]       # refused unless it is a limitation
     if not ev.searched and _NO_INFO.search(s):
         problems.append("says that documents or information are missing, but no document search was made")
     if ev.no_rain and not ev.modes and not from_document and _RAIN_OR_RUNOFF.search(s) and not _CAUTION.search(s):

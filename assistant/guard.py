@@ -21,7 +21,7 @@ from datetime import timedelta
 
 import jsonschema
 
-from assistant import arabic
+from assistant import arabic, safeguard
 from assistant.state import SELECTION
 
 LOCATION_KEYS = {"lat", "lon", "x", "y", "place_id", "name"}
@@ -441,8 +441,9 @@ class Guard:
         if mode == "scenario":
             mm = args.get("scenario_mm")
             bare = {b for b in v.bare if b not in v.distances_m}
+            day_asked = v.dates and not asks_if and not arabic.mentions(q, "سيناريو", "افتراض")      # "... tomorrow?" after a scenario: the forecast of that day
             if mm is None or (float(mm) not in {float(x) for x in v.rain_mm | bare}
-                              and (ctx.get("scenario_mm") is None or float(mm) != float(ctx["scenario_mm"]))):
+                              and (day_asked or ctx.get("scenario_mm") is None or float(mm) != float(ctx["scenario_mm"]))):
                 if len(v.rain_mm) == 1:
                     args["scenario_mm"] = next(iter(v.rain_mm))
                     repairs.append(f"scenario_mm: {mm} replaced by the user's {args['scenario_mm']:g} mm")
@@ -464,7 +465,8 @@ class Guard:
                     "The user gives a hypothetical rain amount: use rain_mode='scenario' with scenario_mm."))
             repairs.append("scenario_mm removed (not used without rain_mode='scenario')")
         if mode == "none":                                           # rain that the user asked about is never left out silently
-            if not (v.dates or v.rain_mm) and (arabic.mentions(q, *WITHOUT_RAIN) or not arabic.mentions(q, *RAIN_WORDS)):
+            if not (v.dates or v.rain_mm) and (
+                    arabic.mentions(q, *WITHOUT_RAIN) or not (arabic.mentions(q, *RAIN_WORDS) or safeguard.topics(q))):
                 return None
             args.pop("rain_mode")
             repairs.append("rain_mode: 'none' replaced by the forecast (the user asks about rain or runoff)")

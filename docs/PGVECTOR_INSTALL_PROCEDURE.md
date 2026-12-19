@@ -1,13 +1,13 @@
 # Installing pgvector on PostgreSQL 17 (Windows): procedure
 
-**Written for:** Zaina and Basmala. **Status, 17 December 2026:** the package is checked and not installed; follow section 0. The sections after it are the earlier preparation.
+**Written for:** Zaina and Basmala. **Status, 18 December 2026:** installed, loaded and checked on both laptops. Section 0 is the procedure that was used. The sections after it are the earlier preparation.
 **Related:** `docs/PGVECTOR_PLAN.md` (why, and how the document search would use it). Where the two differ, this file is newer.
 
 > **Decided later on 17 December 2026 (Zaina):** pgvector **1.0.0**, with the build that Basmala made and tested. This replaces the recommendation of 0.8.7 below, which stays as a record.
 
 ## 0. Install the package received from Basmala (current procedure)
 
-**Status, 17 December 2026, evening:** checked, not installed. About 10 minutes, at the laptop. You need a Windows administrator prompt and the `postgres` password. PostgreSQL does not need a restart.
+**Status, 18 December 2026:** done on Zaina's laptop (results in 0.7). About 10 minutes, at the laptop. You need a Windows administrator prompt and the `postgres` password. PostgreSQL does not need a restart.
 
 ### 0.1 What was checked
 
@@ -23,11 +23,34 @@
 | This laptop | PostgreSQL 17.11, 64-bit, same compiler family; no older pgvector present |
 | Windows Defender | no threats found |
 
-**What this cannot show:** that the DLL was really compiled from this source. The list of checksums is inside the same archive, and the file is not signed. So compare the checksum of `vector.dll` with Basmala over another channel (a call or a message), read from **her** computer:
+**What this cannot show:** that the DLL was really compiled from this source. The list of checksums is inside the same archive, and the file is not signed. So the checksum of `vector.dll` was compared with the one Basmala read from the file installed on **her** computer:
 
 `b7893d5c05660957479181d6d538304db55036676550f505a1ec51c2916ab0fb`
 
-Her test of 1.0.0 on Windows is also not written in the repository; what is recorded there was run with pgvector 0.6.0 on Linux. Please ask her to add one line about it.
+**Result, 18 December: equal.** It shows that the file is the one she built and runs. It does not prove which source it was compiled from.
+
+#### Reported by Basmala, from her own laptop (18 December, 14:19)
+
+Zaina received these directly from her, separately from the archive. Basmala also recorded them on her branch (commit `2b01a49`, `docs/COORDINATION_BASMALA.md`, section 7). They were **not** run on Zaina's laptop.
+
+| Check on her laptop | Her result |
+| --- | --- |
+| SHA-256 of the installed `vector.dll` | the value above |
+| `SELECT version();` | PostgreSQL 17.11 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit |
+| pgvector version | 1.0.0 |
+| Cosine distance of `[1,2,3]` and `[1,2,4]` | 0.00853986601633272 |
+| Vectors loaded | 1,223, with 384 dimensions |
+| `load_rag_pgvector.py --check` | passed; same answers as the files for 79 of 79 questions |
+
+#### Checked on Zaina's laptop before the installation (18 December, 14:45)
+
+| Check | Result |
+| --- | --- |
+| Archive, `SHA256.txt` (45 files), `vector.dll` | unchanged, and the DLL equals Basmala's value |
+| DLL and server | both 64-bit; PostgreSQL 17.11 running |
+| Older pgvector | none |
+| Rights of `sfr_loader` | enough to create and fill the tables; nothing more is needed from `postgres` after 0.5 |
+| Backup of schema `sfr` | `school_flood_risk_before_pgvector_20261218T1445.dump` in `%LOCALAPPDATA%\school-flood-risk\backups`, with checksum; its contents were read back (323 schools, 8,221 PCBS values) |
 
 ### 0.2 Files and destinations
 
@@ -55,6 +78,7 @@ if ($bad) { "STOP, different: $bad" } else { "all files agree" }
 $src = "C:\Users\zaina\OneDrive\Desktop\school-flood-risk\data\external\pgvector-v1.0.0-pg17-x64"
 $pg  = "C:\Program Files\PostgreSQL\17"
 if (Test-Path "$pg\lib\vector.dll") { throw "pgvector is already there: stop" }
+if ((Get-FileHash "$src\vector.dll").Hash -ne "b7893d5c05660957479181d6d538304db55036676550f505a1ec51c2916ab0fb") { throw "wrong file: stop" }
 Copy-Item "$src\vector.dll" "$pg\lib\"
 Copy-Item "$src\vector.control", "$src\vector--*.sql" "$pg\share\extension\"
 Get-ChildItem "$pg\lib\vector.dll", "$pg\share\extension\vector*" | Measure-Object      # expected: 45
@@ -68,7 +92,7 @@ SELECT extversion FROM pg_extension WHERE extname = 'vector';     -- 1.0.0
 SELECT '[1,2,3]'::vector <=> '[1,2,4]'::vector;                   -- about 0.0085
 ```
 
-### 0.6 Step 4: load and check the documents (after Basmala's branch is taken over)
+### 0.6 Step 4: load and check the documents
 
 ```powershell
 .venv\Scripts\python scripts\load_rag_pgvector.py
@@ -78,6 +102,20 @@ SELECT '[1,2,3]'::vector <=> '[1,2,4]'::vector;                   -- about 0.008
 Expected: 10 documents, 253 passages, 1,223 windows, every line `ok`.
 
 **Undo:** `DROP EXTENSION vector CASCADE;` as `postgres` (this removes the stored vectors too; the index files are not touched), then delete the 45 files as administrator.
+
+### 0.7 Result on Zaina's laptop (18 December, after the installation)
+
+| Check | By | Result |
+| --- | --- | --- |
+| `CREATE EXTENSION vector;`, version, cosine distance | Zaina in pgAdmin, repeated as `sfr_reader` | 1.0.0; 0.00853986601633272, the same as Basmala |
+| Installed `vector.dll` | SHA-256 | the expected value |
+| Copy equals the files | `load_rag_pgvector.py --check` | 10 documents, 253 passages, 1,223 windows; texts and citations equal; vectors equal bit for bit; all 384 values long |
+| Model recorded with the build | `rag.index_build` | `paraphrase-multilingual-MiniLM-L12-v2`, revision `faf4aa4225822f3bc6376869cb1164e8e3feedd0` |
+| Same retrieval as the files | same command | 79 of 79 questions (development set; largest cosine difference 1.8e-07) |
+| Whole answers of `search_documents` | 6 further questions | same answer and sources; only the technical part that names the store differs |
+| pgvector really does the work | scan counter of `rag.passage_window` | 2 searches, 2 scans; none with the files |
+| Read-only | `sfr_reader` | no right to write; a `DELETE` is refused |
+| Database off | real MCP server | files answer with the warning `pgvector_unavailable_files_used`, or `data_unavailable` with `SFR_RAG_FALLBACK=none` |
 
 ## 1. Earlier recommendation (record)
 

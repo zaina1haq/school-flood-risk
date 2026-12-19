@@ -445,6 +445,7 @@ def test_cli_quiet_mode_and_a_crash_is_logged_not_silent(monkeypatch, capsys, tm
     spec.loader.exec_module(cli)
     log = tmp_path / "log.jsonl"
     monkeypatch.setattr(cli, "REPORT_LOG", log)
+    monkeypatch.setattr(cli, "update_database_list", lambda: {"status": "unchanged"})        # no real database in this test
     monkeypatch.setattr(cli, "refresh", lambda screening: {"status": "up_to_date", "reason": "same run"})
     assert cli.main(["--quiet"]) == 0 and capsys.readouterr().out.strip() == "up_to_date: same run"
 

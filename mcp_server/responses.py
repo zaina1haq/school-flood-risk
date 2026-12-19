@@ -125,9 +125,9 @@ LIMITATIONS = {
         "ar": "تُعطى قيم الجهاز المركزي للإحصاء فقط للوحدة والفترة التي نُشرت لها، ولا تُقسّم على المدارس أو الأماكن "
               "ولا تُجمع لمناطق أخرى ولا تُنقل إلى وحدة أخرى."},
     "documents_limited": {
-        "en": "Passages come from a small set of indexed documents (7). An answer must quote them with their "
+        "en": "Passages come from a small set of indexed documents (10). An answer must quote them with their "
               "citation; a question they do not cover gets no citation rather than a weak one.",
-        "ar": "المقاطع مأخوذة من مجموعة صغيرة من الوثائق المفهرسة (7). يجب الاستشهاد بها مع مصدرها؛ والسؤال الذي لا "
+        "ar": "المقاطع مأخوذة من مجموعة صغيرة من الوثائق المفهرسة (10). يجب الاستشهاد بها مع مصدرها؛ والسؤال الذي لا "
               "تغطيه لا يحصل على استشهاد بدلًا من استشهاد ضعيف."},
     "provider_run_unverified": {
         "en": "Whether the weather provider has published a newer model run than this one could not be verified "

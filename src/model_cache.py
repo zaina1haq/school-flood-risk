@@ -36,7 +36,7 @@ from pathlib import Path
 
 # Settings of the vector store that the server process must see (mcp_server/vector_store.py). PGPASSWORD is left out on
 # purpose: the password belongs in the user's own pgpass.conf.
-FORWARDED = ("SFR_VECTOR_BACKEND", "SFR_VECTOR_FALLBACK", "SFR_RAG_BACKEND", "SFR_RAG_FALLBACK", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER")
+FORWARDED = ("SFR_VECTOR_BACKEND", "SFR_VECTOR_FALLBACK", "SFR_PCBS_BACKEND", "SFR_PCBS_FALLBACK", "SFR_RAG_BACKEND", "SFR_RAG_FALLBACK", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER")
 ENV_VARS = ("SFR_MODEL_CACHE", "FASTEMBED_CACHE_PATH")
 DEFAULT_APP_DIR = "fastembed_cache"
 PROVISION_HINT = "python scripts/provision_rag_model.py"

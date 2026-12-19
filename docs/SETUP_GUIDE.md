@@ -1,13 +1,10 @@
 # Setup guide: running the backend on a new machine (AUD2-F11)
 
-Written 15 Dec 2026, after the independent-audit follow-up (Checkpoint 2). It covers the parts of the project that **already exist**:
-- the data pipeline;
-- the RAG index;
-- the 13-tool MCP server;
-- the forecast refresh;
-- the regression tests.
+Written 15 Dec 2026; brought up to date 18 Dec 2026 (draft for review). It covers the data, the document index, the 13-tool MCP server, the forecast refresh, the language model, the interface, PostGIS and the tests.
 
-The AI agent (Step 9.1) and the integrated UI do **not** exist yet on this branch; their sections at the end are placeholders. All commands run from the project folder. Windows commands are shown; on Linux/macOS use `.venv/bin/python` instead of `.venv\Scripts\python`.
+**Shortest way to a running system:** §1 → §2 → §4.2 → §6 (one refresh) → §9 → §8.2. PostGIS (§10) is optional; pgvector is an optional addition to it. This guide has not yet been tried from start to end on a clean computer.
+
+All commands run from the project folder. Windows commands are shown; on Linux/macOS use `.venv/bin/python` instead of `.venv\Scripts\python`.
 
 ## 1. Python and the virtual environment
 
@@ -112,7 +109,7 @@ For an interactive check, use the MCP Inspector (`npx @modelcontextprotocol/insp
 - **Damaged bundles.** They are repaired from the archived download or quarantined, and never served (see `docs/FORECAST_REFRESH.md`).
 - **Offline.** The refresh reports `kept_existing` or `no_forecast_available`. An archived run is never presented as tomorrow's forecast.
 
-**Scheduling: NOT INSTALLED.** `scripts\scheduling\install_refresh_task.ps1` only prints a proposed hourly Windows task unless it is run with `-Install`. Installing it needs Zaina's separate approval, after the recovery corrections are verified. Until then, run the refresh manually before a demo.
+**Scheduling (optional).** `scripts\scheduling\install_refresh_task.ps1` without arguments only prints the task; with `-Install` it registers an hourly refresh for the current user, without administrator rights. It is installed on Zaina's computer since 17 Dec 2026. It runs only while the user is logged on and never wakes the computer; a missed run starts after the next log-on. On a computer without it, run the refresh by hand before a demonstration.
 
 ## 7. Regression tests
 
@@ -131,18 +128,18 @@ Without the model, the in-process RAG tests fail. This is deliberate: retrieval 
 
 Results are environment-dependent. Report them as collected / passed / failed / skipped / warnings, together with the environment.
 
-## 8. To be completed after Step 9.1 and UI integration (placeholders)
+## 8. Interface and acceptance test
 
 - **8.1 AI agent:** see section 9.
 - **8.2 Interface (Basmala, 16 Dec; H9 final, `docs/INTERFACE_CONTRACT.md`):** with the data of §2 and the RAG model of §4 in place, and the gazetteer built (§3):
 
   ```powershell
-  .venv\Scripts\python -m streamlit run app\streamlit_app.py
+  .venv\Scripts\python -m streamlit run app\streamlit_app.py --server.address 127.0.0.1
   ```
 
   It opens in the browser (`http://localhost:8501`). The sidebar offers two assistants: **the real one** (Step 9.1, `assistant/agent.py`, Qwen3.5-4B on Ollama, §9; the default) and the **test assistant** (`app/mock_agent.py`: fixed rules, no language model, the 13 MCP tools called in-process; every answer says so). If Ollama is not running, the real assistant answers with an error that says so; switch to the test assistant to check the interface. Search in the documents uses the same model cache as the server (`SFR_MODEL_CACHE` or the platform default). The interface reads no forecast or screening file: without a published forecast for tomorrow it says so and offers a scenario. With `SFR_VECTOR_BACKEND=postgis` (`docs/DATABASE.md` §5) the line under "خطوات التحليل" says whether PostGIS or the files selected the schools. Tests: `tests/test_app.py` (25, including the app run headless with the test assistant); every answer of the real assistant is checked with the same `validate_response` in `tests/test_assistant_agent.py`.
-- **8.3 Acceptance testing:** the Arabic acceptance questions and how to run them. *(Pending: joint.)*
-- **8.4 Scheduling installation:** after approval. *(Pending.)*
+- **8.3 Acceptance testing:** the Arabic acceptance questions and how to run them. *(Not run yet: after the freeze.)*
+- **8.4 Scheduling:** see §6.
 
 ## 9. Local language model (Ollama) and the assistant
 
@@ -168,4 +165,4 @@ Ollama is the required runtime (professor's oral requirement, 16 Dec 2026). Ever
 
 Three steps, described in `docs/DATABASE.md` section 5. Without it the tools use the local files.
 
-**Documents in pgvector (optional, Basmala):** after the three steps, build and install pgvector once (`scripts\windows\build_pgvector.bat`, run as administrator, on the laptop with Visual Studio's C++ tools; the other laptop copies the three result files), run `CREATE EXTENSION vector;` as `postgres` in pgAdmin, then `scripts\load_rag_pgvector.py` and `scripts\load_rag_pgvector.py --check`. Switch the document search with `$env:SFR_RAG_BACKEND = "pgvector"`. Details: `docs/PGVECTOR_PLAN.md` §5.
+**Documents in pgvector (optional, Basmala):** after the three steps, install pgvector 1.0.0 once. Either build it (`scripts\windows\build_pgvector.bat`, run as administrator, needs Visual Studio's C++ tools) or copy the 45 files of a build that was already checked (`docs/PGVECTOR_INSTALL_PROCEDURE.md`, section 0; done this way on Zaina's laptop on 18 December, about 10 minutes). Then run `CREATE EXTENSION vector;` as `postgres` in pgAdmin, then `scripts\load_rag_pgvector.py` and `scripts\load_rag_pgvector.py --check`. Switch the document search with `$env:SFR_RAG_BACKEND = "pgvector"`. Details: `docs/PGVECTOR_PLAN.md` §5.

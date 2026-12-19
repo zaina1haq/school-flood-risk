@@ -252,12 +252,12 @@ layers:
     name_ar: فهرس الوثائق
     kind: text index
     path: rag/index/ (built from rag/corpus/manifest.json)
-    source: "Shadeed 2019, Shadeed 2023, FEMA P-424 Ch. 5, GADRRRES CSSF 2022-2030, project methodology, decisions, data sources"
+    source: "Shadeed 2019, Shadeed 2023, FEMA P-424 Ch. 5 (2010), GADRRRES CSSF 2022-2030, UNISDR Terminology 2009 (English and Arabic editions), USDA NRCS NEH 630 Ch. 10 (2004), project methodology, decisions, data sources"
     licence: see rag/corpus/manifest.json
-    coverage: 7 documents, 188 passages
+    coverage: 10 documents, 253 passages
     crs: none
     resolution_m: "PDF page or document section"
     fields: "passage, document, page, page_label, section, citation"
-    date: "built 2026-12-14"
+    date: "built 2026-12-17"
     static: true
     query: [search]

@@ -224,6 +224,7 @@ def test_cli_exit_codes(monkeypatch, capsys):
     spec = importlib.util.spec_from_file_location("refresh_cli", config.ROOT / "scripts" / "refresh_forecast.py")
     cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cli)
+    monkeypatch.setattr(cli, "update_database_list", lambda: {"status": "unchanged"})        # no real database in this test
     for status, code in [("published", 0), ("up_to_date", 0), ("no_forecast_available", 2), ("busy", 3), ("failed", 1)]:
         monkeypatch.setattr(cli, "refresh", lambda screening, s=status: {"status": s})
         assert cli.main([]) == code
