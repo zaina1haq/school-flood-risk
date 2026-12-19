@@ -2,10 +2,10 @@
 
 **State:** on Basmala's branch, not merged. It is **outside the freeze** (`docs/FREEZE_2026-12-18.md`): it changes no file in `app`, `assistant`, `mcp_server`, `src`, `db`, `catalogue`, `scripts`, `benchmark/run.py` or `requirements.txt`, so `evaluation/freeze.py check` is not affected. Streamlit stays the interface for the demonstration and the evaluation.
 
-Two pages:
+Two pages, both in Arabic and right to left, like the assistant:
 
-- `/`: an English introduction for people who are not experts: the Earth zooming in to Nablus, a 3D map of the governorate with the 323 schools, "make it rain", tomorrow's forecast, an illustration of how ground holds rain, and how the method works.
-- `/app`: the Arabic assistant, with chat, 3D map, school card and a "what if it rains" slider. It calls the **same** assistant as Streamlit (the real one, or the labelled test assistant) and keeps the response contract (`app/contract.py`).
+- `/`: an introduction for people who are not experts: the Earth zooming in to Nablus, a 3D map of the governorate with the 323 schools, a choice of rain amounts, tomorrow's forecast, an illustration of how ground holds rain, and how the method works.
+- `/app`: the assistant, with chat, 3D map, school card and a "what if it rains" slider. It calls the **same** assistant as Streamlit (the real one, or the labelled test assistant) and keeps the response contract (`app/contract.py`).
 
 ## Run it
 
@@ -38,6 +38,8 @@ The pages follow `docs/SCIENCE_SUMMARY.md` section 3:
 - **Flooding (inundation)** is not modelled. The pages never say that water reaches a school, that a school is dry, or that it is safe.
 - Each page says that this is a screening tool, not a flood forecast and not a warning, and that no computed runoff is not a guarantee of safety.
 - The soil, rock and road panel uses example values and says so.
+- No sentence tells the visitor how to use the page ("drag", "click", "scroll"). Every button and control names what it does, for example the rain amounts "بلا مطر · 10 مم · 25 مم · 50 مم · 80 مم".
+- The pages say "خلية" (cell) for a 100 m square, as the assistant's answers do.
 
 ## Tests
 
@@ -47,6 +49,7 @@ The pages follow `docs/SCIENCE_SUMMARY.md` section 3:
 - `model.js`, run with Node.js, gives the same runoff as `src.runoff.scs_runoff` and the same statuses as the Python rule (both tests are skipped if Node.js is not installed);
 - `/api/forecast` gives tomorrow's run with the statuses of the tools, and `no_forecast` when there is no run for tomorrow;
 - the page uses the tools' wording; the pages contain none of the banned phrases (for example "water at the school", "stays dry", "every morning");
+- both pages are Arabic and right to left, and contain no usage instructions;
 - the pages and files load; `/api/ask` keeps the contract and rejects bad input.
 
 There is no automatic test run (CI) in the repository; tests are run by hand with `pytest`.

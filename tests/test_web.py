@@ -184,3 +184,15 @@ def test_pages_do_not_claim_what_the_model_does_not_do():
     for phrase in ("rain will reach", "water at the school", "stays dry", "Water at the school", "on every change",
                    "every morning", "next 24 hours", "Dry out", "danger", "Danger", "سيصلها", "ماء عند المدرسة", "جافة، لا جريان", "تُغمر"):
         assert phrase not in text, phrase
+
+
+def test_website_is_arabic_and_gives_no_usage_instructions():
+    """Both pages are Arabic, right to left; no sentence tells the visitor how to use the page (controls say what they do)."""
+    static = Path(__file__).resolve().parents[1] / "web" / "static"
+    for page in ("index.html", "app.html"):
+        assert '<html lang="ar" dir="rtl">' in (static / page).read_text(encoding="utf-8"), page
+    js = static / "js"
+    text = "\n".join(p.read_text(encoding="utf-8") for p in [js / "home.js", js / "app.js", js / "map3d.js", js / "engines" / "soak.js"])
+    for phrase in ("Drag", "drag me", "Move your mouse", "Scroll down", "Keep scrolling", "Hover", "click a school", "Press and hold",
+                   "اسحب", "انقر", "حرّك", "مرّر", "اضغط", "اكتب سؤالك", "اكتب اسم"):
+        assert phrase not in text, phrase

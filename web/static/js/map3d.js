@@ -54,7 +54,7 @@
           </div>
           <button type="button" onClick=${function () { self.setState({ top: !s.top }); }} style="height:36px;padding:0 12px;border:1px solid #E4E7EC;border-radius:10px;background:#fff;font-size:13px;font-weight:500;cursor:pointer">${s.top ? (ar ? 'منظر مائل' : 'Tilted view') : (ar ? 'منظر من الأعلى' : 'View from above')}</button>
         </div>
-        <span style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:16px;background:rgba(255,255,255,.92);border:1px solid #E4E7EC;font-size:13px;color:#475467">${ar ? 'اسحب لتدوير الخريطة، وانقر على مدرسة' : 'Drag to turn the map, click a school'}</span>`}
+        `}
         ${showLegend && html`<div style="position:absolute;bottom:16px;inset-inline-start:16px;max-width:300px;background:rgba(255,255,255,.95);border:1px solid #E4E7EC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
           <span style="font-size:13px;font-weight:600">${hz ? (ar ? 'مؤشر خطر الفيضان (FHI)، لا يتغير مع المطر' : 'Flood Hazard Index (FHI), does not change with rain') : (ar ? 'الجريان السطحي المحسوب (مم)' : 'Modelled runoff (mm)')}</span>
           <div style="display:flex;gap:3px">${sw.map(function (x) { return html`<span style="flex:1;display:flex;flex-direction:column;gap:4px"><span style=${'height:8px;border-radius:2px;background:' + x[0]}></span><span style="font-size:11px;color:#475467">${x[1]}</span></span>`; })}</div>

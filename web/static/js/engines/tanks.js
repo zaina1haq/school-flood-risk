@@ -5,10 +5,10 @@ function saylTank(cv, opt) {
   function resize() { W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); draw(); }
   function font() { var s = Math.min(H * 0.92, W / (opt.text.length * 0.6)); return '600 ' + Math.floor(s) + 'px Geist, Inter, sans-serif'; }
   function draw() {
-    g.clearRect(0, 0, W, H); g.font = font(); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.clearRect(0, 0, W, H); g.font = font(); g.textBaseline = 'alphabetic'; var right = opt.align === 'right', tx = right ? W - 2 : 0; g.textAlign = right ? 'right' : 'left';
     var m = g.measureText(opt.text), asc = m.actualBoundingBoxAscent || H * 0.7, y = (H + asc) / 2 - 2;
-    g.lineWidth = 1.5; g.strokeStyle = opt.outline || 'rgba(255,255,255,0.5)'; g.strokeText(opt.text, 0, y);
-    g.save(); g.fillStyle = '#000'; g.fillText(opt.text, 0, y); g.globalCompositeOperation = 'source-in';
+    g.lineWidth = 1.5; g.strokeStyle = opt.outline || 'rgba(255,255,255,0.5)'; g.strokeText(opt.text, tx, y);
+    g.save(); g.fillStyle = '#000'; g.fillText(opt.text, tx, y); g.globalCompositeOperation = 'source-in';
     var top = y - asc, lvl = y - (asc + 4) * fill;
     var gr = g.createLinearGradient(0, top, 0, y); gr.addColorStop(0, '#5B7BFF'); gr.addColorStop(1, '#1F4BFF'); g.fillStyle = gr;
     g.beginPath(); g.moveTo(0, H);

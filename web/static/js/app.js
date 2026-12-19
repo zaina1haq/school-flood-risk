@@ -8,8 +8,8 @@
   function fhiAr(map, k) { var t = map && map.text && map.text.fhi_class[String(k)]; return t ? t.ar : 'لا توجد بيانات'; }
   function stAr(map, k) { var t = map && map.text && map.text.status[k]; return t ? t.ar : k; }
   var SUGGEST = [
-    ['ما المدارس ضمن 2 كم من بيتا؟', 'مدارس قريبة ومدى خطرها'],
-    ['هل مدرسة بيتا الثانوية للبنين معرّضة للجريان غداً؟', 'بطاقة مدرسة'],
+    ['ما المدارس ضمن 2 كم من بيتا؟', 'مدارس قريبة وفئة مؤشر خطر الفيضان لكل منها'],
+    ['هل يُحسب جريان عند مدرسة بيتا الثانوية للبنين غدًا؟', 'بطاقة مدرسة'],
     ['ماذا يعني مؤشر خطر الفيضان؟', 'شرح من الأبحاث'],
     ['كم عدد سكان حوارة؟', 'سكان']
   ];
@@ -104,19 +104,19 @@
  <button type="button" onClick=${function () { self.back(); }} style="height:40px;padding:0 12px;border-radius:10px;border:1px solid #D0D5DD;background:#fff;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>الرئيسية</button>
  <span style="display:flex;align-items:center;gap:8px"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#1F4BFF"/><path d="M9 6v6M14 5v7M19 6v6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M5 18c3-2.5 6-2.5 9 0s6 2.5 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span style="font-weight:700;font-size:20px">سَيل</span></span>
  <button type="button" onClick=${function () { self.setState({ palette: true, q: '', hi: 0 }); }} style="flex:0 1 460px;margin-inline-start:12px;height:42px;display:flex;align-items:center;gap:10px;padding:0 14px;border:1px solid #D0D5DD;border-radius:12px;background:#F9FAFB;color:#667085;cursor:text">
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span style="flex:1;text-align:right">ابحث عن مدرسة، أو اسأل سؤالاً</span><span dir="ltr" style="font-family:'Geist Mono',monospace;font-size:12px;border:1px solid #D0D5DD;border-radius:6px;padding:1px 6px;background:#fff">Ctrl K</span></button>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span style="flex:1;text-align:right">بحث عن مدرسة أو سؤال</span><span dir="ltr" style="font-family:'Geist Mono',monospace;font-size:12px;border:1px solid #D0D5DD;border-radius:6px;padding:1px 6px;background:#fff">Ctrl K</span></button>
  <div style="flex:1"></div>
  <span style=${'display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:17px;font-size:13px;font-weight:500;background:' + chip[1] + ';color:' + chip[2]}>${chip[0]}</span>
  <div role="group" aria-label="المساعد" style="display:flex;gap:2px;padding:3px;background:#EAECF0;border-radius:11px">
-  <button type="button" disabled=${s.status && !s.status.real} aria-pressed=${s.assistant === 'real'} onClick=${function () { self.setState({ assistant: 'real' }); }} style=${seg(s.assistant === 'real') + ';height:32px;font-size:13px'} title="Qwen عبر Ollama على هذا الجهاز">المساعد الحقيقي</button>
-  <button type="button" aria-pressed=${s.assistant === 'test'} onClick=${function () { self.setState({ assistant: 'test' }); }} style=${seg(s.assistant === 'test') + ';height:32px;font-size:13px'} title="أدوات MCP بدون نموذج لغوي">تجريبي</button>
+  <button type="button" disabled=${s.status && !s.status.real} aria-pressed=${s.assistant === 'real'} onClick=${function () { self.setState({ assistant: 'real' }); }} style=${seg(s.assistant === 'real') + ';height:32px;font-size:13px'} title="Qwen عبر Ollama على هذا الجهاز">المساعد</button>
+  <button type="button" aria-pressed=${s.assistant === 'test'} onClick=${function () { self.setState({ assistant: 'test' }); }} style=${seg(s.assistant === 'test') + ';height:32px;font-size:13px'} title="الأدوات نفسها، دون النموذج اللغوي">وضع الاختبار</button>
  </div>
 </header>
 
 <main style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
 <section aria-label="المحادثة" style="flex:0 1 440px;min-width:340px;background:#fff;border-left:1px solid #EAECF0;display:flex;flex-direction:column;height:calc(100vh - 64px);position:sticky;top:64px">
  <div style="flex:1;overflow:auto;padding:22px 20px;display:flex;flex-direction:column;gap:16px">
- ${s.msgs.length === 0 && html`<div style="display:flex;flex-direction:column;gap:6px"><h1 style="margin:0;font-size:24px;font-weight:700;line-height:1.4">مرحباً، عن أي مدرسة تريد أن تعرف؟</h1><p style="margin:0;color:#475467">اكتب سؤالك كما تسأل زميلاً. أجيب من البيانات والأبحاث وأذكر المصدر.</p></div>
+ ${s.msgs.length === 0 && html`<div style="display:flex;flex-direction:column;gap:6px"><h1 style="margin:0;font-size:24px;font-weight:700;line-height:1.4">مرحبًا، عن أي مدرسة تريد أن تعرف؟</h1><p style="margin:0;color:#475467">أجيب من بيانات المشروع والأبحاث، وأذكر المصدر.</p></div>
   <div style="display:flex;flex-direction:column;gap:10px">${SUGGEST.map(function (x) { return html`<button class="card" type="button" onClick=${function () { self.ask(x[0]); }} style="text-align:right;display:flex;flex-direction:column;padding:14px;border:1px solid #EAECF0;border-radius:14px;background:#fff;cursor:pointer"><span style="font-weight:600">${x[0]}</span><span style="font-size:13px;color:#667085">${x[1]}</span></button>`; })}</div>`}
  ${s.msgs.map(function (m, mi) {
     if (m.role === 'user') return html`<div style="align-self:flex-start;max-width:85%;background:#1F4BFF;color:#fff;border-radius:16px 16px 16px 6px;padding:10px 14px">${m.content}</div>`;
@@ -137,7 +137,7 @@
       ${(d.rest || []).length > 0 && html`<ul>${d.rest.map(function (x) { return html`<li>${x}</li>`; })}</ul>`}
       ${(r.trace || []).length > 0 && html`<ul>${r.trace.map(function (x) { return html`<li><span dir="ltr" style="font-family:'Geist Mono',monospace">${x.tool}</span> · ${x.status}${x.duration_ms != null ? ' · ' + x.duration_ms + ' ms' : ''}</li>`; })}</ul>`}
       ${(d.steps || []).map(function (x) { return html`<div>${x}</div>`; })}</details>`}
-     <span style="font-size:11px;color:#98A2B3">${r.assistant === 'real' ? 'المساعد الحقيقي' : r.assistant === 'test' ? 'المساعد التجريبي' : ''}</span>
+     <span style="font-size:11px;color:#98A2B3">${r.assistant === 'real' ? 'المساعد' : r.assistant === 'test' ? 'وضع الاختبار (دون نموذج لغوي)' : ''}</span>
     </div>`;
   })}
  ${s.busy && html`<div style="display:flex;gap:6px;align-items:center;color:#475467"><span>يحلّل السؤال</span>${[0, 1, 2].map(function (k) { return html`<span style=${'width:6px;height:6px;border-radius:50%;background:#1F4BFF;animation:dots 1.2s ' + (k * 0.2) + 's infinite'}></span>`; })}</div>`}
@@ -147,7 +147,7 @@
   ${school && html`<span style="align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:13px;background:#F2F5FF;color:#1F4BFF;border-radius:14px;padding:3px 6px 3px 12px">مدرسة مختارة: ${school.ar}<button type="button" aria-label="إلغاء الاختيار" onClick=${function () { self.setState({ sel: null }); }} style="width:24px;height:24px;border:0;border-radius:12px;background:#fff;cursor:pointer">×</button></span>`}
   <div style="display:flex;gap:8px;align-items:center;border:1px solid #D0D5DD;border-radius:14px;background:#fff;padding:6px">
    <label for="ask" class="vh">سؤالك</label>
-   <input id="ask" type="text" value=${s.text} onInput=${function (e) { self.setState({ text: e.target.value }); }} placeholder=${school ? 'اسأل عن هذه المدرسة…' : 'اكتب سؤالك هنا…'} style="flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;padding:8px 10px" />
+   <input id="ask" type="text" value=${s.text} onInput=${function (e) { self.setState({ text: e.target.value }); }} placeholder=${school ? 'سؤالك عن هذه المدرسة' : 'سؤالك عن المدارس أو المطر'} style="flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;padding:8px 10px" />
    <button type="submit" aria-label="إرسال" disabled=${s.busy} style=${'width:44px;height:44px;border-radius:10px;border:0;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;background:' + (s.busy ? '#98A2B3' : '#1F4BFF')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
   </div>
   <span style="font-size:12px;color:#667085">أداة فحص، وليست توقعًا للفيضان ولا إنذارًا. عدم حساب جريان ليس ضمانًا للسلامة.</span>
@@ -166,7 +166,7 @@
   <${Map3D} lang="ar" mode=${s.mode} rain=${s.wi} forecast=${!uniform && fok ? fc : null} highlight=${hl.join(',')} autorotate=${!hl.length} h="100%" onPick=${function (x) { if (x) self.setState({ sel: x.id }); }} />
  </div>
  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border:1px solid #EAECF0;border-radius:16px;padding:12px 18px">
-  <label for="wi" style="font-weight:600;white-space:nowrap">جرّب: ماذا لو أمطرت؟</label>
+  <label for="wi" style="font-weight:600;white-space:nowrap">ماذا لو أمطرت؟</label>
   <input id="wi" type="range" min="0" max="100" step="1" value=${s.wi} onInput=${function (e) { self.setState({ wi: Number(e.target.value), mode: 'runoff' }); }} style="flex:1;min-width:160px" />
   <span style="min-width:90px;font-weight:600">${uniform ? html`<span dir="ltr" style="font-family:'Geist Mono',monospace">${s.wi}</span> مم` : 'توقع الغد'}</span>
   <span style="display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:#475467"><span><b style="color:#D92D20">${cnt.runoff_at_school}</b> جريان عند المدرسة</span><span><b style="color:#C2410C">${cnt.runoff_nearby}</b> ضمن 500 م</span><span><b style="color:#0B0D12">${cnt.no_modelled_runoff}</b> لا جريان ضمن 500 م</span>${cnt.insufficient_data > 0 && html`<span><b>${cnt.insufficient_data}</b> بيانات غير كافية</span>`}</span>
@@ -195,7 +195,7 @@
     <line x1=${curve.x} y1="10" x2=${curve.x} y2="130" stroke="#0B0D12" stroke-dasharray="3 3"/><circle cx=${curve.x} cy=${curve.y} r="5" fill="#1F4BFF" stroke="#fff" stroke-width="2"/>
     <text x="0" y="146" font-size="11" fill="#667085" font-family="Geist Mono, monospace">0</text><text x="300" y="146" font-size="11" fill="#667085" text-anchor="end" font-family="Geist Mono, monospace">100 mm</text><text x="4" y="66" font-size="11" fill="#667085" font-family="Geist Mono, monospace">20 mm</text>
    </svg>
-   <span style="font-size:13px;color:#344054">${s.wi === 0 ? 'حرّك «جرّب: ماذا لو أمطرت؟» تحت الخريطة.' : curve.q > 0 ? 'إذا أمطرت ' + s.wi + ' مم، يحسب النموذج هنا جريانًا قدره ' + curve.q.toFixed(1) + ' مم.' : 'إذا أمطرت ' + s.wi + ' مم، لا يحسب النموذج جريانًا في هذه الخلية.'}</span>
+   ${s.wi > 0 && html`<span style="font-size:13px;color:#344054">${curve.q > 0 ? 'إذا أمطرت ' + s.wi + ' مم، يحسب النموذج هنا جريانًا قدره ' + curve.q.toFixed(1) + ' مم.' : 'إذا أمطرت ' + s.wi + ' مم، لا يحسب النموذج جريانًا في هذه الخلية.'}</span>`}
   </figure>`}
   <button type="button" onClick=${function () { self.ask('اعرض بطاقة المدرسة ' + school.ar); }} style="height:44px;border-radius:12px;border:0;background:#0B0D12;color:#fff;font-weight:600;cursor:pointer">اسأل المساعد عن هذه المدرسة</button>`
   : html`
@@ -203,13 +203,13 @@
    ${fok && html`<span style="font-size:14px;color:#475467">مجموع المطر المتوقع ليوم ${fc.forecast_day} (بتوقيت فلسطين، نموذج ECMWF): ${fc.rain_min} إلى ${fc.rain_max} مم. أقل عتبة بين خلايا المدارس ${fc.lowest_threshold} مم.</span>`}
    ${fc && !fok && html`<span style="font-size:14px;color:#475467">${fc.text_ar || ''} لا يُعرض توقع قديم على أنه توقع الغد.</span>`}
    <span style="font-size:13px;color:#667085">الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة، وعدمه ليس ضمانًا للسلامة.</span></div>
-  <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><figcaption style="font-size:14px;font-weight:600">بعد كم مم من المطر يبدأ حساب جريان في خلية كل مدرسة؟ (Ia)</figcaption>
+  <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><figcaption style="font-size:14px;font-weight:600">كم مطرًا تحتمل خلية كل مدرسة قبل أن يبدأ الجريان؟ (Ia)</figcaption>
    ${need.map(function (n) { return html`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="flex:0 0 64px;color:#475467"><span dir="ltr">${n[0]}</span> مم</span><span style="flex:1;height:16px;background:#F2F4F7;border-radius:4px;overflow:hidden;display:flex"><span style=${'width:' + (n[1] / needMax * 100).toFixed(1) + '%;background:#1F4BFF;border-radius:4px'}></span></span><span style="flex:0 0 30px;font-family:'Geist Mono',monospace;text-align:left">${n[1]}</span></div>`; })}
   </figure>
   <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><figcaption style="font-size:14px;font-weight:600">المدارس حسب فئة مؤشر خطر الفيضان</figcaption>
    ${hz.map(function (z) { return html`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="flex:0 0 84px;color:#475467">${fhiAr(map, z[0])}</span><span style="flex:1;height:16px;background:#F2F4F7;border-radius:4px;overflow:hidden;display:flex"><span style=${'width:' + (z[1] / hzMax * 100).toFixed(1) + '%;background:' + CL[z[0]][0] + ';border-radius:4px'}></span></span><span style="flex:0 0 30px;font-family:'Geist Mono',monospace;text-align:left">${z[1]}</span></div>`; })}
   </figure>
-  <span style="font-size:13px;color:#667085">انقر على أي مدرسة في الخريطة لترى بطاقتها.</span>`}
+  `}
 </aside>
 </main>
 
@@ -227,7 +227,7 @@ ${s.palette && html`<div style="position:fixed;inset:0;z-index:50;display:flex;j
    <span dir="ltr" style="font-family:'Geist Mono',monospace;font-size:12px;color:#667085;border:1px solid #D0D5DD;border-radius:6px;padding:1px 6px">Esc</span>
   </div>
   <div style="max-height:380px;overflow:auto;padding:8px">${items.map(function (it, k) { return html`<button class="item" type="button" onClick=${it.run} style=${'width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:10px;text-align:right;cursor:pointer;background:' + (k === hi ? '#F5F7FF' : 'transparent')}><span style="flex:0 0 auto;font-size:12px;color:#1F4BFF;background:#F2F5FF;border-radius:6px;padding:2px 8px">${it.kind}</span><span style="flex:1">${it.t}</span></button>`; })}
-   ${items.length === 0 && html`<p style="margin:0;padding:14px;color:#667085">اكتب اسم مدرسة أو سؤالاً.</p>`}</div>
+   ${items.length === 0 && html`<p style="margin:0;padding:14px;color:#667085">لا نتائج.</p>`}</div>
  </div>
 </div>`}
 <div class="wipe" aria-hidden="true" style=${'clip-path:circle(' + (s.wipe ? '160%' : '0%') + ' at 50% 50%)'}></div>
