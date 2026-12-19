@@ -38,10 +38,11 @@
     render(p, s) {
       var o = this.opts(), ar = o.lang === 'ar', hz = o.mode === 'hazard', self = this;
       var T = (window.saylMapText || null), lab = function (grp, k, fb) { return T && T[grp][k] ? T[grp][k][ar ? 'ar' : 'en'] : fb; };
-      var sw = hz
+      var bt = o.mode === 'both';
+      var sw = bt ? [['#B42318', ar ? 'الاثنان معًا' : 'both'], ['#9DB7FF', ar ? 'جريان فقط' : 'runoff only'], ['#F1E4C8', ar ? 'خطر مرتفع فقط' : 'high hazard only'], ['#C4CCD8', ar ? 'لا شيء منهما' : 'neither']] : hz
         ? [['#D3DFEC', lab('fhi_class', '1', 'Very low')], ['#A9C2E0', lab('fhi_class', '2', 'Low')], ['#F6D77A', lab('fhi_class', '3', 'Medium')], ['#F5AB63', lab('fhi_class', '4', 'High')], ['#E5352B', lab('fhi_class', '5', 'Very high')]]
         : [['#C4CCD8', ar ? 'لا جريان' : 'none'], ['#9DB7FF', ar ? 'قليل' : 'a little'], ['#1F4BFF', ar ? 'أكثر' : 'more']];
-      var pk = hz ? [] : [['#E5352B', lab('status', 'runoff_at_school', 'Runoff computed here')], ['#EF8A3B', lab('status', 'runoff_nearby', 'Runoff computed nearby (within 500 m)')], ['#0B0D12', lab('status', 'no_modelled_runoff', 'No runoff computed within 500 m')], ['#98A2B3', lab('status', 'insufficient_data', 'Not enough data')]];
+      var pk = hz ? [] : bt ? [['#B42318', ar ? 'جريان عند المدرسة وخطر مرتفع أو مرتفع جدًا' : 'runoff at the school and FHI High or Very high'], ['#0B0D12', ar ? 'غير ذلك' : 'other']] : [['#E5352B', lab('status', 'runoff_at_school', 'Runoff computed here')], ['#EF8A3B', lab('status', 'runoff_nearby', 'Runoff computed nearby (within 500 m)')], ['#0B0D12', lab('status', 'no_modelled_runoff', 'No runoff computed within 500 m')], ['#98A2B3', lab('status', 'insufficient_data', 'Not enough data')]];
       var showControls = p.controls !== false && !s.noGL, showLegend = p.legend !== false;
       var label = ar ? 'خريطة ثلاثية الأبعاد لمحافظة نابلس' : '3D map of Nablus Governorate';
       return html`<div dir=${ar ? 'rtl' : 'ltr'} style=${'position:relative;width:100%;height:' + (p.h || '100%') + ';min-height:320px;overflow:hidden;font-family:' + (ar ? "'IBM Plex Sans Arabic',sans-serif" : 'Geist,Inter,sans-serif')}>
@@ -56,7 +57,7 @@
         </div>
         `}
         ${showLegend && html`<div style="position:absolute;bottom:16px;inset-inline-start:16px;max-width:300px;background:rgba(255,255,255,.95);border:1px solid #E4E7EC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
-          <span style="font-size:13px;font-weight:600">${hz ? (ar ? 'مؤشر خطر الفيضان (FHI)، لا يتغير مع المطر' : 'Flood Hazard Index (FHI), does not change with rain') : (ar ? 'الجريان السطحي المحسوب (مم)' : 'Modelled runoff (mm)')}</span>
+          <span style="font-size:13px;font-weight:600">${bt ? (ar ? 'حيث يجتمع الجريان والخطر المرتفع' : 'Where runoff and high hazard meet') : hz ? (ar ? 'مؤشر خطر الفيضان (FHI)، لا يتغير مع المطر' : 'Flood Hazard Index (FHI), does not change with rain') : (ar ? 'الجريان السطحي المحسوب (مم)' : 'Modelled runoff (mm)')}</span>
           <div style="display:flex;gap:3px">${sw.map(function (x) { return html`<span style="flex:1;display:flex;flex-direction:column;gap:4px"><span style=${'height:8px;border-radius:2px;background:' + x[0]}></span><span style="font-size:11px;color:#475467">${x[1]}</span></span>`; })}</div>
           ${!hz && html`<span style="font-size:11px;color:#667085">${ar ? 'دبابيس المدارس:' : 'School pins:'}</span>`}
           ${pk.map(function (x) { return html`<span style="display:flex;align-items:center;gap:8px;font-size:12px;color:#344054"><span style=${'width:10px;height:10px;border-radius:50%;background:' + x[0]}></span>${x[1]}</span>`; })}

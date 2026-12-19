@@ -29,6 +29,20 @@ Then open `http://127.0.0.1:8600`. The address keeps the website on this compute
 
 The forecast is renewed by the hourly scheduled task (`docs/SETUP_GUIDE.md`, where it is installed); the website reads what that task has published. Reload the page to see a new run.
 
+## Where runoff and high hazard meet (the last box of Dr. Shadeed's sketch)
+
+The sketch from the meeting went S and R → Q, then Q compared with FHI, then a final box where the two meet. The website shows that box without inventing anything:
+
+- a school (or cell) is marked when **runoff is computed in its own cell** (Q > 0, i.e. R > Ia, the onset point of the equation) **and** its **FHI class is High or Very high** (Shadeed 2019 classes);
+- no millimetre threshold, no level and no score is added, and it is never called a warning (decision T10 still holds: there are no flood records to validate one);
+- the school card still shows the two facts separately.
+
+Where: the home page step "حيث يجتمع الاثنان" (after "ماذا لو أمطرت؟", same rain amounts), and the map view "الاثنان معًا" on the assistant page, for a rain scenario or tomorrow's forecast. The rule is `SaylModel.both` in `engines/model.js`; `tests/test_web.py` checks it against `point_query.cell_report` for 10 rain amounts.
+
+With the same rain on every cell, for the 323 schools: 50 mm gives 262 schools where both meet (185 Very high, 77 High), 15 with runoff only and 27 with high hazard only. Because 289 of the 323 schools are in High or Very high, this view is close to "runoff at the school" in Nablus.
+
+**Needs Zaina's agreement before it is merged**, because it shows the two indicators together in one view.
+
 ## Words
 
 The pages follow `docs/SCIENCE_SUMMARY.md` section 3:
@@ -50,6 +64,7 @@ The pages follow `docs/SCIENCE_SUMMARY.md` section 3:
 - `/api/forecast` gives tomorrow's run with the statuses of the tools, and `no_forecast` when there is no run for tomorrow;
 - the page uses the tools' wording; the pages contain none of the banned phrases (for example "water at the school", "stays dry", "every morning");
 - both pages are Arabic and right to left, and contain no usage instructions;
+- the "both" view gives the same schools as the tools' status and FHI class, in Python and in `model.js`;
 - the pages and files load; `/api/ask` keeps the contract and rejects bad input.
 
 There is no automatic test run (CI) in the repository; tests are run by hand with `pytest`.

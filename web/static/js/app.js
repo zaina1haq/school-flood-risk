@@ -98,6 +98,9 @@
       var cnt = uniform && map ? SaylModel.counts(s.wi, map.schools) : (counts || { runoff_at_school: 0, runoff_nearby: 0, no_modelled_runoff: NS, insufficient_data: 0 });
       var seg = function (on) { return 'height:36px;padding:0 14px;border:0;border-radius:9px;font-weight:500;cursor:pointer;background:' + (on ? '#fff' : 'transparent') + ';color:#0B0D12;box-shadow:' + (on ? '0 1px 3px rgba(16,24,40,.12)' : 'none'); };
       var sf = school && fok ? fc.schools[school.id] || null : null, stKey = sf ? sf.status : null;
+      var statusOf = uniform ? function (sc) { return SaylModel.status(s.wi, sc); } : function (sc) { return fok ? (fc.schools[sc.id] || {}).status : null; };
+      var bc = map ? SaylModel.bothCounts(statusOf, map.schools) : { both: 0, runoff_only: 0, hazard_only: 0, neither: 0 };
+      var schoolBoth = school ? SaylModel.both(statusOf(school), school.k) : false;
 
       return html`<div dir="rtl" lang="ar" style="min-height:100vh;background:#F6F7F9;font-family:'IBM Plex Sans Arabic',sans-serif;font-size:15px;line-height:1.6;display:flex;flex-direction:column">
 <header style="height:64px;background:#fff;border-bottom:1px solid #EAECF0;display:flex;align-items:center;gap:16px;padding:0 20px;position:sticky;top:0;z-index:20">
@@ -159,17 +162,18 @@
   <div role="group" aria-label="ماذا تعرض الخريطة" style="display:flex;gap:4px;padding:4px;background:#EAECF0;border-radius:12px">
    <button type="button" aria-pressed=${s.mode === 'runoff'} onClick=${function () { self.setState({ mode: 'runoff' }); }} style=${seg(s.mode === 'runoff')}>الجريان المحسوب</button>
    <button type="button" aria-pressed=${s.mode === 'hazard'} onClick=${function () { self.setState({ mode: 'hazard' }); }} style=${seg(s.mode === 'hazard')}>مؤشر خطر الفيضان</button>
+   <button type="button" aria-pressed=${s.mode === 'both'} onClick=${function () { self.setState({ mode: 'both' }); }} style=${seg(s.mode === 'both')}>الاثنان معًا</button>
   </div>
-  <span style="font-size:14px;color:#475467">${s.mode === 'runoff' ? (uniform ? 'سيناريو افتراضي: ' + s.wi + ' مم على كل المحافظة (ليس توقعًا)' : (fok ? fc.label_ar : 'لا يوجد توقع للغد بعد')) + '. الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة.' : 'كل مربع 100 م. مؤشر خطر الفيضان (FHI): قابلية الأرض للفيضان على المدى الطويل، لا يتغير مع المطر.'}</span>
+  <span style="font-size:14px;color:#475467">${s.mode === 'both' ? (uniform ? 'سيناريو افتراضي: ' + s.wi + ' مم على كل المحافظة' : (fok ? fc.label_ar : 'لا يوجد توقع للغد بعد')) + '. حيث يُحسب جريان وتكون فئة مؤشر خطر الفيضان «مرتفعة» أو «مرتفعة جدًا». ليس إنذارًا.' : s.mode === 'runoff' ? (uniform ? 'سيناريو افتراضي: ' + s.wi + ' مم على كل المحافظة (ليس توقعًا)' : (fok ? fc.label_ar : 'لا يوجد توقع للغد بعد')) + '. الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة.' : 'كل مربع 100 م. مؤشر خطر الفيضان (FHI): قابلية الأرض للفيضان على المدى الطويل، لا يتغير مع المطر.'}</span>
  </div>
  <div style="height:calc(100vh - 64px - 170px);min-height:480px;position:relative;border-radius:20px;background:#fff;border:1px solid #EAECF0;overflow:hidden">
   <${Map3D} lang="ar" mode=${s.mode} rain=${s.wi} forecast=${!uniform && fok ? fc : null} highlight=${hl.join(',')} autorotate=${!hl.length} h="100%" onPick=${function (x) { if (x) self.setState({ sel: x.id }); }} />
  </div>
  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border:1px solid #EAECF0;border-radius:16px;padding:12px 18px">
   <label for="wi" style="font-weight:600;white-space:nowrap">ماذا لو أمطرت؟</label>
-  <input id="wi" type="range" min="0" max="100" step="1" value=${s.wi} onInput=${function (e) { self.setState({ wi: Number(e.target.value), mode: 'runoff' }); }} style="flex:1;min-width:160px" />
+  <input id="wi" type="range" min="0" max="100" step="1" value=${s.wi} onInput=${function (e) { self.setState({ wi: Number(e.target.value), mode: s.mode === 'hazard' ? 'runoff' : s.mode }); }} style="flex:1;min-width:160px" />
   <span style="min-width:90px;font-weight:600">${uniform ? html`<span dir="ltr" style="font-family:'Geist Mono',monospace">${s.wi}</span> مم` : 'توقع الغد'}</span>
-  <span style="display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:#475467"><span><b style="color:#D92D20">${cnt.runoff_at_school}</b> جريان عند المدرسة</span><span><b style="color:#C2410C">${cnt.runoff_nearby}</b> ضمن 500 م</span><span><b style="color:#0B0D12">${cnt.no_modelled_runoff}</b> لا جريان ضمن 500 م</span>${cnt.insufficient_data > 0 && html`<span><b>${cnt.insufficient_data}</b> بيانات غير كافية</span>`}</span>
+  ${s.mode === 'both' ? html`<span style="display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:#475467"><span><b style="color:#B42318">${bc.both}</b> جريان عند المدرسة وخطر مرتفع</span><span><b style="color:#1F4BFF">${bc.runoff_only}</b> جريان فقط</span><span><b style="color:#93370D">${bc.hazard_only}</b> خطر مرتفع فقط</span></span>` : html`<span style="display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:#475467"><span><b style="color:#D92D20">${cnt.runoff_at_school}</b> جريان عند المدرسة</span><span><b style="color:#C2410C">${cnt.runoff_nearby}</b> ضمن 500 م</span><span><b style="color:#0B0D12">${cnt.no_modelled_runoff}</b> لا جريان ضمن 500 م</span>${cnt.insufficient_data > 0 && html`<span><b>${cnt.insufficient_data}</b> بيانات غير كافية</span>`}</span>`}
  </div>
 </section>
 
@@ -182,6 +186,7 @@
    <span style="font-size:13px;color:#344054">${sf && sf.R != null ? html`المطر المتوقع هنا <b>${sf.R} مم</b>${sf.Q > 0 ? html`، والجريان المحسوب <b>${sf.Q_ar}</b>` : ''}. ` : ''}يبدأ النموذج بحساب جريان في هذه الخلية عندما يزيد المطر على <b>${school.ia} مم</b>.</span>
    <span style="font-size:12px;color:#667085">هذا عمق جريان متولد في الخلية، ولا يقول هل يصل الماء إلى المدرسة أو كم يكون عمقه.</span>
   </div>
+  ${schoolBoth && html`<div style="border-radius:14px;padding:10px 14px;background:#FDE8E7;color:#B42318;font-weight:600;font-size:14px;line-height:1.7">يجتمع هنا الأمران: جريان محسوب عند المدرسة، وفئة خطر «${fhiAr(map, school.k)}»${uniform ? ' (سيناريو ' + s.wi + ' مم)' : ''}.</div>`}
   <div style="border:1px solid #EAECF0;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
    <span style="font-size:13px;color:#667085;font-weight:500">مؤشر خطر الفيضان (FHI): قابلية الأرض، لا يتغير مع المطر</span>
    <span style=${'font-size:18px;font-weight:700;color:' + (CL[school.k] ? CL[school.k][1] : '#475467')}>${fhiAr(map, school.k)}${school.fhi != null ? html` <span dir="ltr" style="font-family:'Geist Mono',monospace;font-size:13px;color:#667085">FHI ${school.fhi}</span>` : ''}</span>
@@ -202,6 +207,7 @@
   <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:#667085">محافظة نابلس</span><h2 style="margin:0;font-size:21px;font-weight:700;line-height:1.4">${!fc ? 'جارٍ قراءة التوقع…' : !fok ? 'لا يوجد توقع للغد بعد' : fcAll ? 'جريان محسوب عند ' + counts.runoff_at_school + ' مدرسة وضمن 500 م من ' + counts.runoff_nearby : 'لا جريان محسوب عند أي مدرسة ولا ضمن 500 م'}</h2>
    ${fok && html`<span style="font-size:14px;color:#475467">مجموع المطر المتوقع ليوم ${fc.forecast_day} (بتوقيت فلسطين، نموذج ECMWF): ${fc.rain_min} إلى ${fc.rain_max} مم. أقل عتبة بين خلايا المدارس ${fc.lowest_threshold} مم.</span>`}
    ${fc && !fok && html`<span style="font-size:14px;color:#475467">${fc.text_ar || ''} لا يُعرض توقع قديم على أنه توقع الغد.</span>`}
+   ${(fok || uniform) && html`<span style="font-size:14px;color:#B42318;font-weight:600">يجتمع الجريان عند المدرسة والخطر المرتفع عند ${bc.both} مدرسة${uniform ? ' (سيناريو ' + s.wi + ' مم)' : ''}.</span>`}
    <span style="font-size:13px;color:#667085">الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة، وعدمه ليس ضمانًا للسلامة.</span></div>
   <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><figcaption style="font-size:14px;font-weight:600">كم مطرًا تحتمل خلية كل مدرسة قبل أن يبدأ الجريان؟ (Ia)</figcaption>
    ${need.map(function (n) { return html`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="flex:0 0 64px;color:#475467"><span dir="ltr">${n[0]}</span> مم</span><span style="flex:1;height:16px;background:#F2F4F7;border-radius:4px;overflow:hidden;display:flex"><span style=${'width:' + (n[1] / needMax * 100).toFixed(1) + '%;background:#1F4BFF;border-radius:4px'}></span></span><span style="flex:0 0 30px;font-family:'Geist Mono',monospace;text-align:left">${n[1]}</span></div>`; })}

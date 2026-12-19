@@ -3,7 +3,7 @@
    No sentence tells the visitor how to use the page: every control says what it does. */
 (function () {
   var P = window.htmPreact, html = P.html;
-  var COUNTS = null, MAP = null;           // status counts for uniform rain 0..100 mm (SaylModel, same rules as src/screening.py)
+  var COUNTS = null, BOTHC = null, MAP = null;           // status counts for uniform rain 0..100 mm (SaylModel, same rules as src/screening.py)
   var MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
   function day(s) { if (!s) return ''; var p = s.split('-'); return +p[2] + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0]; }
   function mix(a, b, t) { return '#' + [0, 2, 4].map(function (i) { var x = parseInt(a.substr(i, 2), 16), y = parseInt(b.substr(i, 2), 16); return ('0' + Math.round(x + (y - x) * t).toString(16)).slice(-2); }).join(''); }
@@ -48,8 +48,8 @@
       this.tanks.forEach(function (c, i) { saylTank(c, { text: texts[i], level: lv[i], align: 'right' }); });
       fetch('/api/forecast').then(function (r) { return r.json(); }).then(function (f) { self.setState({ fc: f }); }).catch(function () { self.setState({ fc: { ok: false } }); });
       window.saylMapData().then(function (d) {
-        var t = []; for (var R = 0; R <= 100; R++) t.push(SaylModel.counts(R, d.schools));
-        COUNTS = t; MAP = d; self.forceUpdate();
+        var t = [], b = []; for (var R = 0; R <= 100; R++) { t.push(SaylModel.counts(R, d.schools)); b.push(SaylModel.bothCounts((function (r) { return function (sc) { return SaylModel.status(r, sc); }; })(R), d.schools)); }
+        COUNTS = t; BOTHC = b; MAP = d; self.forceUpdate();
       });
       var gl = false; try { var c = document.createElement('canvas'); gl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { }
       if (gl && window.THREE) {
@@ -78,7 +78,7 @@
     }
     syncRain(r, ch) {
       if (!this.rain2) return;
-      var on = ch === 2 || ch === 3, rr = ch === 3 ? (r || 50) : r;
+      var on = ch >= 2 && ch <= 4, rr = ch === 4 ? (r || 50) : r;
       this.rain2.set({ intensity: on ? Math.min(1, rr / 70) : 0, level: on ? Math.min(1, rr / 100) * 0.9 : 0 });
     }
     setCh(ch, scroll) {
@@ -95,7 +95,7 @@
           else { if (this.state.phase !== 'dive') this.setState({ phase: 'dive' }); this.applyDive((p - 0.08) / 0.92); }
         } else {
           if (this.state.phase !== 'map') { if (this.dive) this.dive.set({ progress: 1, glass: 0 }); this.enterMap(); }
-          var ch = Math.max(0, Math.min(4, Math.floor((px - L.dive) / L.ch)));
+          var ch = Math.max(0, Math.min(5, Math.floor((px - L.dive) / L.ch)));
           if (ch !== this.state.ch) this.setCh(ch);
         }
       }
@@ -113,23 +113,26 @@
       var self = this, H = s.H, isMap = s.phase === 'map', ch = s.ch, fc = s.fc, fok = fc && fc.ok;
       var N = MAP ? MAP.schools.length : 323, NC = MAP ? MAP.n_cells.toLocaleString('en-US') : '';
       var fcAt = fok ? fc.counts.runoff_at_school : 0, fcNear = fok ? fc.counts.runoff_nearby : 0;
-      var R = ch === 3 ? (s.rain || 50) : ch === 2 ? s.rain : 0;
+      var fcBoth = fok && MAP ? SaylModel.bothCounts(function (sc) { return (fc.schools[sc.id] || {}).status; }, MAP.schools).both : 0;
+      var R = ch === 4 ? (s.rain || 50) : (ch === 2 || ch === 3) ? s.rain : 0;
       var CH = [
         { t: 'هذه محافظة نابلس.', b: 'الخريطة مقسّمة إلى خلايا مربعة، مساحة كل خلية 100 × 100 متر' + (NC ? '، وعددها ' + NC : '') + '. وكل دبوس مدرسة، وعدد المدارس ' + N + '.' },
         { t: 'بعض الأرض أكثر قابلية للفيضان.', b: 'هذا مؤشر خطر الفيضان (FHI) من دراسة د. سمير شديد (2019)، بخمس فئات. يجمع تسعة عوامل، منها الانحدار والتصريف ومعدل المطر السنوي والغطاء الأرضي والكثافة السكانية. لا يرتبط بتاريخ، ولا يتغيّر مع المطر.' },
         { t: 'ماذا لو أمطرت؟', b: 'مطر بالكمية نفسها على المحافظة كلها. الخلايا الزرقاء هي حيث يحسب النموذج جريانًا سطحيًا، أي المطر الذي لا تحتفظ به الأرض. ولا تبيّن الخريطة إلى أين يجري هذا الماء ولا عمقه.' },
+        { t: 'حيث يجتمع الاثنان.', b: 'هذه الخطوة الأخيرة في مخطط د. سمير شديد: الخلايا التي يُحسب فيها جريان، وتقع في الوقت نفسه في فئة «مرتفعة» أو «مرتفعة جدًا» من مؤشر خطر الفيضان. لا نضع لها عتبة ولا نسمّيها إنذارًا، لأنه لا توجد سجلات فيضانات سابقة للتحقق منها.' },
         { t: 'المدارس في البلدات.', b: 'لكل مدرسة نتيجة للخلية التي تقع فيها، وللمنطقة حتى 500 متر حولها. المطر في هذه الخطوة ' + R + ' مم على كل الخلايا.' },
         { t: !fc || fok ? 'توقع الغد.' : 'لا يتوفر توقع للغد بعد.',
           b: !fc ? 'جارٍ تحميل التوقع…' : !fok ? (fc.text_ar || 'لا يتوفر توقع للمطر لليوم المطلوب.') + ' ولا يُعرض توقع قديم مكان توقع الغد.' :
             'مجموع المطر المتوقع ليوم ' + day(fc.forecast_day) + ' (بتوقيت فلسطين، النموذج الأوروبي ECMWF، بدقة نحو 9 كم): ' + (fc.rain_min === fc.rain_max ? fc.rain_max + ' مم في كل مكان' : 'من ' + fc.rain_min + ' إلى ' + fc.rain_max + ' مم') + '. ' +
             (fcAt + fcNear === 0 ? 'لا يُحسب جريان عند أي مدرسة ولا ضمن 500 متر منها، وهذا ليس ضمانًا للسلامة.'
-              : 'المدارس التي يُحسب عندها جريان: ' + fcAt + '، والتي يُحسب جريان ضمن 500 متر منها: ' + fcNear + '. وهذا لا يعني أن الماء يصل إليها.') }
+              : 'المدارس التي يُحسب عندها جريان: ' + fcAt + '، والتي يُحسب جريان ضمن 500 متر منها: ' + fcNear + '، ويجتمع الجريان عند المدرسة والخطر المرتفع عند ' + fcBoth + ' منها. وهذا لا يعني أن الماء يصل إليها.') }
       ];
       var C0 = { runoff_at_school: 0, runoff_nearby: 0, no_modelled_runoff: N, insufficient_data: 0 };
-      var cnt = ch === 4 ? (fok ? fc.counts : C0) : (COUNTS ? COUNTS[Math.max(0, Math.min(100, Math.floor(R)))] : C0);
-      var storm = (ch === 2 || ch === 3) ? Math.min(1, R / 90) : 0;
+      var cnt = ch === 5 ? (fok ? fc.counts : C0) : (COUNTS ? COUNTS[Math.max(0, Math.min(100, Math.floor(R)))] : C0);
+      var bc = BOTHC ? BOTHC[Math.max(0, Math.min(100, Math.floor(R)))] : { both: 0, runoff_only: 0, hazard_only: 0, neither: 0 };
+      var storm = (ch >= 2 && ch <= 4) ? Math.min(1, R / 90) : 0;
       var pop = s.pop, T = MAP ? MAP.text : null, KEY = { 2: 'runoff_at_school', 1: 'runoff_nearby', 0: 'no_modelled_runoff', '-1': 'insufficient_data' };
-      var rNow = ch === 4 && fok ? null : R, popKey = pop ? KEY[pop.status] : 'no_modelled_runoff', popF = pop && ch === 4 && fok ? fc.schools[pop.id] : null;
+      var rNow = ch === 5 && fok ? null : R, popKey = pop ? KEY[pop.status] : 'no_modelled_runoff', popF = pop && ch === 5 && fok ? fc.schools[pop.id] : null;
       var STC = { no_modelled_runoff: ['#F2F4F7', '#344054'], runoff_nearby: ['#FFF6ED', '#C4320A'], runoff_at_school: ['#FEF3F2', '#D92D20'], insufficient_data: ['#F2F4F7', '#475467'] };
       var stText = function (k) { return T ? T.status[k].ar : ''; }, fhiText = function (k) { return T && T.fhi_class[String(k)] ? T.fhi_class[String(k)].ar : 'لا توجد بيانات'; };
       var soak = (s.soak || [{ P: 0, Q: 0, ia: 33.9 }, { P: 0, Q: 0, ia: 9 }, { P: 0, Q: 0, ia: 1 }]).map(function (v, i) { var run = v.Q > 0.05; return { name: GROUNDS[i], P: v.P.toFixed(0), S: (v.P - v.Q).toFixed(0), Q: v.Q.toFixed(1), ia: v.ia.toFixed(0), pill: v.P < 0.5 ? 'لا مطر بعد' : run ? 'جريان' : 'الأرض تحتفظ بالمطر كله', bg: run ? '#1F4BFF' : v.P < 0.5 ? '#F2F4F7' : '#ECFDF3', fg: run ? '#FFFFFF' : v.P < 0.5 ? '#475467' : '#067647' }; });
@@ -166,11 +169,11 @@
  </div>
 </header>
 
-<section id="journey" ref=${this.set_journey} style=${'position:relative;height:' + (H + L.dive + 5 * L.ch) + 'px'}>
+<section id="journey" ref=${this.set_journey} style=${'position:relative;height:' + (H + L.dive + 6 * L.ch) + 'px'}>
  <div ref=${this.set_stage} class="sky" style=${'position:sticky;top:68px;height:' + H + 'px;overflow:hidden;background-color:' + mix('FFFFFF', '1B2436', storm)}>
   <canvas ref=${this.set_dive} role="img" aria-label="الكرة الأرضية من خلف زجاج نافذة عليه قطرات المطر" class="fade" style=${'position:absolute;inset:0;width:100%;height:100%;display:block;opacity:' + (isMap || s.noGL ? 0 : 1)}></canvas>
   <div class="fade" style=${'position:absolute;inset:0;opacity:' + (isMap ? 1 : 0) + ';pointer-events:' + (isMap ? 'auto' : 'none')}>
-   <${Map3D} rain=${R} mode=${ch === 1 ? 'hazard' : 'runoff'} lang="ar" h=${H + 'px'} view=${isMap && s.tiltReady ? 'tilt' : 'north'} fly=${ch === 3 ? s.town : ''} forecast=${ch === 4 && fok ? fc : null} onPick=${function (x) { self.setState({ pop: x || null }); }} legend=${false} controls=${isMap} autorotate=${ch === 0 || ch === 1} />
+   <${Map3D} rain=${R} mode=${ch === 1 ? 'hazard' : ch === 3 ? 'both' : 'runoff'} lang="ar" h=${H + 'px'} view=${isMap && s.tiltReady ? 'tilt' : 'north'} fly=${ch === 4 ? s.town : ''} forecast=${ch === 5 && fok ? fc : null} onPick=${function (x) { self.setState({ pop: x || null }); }} legend=${false} controls=${isMap} autorotate=${ch === 0 || ch === 1} />
   </div>
   <canvas ref=${this.set_rain2} aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
 
@@ -194,37 +197,44 @@
   </div>`}
 
   ${isMap && html`<div ref=${this.set_card} data-tilt="1" style="position:absolute;right:32px;top:28px;width:420px;max-width:calc(100% - 64px);background:#fff;border:1px solid #E4E7EC;border-radius:22px;box-shadow:0 24px 48px -20px rgba(16,24,40,.35);padding:24px 26px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box">
-   <div style="display:flex;align-items:center;gap:10px"><span style="font-size:14px;font-weight:600;color:#1F4BFF;white-space:nowrap">${ch + 1} من 5</span>
+   <div style="display:flex;align-items:center;gap:10px"><span style="font-size:14px;font-weight:600;color:#1F4BFF;white-space:nowrap">${ch + 1} من 6</span>
     <div style="flex:1;display:flex;gap:4px">${CH.map(function (c, i) { return html`<button type="button" aria-label=${c.t} aria-current=${i === ch ? 'step' : null} onClick=${function () { self.setCh(i, true); }} style="flex:1;height:20px;border:0;padding:0;background:transparent;cursor:pointer;display:flex;align-items:center"><span style=${'display:block;width:100%;height:4px;border-radius:2px;background:' + (i <= ch ? '#1F4BFF' : '#E4E7EC')}></span></button>`; })}</div></div>
    <h2 style="margin:0;font-weight:700;font-size:30px;line-height:1.35">${CH[ch].t}</h2>
    <p style="margin:0;font-size:16px;line-height:1.8;color:#475467">${CH[ch].b}</p>
-   ${ch === 2 && html`<div role="group" aria-label="كمية المطر" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;background:#F5F7FF">
+   ${(ch === 2 || ch === 3) && html`<div role="group" aria-label="كمية المطر" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;background:#F5F7FF">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><label for="rain-mm" style="font-weight:600">كمية المطر</label><span style="font-size:24px;font-weight:700;color:#1F4BFF">${s.rain} مم</span></div>
     <input id="rain-mm" type="range" min="0" max="100" step="1" value=${s.rain} onInput=${function (e) { self.setRain(Number(e.target.value)); }} style="width:100%" />
     <div style="display:flex;gap:6px;flex-wrap:wrap">${PRESETS.map(function (v) { var on = s.rain === v; return html`<button type="button" aria-pressed=${on} onClick=${function () { self.setRain(v); }} style=${'flex:1;min-width:0;padding:0 4px;white-space:nowrap;height:40px;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;border:1px solid ' + (on ? '#1F4BFF' : '#D0D5DD') + ';background:' + (on ? '#1F4BFF' : '#fff') + ';color:' + (on ? '#fff' : '#0B0D12')}>${v === 0 ? 'بلا مطر' : v + ' مم'}</button>`; })}</div>
    </div>`}
-   ${ch === 3 && html`<div role="group" aria-label="البلدة" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${TOWNS.map(function (t) { var on = s.town === t[0]; return html`<button type="button" data-magnetic="1" aria-pressed=${on} onClick=${function () { self.setState({ town: t[0], pop: null }); }} style=${'height:48px;border-radius:12px;border:1px solid ' + (on ? '#1F4BFF' : '#D0D5DD') + ';background:' + (on ? '#1F4BFF' : '#fff') + ';color:' + (on ? '#fff' : '#0B0D12') + ';font-weight:600;font-size:16px;cursor:pointer'}>${t[1]}</button>`; })}</div>`}
-   ${ch >= 2 && html`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+   ${ch === 4 && html`<div role="group" aria-label="البلدة" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${TOWNS.map(function (t) { var on = s.town === t[0]; return html`<button type="button" data-magnetic="1" aria-pressed=${on} onClick=${function () { self.setState({ town: t[0], pop: null }); }} style=${'height:48px;border-radius:12px;border:1px solid ' + (on ? '#1F4BFF' : '#D0D5DD') + ';background:' + (on ? '#1F4BFF' : '#fff') + ';color:' + (on ? '#fff' : '#0B0D12') + ';font-weight:600;font-size:16px;cursor:pointer'}>${t[1]}</button>`; })}</div>`}
+   ${ch === 3 && html`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+    <div style="border-radius:12px;background:#FDE8E7;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#B42318">${bc.both}</div><div style="font-size:13px;line-height:1.5;color:#7A271A">جريان عند المدرسة وخطر مرتفع</div></div>
+    <div style="border-radius:12px;background:#EEF2FF;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#1F4BFF">${bc.runoff_only}</div><div style="font-size:13px;line-height:1.5;color:#1D2F6F">جريان عند المدرسة فقط</div></div>
+    <div style="border-radius:12px;background:#FBF5E8;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#93370D">${bc.hazard_only}</div><div style="font-size:13px;line-height:1.5;color:#7A2E0E">خطر مرتفع دون جريان عند المدرسة</div></div></div>
+   <span style="font-size:13px;line-height:1.7;color:#667085">«خطر مرتفع» هنا يعني فئة «مرتفعة» أو «مرتفعة جدًا» من مؤشر خطر الفيضان. وفي بطاقة كل مدرسة يبقى الأمران منفصلين.</span>`}
+   ${ch >= 2 && ch !== 3 && html`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
     <div style="border-radius:12px;background:#FEF3F2;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#D92D20">${cnt.runoff_at_school}</div><div style="font-size:13px;line-height:1.5;color:#7A271A">جريان عند المدرسة</div></div>
     <div style="border-radius:12px;background:#FFF6ED;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#C4320A">${cnt.runoff_nearby}</div><div style="font-size:13px;line-height:1.5;color:#7E2410">جريان ضمن 500 م</div></div>
     <div style="border-radius:12px;background:#F2F4F7;padding:10px 12px"><div style="font-size:26px;font-weight:700">${cnt.no_modelled_runoff}</div><div style="font-size:13px;line-height:1.5;color:#344054">لا جريان ضمن 500 م</div></div></div>
-   ${cnt.insufficient_data > 0 && html`<span style="font-size:13px;color:#475467">بيانات غير كافية: ${cnt.insufficient_data} مدرسة.</span>`}
-   <span style="font-size:13px;line-height:1.7;color:#667085">الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة، وعدم وجوده ليس ضمانًا للسلامة.</span>`}
+   ${ch !== 3 && cnt.insufficient_data > 0 && html`<span style="font-size:13px;color:#475467">بيانات غير كافية: ${cnt.insufficient_data} مدرسة.</span>`}
+   ${ch !== 3 && html`<span style="font-size:13px;line-height:1.7;color:#667085">الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة، وعدم وجوده ليس ضمانًا للسلامة.</span>`}`}
    <div style="display:flex;gap:8px;align-items:center">
     <button type="button" disabled=${ch === 0} onClick=${function () { self.setCh(Math.max(0, ch - 1), true); }} style=${btn + (ch === 0 ? ';opacity:.45;cursor:default' : '')}>السابق</button>
-    <button type="button" data-magnetic="1" onClick=${function () { self.setCh(ch === 4 ? 0 : ch + 1, true); }} style="height:44px;padding:0 20px;border-radius:10px;border:0;background:#1F4BFF;color:#fff;font-weight:600;font-size:15px;cursor:pointer">${ch === 4 ? 'من البداية' : 'التالي'}</button>
+    <button type="button" data-magnetic="1" onClick=${function () { self.setCh(ch === 5 ? 0 : ch + 1, true); }} style="height:44px;padding:0 20px;border-radius:10px;border:0;background:#1F4BFF;color:#fff;font-weight:600;font-size:15px;cursor:pointer">${ch === 5 ? 'من البداية' : 'التالي'}</button>
     <div style="flex:1"></div>
     <button type="button" onClick=${function () { self.el.journey.scrollIntoView({ behavior: 'smooth' }); }} style="height:44px;padding:0 8px;border:0;background:transparent;color:#475467;font-size:14px;cursor:pointer;text-decoration:underline">من الفضاء مرة أخرى</button>
    </div>
   </div>
   <div style="position:absolute;left:116px;bottom:32px;display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.95);border:1px solid #E4E7EC;font-size:13px;color:#344054">
-   <span style="font-weight:600;font-size:14px;color:#0B0D12">${ch === 1 ? 'مؤشر خطر الفيضان (FHI)' : ch === 4 ? 'الجريان المحسوب لتوقع الغد' : 'الجريان المحسوب (مم)'}</span>
-   <div style="display:flex;gap:3px;width:280px">${(ch === 1 ? [['#D3DFEC', fhiText(1)], ['#A9C2E0', fhiText(2)], ['#F6D77A', fhiText(3)], ['#F5AB63', fhiText(4)], ['#E5352B', fhiText(5)]] : [['#C4CCD8', 'لا جريان'], ['#9DB7FF', 'قليل'], ['#1F4BFF', 'أكثر']]).map(function (l) { return html`<span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style=${'height:8px;border-radius:2px;background:' + l[0]}></span><span style="font-size:12px;line-height:1.4;color:#475467">${l[1]}</span></span>`; })}</div>
-   ${ch !== 1 && html`<span style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;max-width:280px"><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#E5352B"></span>عند المدرسة</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#EF8A3B"></span>ضمن 500 م</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#0B0D12"></span>لا جريان ضمن 500 م</span></span>`}
+   <span style="font-weight:600;font-size:14px;color:#0B0D12">${ch === 1 ? 'مؤشر خطر الفيضان (FHI)' : ch === 3 ? 'حيث يجتمع الجريان والخطر المرتفع' : ch === 5 ? 'الجريان المحسوب لتوقع الغد' : 'الجريان المحسوب (مم)'}</span>
+   <div style="display:flex;gap:3px;width:280px">${(ch === 3 ? [['#B42318', 'الاثنان معًا'], ['#9DB7FF', 'جريان فقط'], ['#F1E4C8', 'خطر مرتفع فقط'], ['#C4CCD8', 'لا شيء منهما']] : ch === 1 ? [['#D3DFEC', fhiText(1)], ['#A9C2E0', fhiText(2)], ['#F6D77A', fhiText(3)], ['#F5AB63', fhiText(4)], ['#E5352B', fhiText(5)]] : [['#C4CCD8', 'لا جريان'], ['#9DB7FF', 'قليل'], ['#1F4BFF', 'أكثر']]).map(function (l) { return html`<span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style=${'height:8px;border-radius:2px;background:' + l[0]}></span><span style="font-size:12px;line-height:1.4;color:#475467">${l[1]}</span></span>`; })}</div>
+   ${ch === 3 && html`<span style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;max-width:280px"><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#B42318"></span>الاثنان معًا عند المدرسة</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#0B0D12"></span>غير ذلك</span></span>`}
+   ${ch !== 1 && ch !== 3 && html`<span style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;max-width:280px"><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#E5352B"></span>عند المدرسة</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#EF8A3B"></span>ضمن 500 م</span><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#0B0D12"></span>لا جريان ضمن 500 م</span></span>`}
   </div>
   ${pop && html`<div role="dialog" aria-label=${pop.ar || 'مدرسة'} style=${'position:absolute;left:' + Math.max(170, pop.x) + 'px;top:' + Math.max(270, pop.y) + 'px;width:310px;transform:translate(-50%,calc(-100% - 18px));background:#fff;border-radius:18px;box-shadow:0 24px 48px -16px rgba(16,24,40,.4);border:1px solid #E4E7EC;padding:16px 18px;display:flex;flex-direction:column;gap:10px;z-index:5'}>
    <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1"><div style="font-weight:700;font-size:17px;line-height:1.5">${pop.ar}</div><div dir="ltr" style="font-family:'Geist Mono',monospace;font-size:11px;color:#667085;text-align:right">${pop.id}</div></div><button type="button" aria-label="إغلاق" onClick=${function () { self.setState({ pop: null }); }} style="width:34px;height:34px;border-radius:8px;border:0;background:#F2F4F7;cursor:pointer;font-size:17px">×</button></div>
    <div style=${'border-radius:12px;padding:10px 12px;font-weight:600;line-height:1.6;background:' + STC[popKey][0] + ';color:' + STC[popKey][1]}>${stText(popKey)}<span style="font-weight:400">${rNow != null ? ' · ' + rNow + ' مم على كل الخلايا' : ' · توقع الغد'}</span></div>
+   ${ch === 3 && pop.status === 2 && pop.k >= 4 && html`<div style="border-radius:12px;padding:8px 12px;font-weight:600;background:#FDE8E7;color:#B42318">يجتمع هنا الأمران: جريان عند المدرسة، وخطر مرتفع.</div>`}
    <div style="font-size:14px;line-height:1.8;color:#344054">${popF && popF.R != null ? html`المطر المتوقع هنا <b>${popF.R} مم</b>${popF.Q > 0 ? html`، والجريان المحسوب <b>${popF.Q_ar}</b>` : ''}. ` : ''}يبدأ النموذج بحساب جريان في هذه الخلية عندما يزيد المطر على <b>${pop.ia != null ? pop.ia.toFixed(1) : '؟'} مم</b>. مؤشر خطر الفيضان (على المدى الطويل): <b>${fhiText(pop.k)}</b>.</div>
   </div>`}`}
  </div>

@@ -71,6 +71,7 @@ function saylMap(canvas, data, opt) {
   function lerp3(a, b, t, out, o) { out[o] = a[0] + (b[0] - a[0]) * t; out[o + 1] = a[1] + (b[1] - a[1]) * t; out[o + 2] = a[2] + (b[2] - a[2]) * t; }
   function hex(x) { C.set(x); C.convertSRGBToLinear(); return [C.r, C.g, C.b]; }
   var DRY = hex(0xc4ccd8), W1 = hex(0x9db7ff), W2 = hex(0x1f4bff), W3 = hex(0x0a237f);
+  var BOTH = hex(0xb42318), SAND = hex(0xf1e4c8);
   var HZ = [DRY, hex(0xd3dfec), hex(0xa9c2e0), hex(0xf6d77a), hex(0xf5ab63), hex(0xe5352b)];
   var HH = [0.6, 1, 1.6, 2.6, 4.2, 7];
 
@@ -81,6 +82,10 @@ function saylMap(canvas, data, opt) {
       if (st.mode === 'hazard') { tgt[n] = HH[K[n]] || 0.6; var c = HZ[K[n]] || DRY; tcol[n * 3] = c[0]; tcol[n * 3 + 1] = c[1]; tcol[n * 3 + 2] = c[2]; continue; }
       var q = G ? (gq === 65535 ? 0 : gq / 100) : SaylModel.Q(R, S[n]);
       tgt[n] = 0.6 + q * 0.8;
+      if (st.mode === 'both') {                     // where runoff (Q > 0) and FHI High/Very high meet
+        var hiK = K[n] >= 4, cb = q > 0 && hiK ? BOTH : q > 0 ? W1 : hiK ? SAND : DRY;
+        tcol[n * 3] = cb[0]; tcol[n * 3 + 1] = cb[1]; tcol[n * 3 + 2] = cb[2]; continue;
+      }
       if (q <= 0) { tcol[n * 3] = DRY[0]; tcol[n * 3 + 1] = DRY[1]; tcol[n * 3 + 2] = DRY[2]; }
       else { var t = Math.min(q / 45, 1); if (t < 0.4) lerp3(W1, W2, t / 0.4, tcol, n * 3); else lerp3(W2, W3, (t - 0.4) / 0.6, tcol, n * 3); }
     }
@@ -97,6 +102,7 @@ function saylMap(canvas, data, opt) {
       var c;
       if (any && !on) c = 0xffffff;
       else if (st.mode === 'hazard') c = 0x0b0d12;
+      else if (st.mode === 'both') { var sb = status(s); c = sb < 0 ? 0x98a2b3 : (sb === 2 && s.k >= 4 ? 0xb42318 : 0x0b0d12); }
       else { var sc = status(s); c = sc < 0 ? 0x98a2b3 : [0x0b0d12, 0xef8a3b, 0xe5352b][sc]; }
       C.set(c); pins.setColorAt(k, C);
     }
@@ -128,7 +134,7 @@ function saylMap(canvas, data, opt) {
     raf = requestAnimationFrame(tick);
     if (!visible) return;
     if (anim) anim = stepCells(reduce);
-    var rainOn = st.mode === 'runoff' && st.rain > 0 && !reduce;
+    var rainOn = (st.mode === 'runoff' || st.mode === 'both') && st.rain > 0 && !reduce;
     rain.visible = rainOn;
     if (rainOn) {
       var live = Math.round(RN * Math.min(1, st.rain / 60)), p = rpos;

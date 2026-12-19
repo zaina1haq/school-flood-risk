@@ -79,6 +79,35 @@ def test_page_status_equals_the_school_tools(mapdata, mm):
     assert page == tools
 
 
+@pytest.mark.parametrize("mm", SCENARIOS)
+def test_both_view_equals_the_school_tools(mapdata, mm):
+    """The 'both' view (last box of Dr. Shadeed's sketch): runoff at the school cell AND FHI class High or Very high,
+    from the tools' own status and class, with no threshold of its own."""
+    from mcp_server import data as D
+    from mcp_server.tools.point_query import cell_report
+    ctx, err = D.rain_context("scenario", scenario_mm=float(mm))
+    assert err is None
+    sch = D.schools()
+    rep = cell_report(sch.row.to_numpy(int), sch.col.to_numpy(int), ctx)
+    tools = {s: x["runoff_status"] == "runoff_at_school" and x["fhi_class"] >= 4 for s, x in zip(sch.school_id, rep)}
+    page = {s["id"]: _page_status(mm, s) == "runoff_at_school" and s["k"] >= 4 for s in mapdata["schools"]}
+    assert page == tools
+    if mm == 50:
+        assert sum(page.values()) == 262                     # 185 Very high + 77 High
+
+
+def test_page_javascript_both_view_equals_python(mapdata):
+    sch = [{k: s[k] for k in ("id", "s", "sn", "cov", "k")} for s in mapdata["schools"]]
+    js = _node(f"const M=require({json.dumps(str(MODEL_JS))});M.setRatio(0.2);const S={json.dumps(sch)};"
+               f"console.log(JSON.stringify({json.dumps(SCENARIOS)}.map(r=>M.bothCounts(s=>M.status(r,s),S))))")
+    for mm, c in zip(SCENARIOS, js):
+        st = [(_page_status(mm, s), s["k"]) for s in sch]
+        assert c["both"] == sum(1 for x, k in st if x == "runoff_at_school" and k >= 4)
+        assert c["runoff_only"] == sum(1 for x, k in st if x == "runoff_at_school" and k < 4)
+        assert c["hazard_only"] == sum(1 for x, k in st if x != "runoff_at_school" and k >= 4)
+        assert sum(c.values()) == len(sch)
+
+
 def _node(script: str):
     node = shutil.which("node")
     if node is None:
