@@ -10,10 +10,10 @@
   function ss(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   // Each number is documented: tests counted with pytest --collect-only (19 Dec); 104,329 and 8,221 in docs/DATABASE.md and
   // docs/SCIENCE_SUMMARY.md; 10 documents and 253 passages in catalogue/layers.yaml.
-  var NUMBERS = [['1,630', 'فحصًا آليًا في المستودع، نشغّلها يدويًا بأداة pytest، إذ لا توجد خدمة فحص تلقائي'],
-    ['104,329', 'مسافة بين المدارس أُعيد حسابها في QGIS، دون أي فرق'],
-    ['8,221', 'قيمة من بيانات الجهاز المركزي للإحصاء الفلسطيني في قاعدة البيانات، كلها مطابقة للمصدر'],
-    ['253', 'مقطعًا من 10 وثائق يبحث فيها المساعد ويستشهد بها']];
+  var NUMBERS = [['1,630', 'فحصًا آليًا للتأكد من أن الحسابات تعطي النتيجة الصحيحة'],
+    ['104,329', 'مسافة بين المدارس حُسبت مرة ثانية ببرنامج مستقل، وجاءت كلها متطابقة'],
+    ['8,221', 'رقمًا من الجهاز المركزي للإحصاء الفلسطيني، كما نُشرت دون أي تغيير'],
+    ['253', 'مقطعًا من 10 أبحاث ووثائق، يجيب منها المساعد ويذكر مصدر كل معلومة']];
   var TOWNS = [['Nablus', 'نابلس'], ['Beita', 'بيتا'], ['Huwwara', 'حوارة'], ['\u2018Aqrab\u0101', 'عقربا']];
   var PRESETS = [0, 10, 25, 50, 80];
   var GROUNDS = ['تربة وحقول', 'سفح صخري', 'أسطح وطرق'];
@@ -82,7 +82,8 @@
       this.rain2.set({ intensity: on ? Math.min(1, rr / 70) : 0, level: on ? Math.min(1, rr / 100) * 0.9 : 0 });
     }
     setCh(ch, scroll) {
-      this.setState({ ch: ch, pop: null }); this.syncRain(this.state.rain, ch);
+      var r = ch === 3 && !this.state.rain ? 50 : this.state.rain;           // "both" step: show it with rain
+      this.setState({ ch: ch, pop: null, rain: r }); this.syncRain(r, ch);
       if (scroll && this.el.journey) { var L = this.lens(), top = window.scrollY + this.el.journey.getBoundingClientRect().top - 68 + L.dive + ch * L.ch + 2; window.scrollTo({ top: top, behavior: 'smooth' }); }
     }
     scrollStep() {
@@ -117,15 +118,15 @@
       var R = ch === 4 ? (s.rain || 50) : (ch === 2 || ch === 3) ? s.rain : 0;
       var CH = [
         { t: 'هذه محافظة نابلس.', b: 'الخريطة مقسّمة إلى خلايا مربعة، مساحة كل خلية 100 × 100 متر' + (NC ? '، وعددها ' + NC : '') + '. وكل دبوس مدرسة، وعدد المدارس ' + N + '.' },
-        { t: 'بعض الأرض أكثر قابلية للفيضان.', b: 'هذا مؤشر خطر الفيضان (FHI) من دراسة د. سمير شديد (2019)، بخمس فئات. يجمع تسعة عوامل، منها الانحدار والتصريف ومعدل المطر السنوي والغطاء الأرضي والكثافة السكانية. لا يرتبط بتاريخ، ولا يتغيّر مع المطر.' },
-        { t: 'ماذا لو أمطرت؟', b: 'مطر بالكمية نفسها على المحافظة كلها. الخلايا الزرقاء هي حيث يحسب النموذج جريانًا سطحيًا، أي المطر الذي لا تحتفظ به الأرض. ولا تبيّن الخريطة إلى أين يجري هذا الماء ولا عمقه.' },
-        { t: 'حيث يجتمع الاثنان.', b: 'هذه الخطوة الأخيرة في مخطط د. سمير شديد: الخلايا التي يُحسب فيها جريان، وتقع في الوقت نفسه في فئة «مرتفعة» أو «مرتفعة جدًا» من مؤشر خطر الفيضان. لا نضع لها عتبة ولا نسمّيها إنذارًا، لأنه لا توجد سجلات فيضانات سابقة للتحقق منها.' },
-        { t: 'المدارس في البلدات.', b: 'لكل مدرسة نتيجة للخلية التي تقع فيها، وللمنطقة حتى 500 متر حولها. المطر في هذه الخطوة ' + R + ' مم على كل الخلايا.' },
+        { t: 'بعض الأرض أكثر قابلية للفيضان.', b: 'تبيّن هذه الخريطة مدى قابلية كل خلية للفيضان، بخمس درجات من «منخفضة جدًا» إلى «مرتفعة جدًا». تجمع تسعة عوامل، منها انحدار الأرض ومجاري المياه ومعدل المطر السنوي ونوع الغطاء الأرضي والكثافة السكانية. وهي ثابتة لا تتغيّر مع المطر. المصدر: دراسة د. سمير شديد (2019).' },
+        { t: 'ماذا لو أمطرت؟', b: 'هنا تسقط كمية المطر نفسها على المحافظة كلها. الخلايا الزرقاء هي حيث يكون المطر أكثر مما تمتصه الأرض، فيجري الماء على سطحها. ولا تبيّن الخريطة إلى أين يذهب هذا الماء ولا كم يكون عمقه.' },
+        { t: 'حيث يجتمع الاثنان.', b: 'الأحمر هو حيث يحدث أمران معًا: المطر أكثر مما تمتصه الأرض فيجري الماء على سطحها، والأرض من الأكثر قابلية للفيضان. المدارس في هذه الأماكن هي التي يُنظر إليها أولًا. وهذا ليس إنذارًا، ولا يعني أن الماء سيصل إلى المدرسة.' },
+        { t: 'المدارس في البلدات.', b: 'لكل مدرسة نتيجتان: الخلية التي تقع فيها، والمنطقة حتى 500 متر حولها. والمطر هنا ' + R + ' مم في كل مكان.' },
         { t: !fc || fok ? 'توقع الغد.' : 'لا يتوفر توقع للغد بعد.',
           b: !fc ? 'جارٍ تحميل التوقع…' : !fok ? (fc.text_ar || 'لا يتوفر توقع للمطر لليوم المطلوب.') + ' ولا يُعرض توقع قديم مكان توقع الغد.' :
-            'مجموع المطر المتوقع ليوم ' + day(fc.forecast_day) + ' (بتوقيت فلسطين، النموذج الأوروبي ECMWF، بدقة نحو 9 كم): ' + (fc.rain_min === fc.rain_max ? fc.rain_max + ' مم في كل مكان' : 'من ' + fc.rain_min + ' إلى ' + fc.rain_max + ' مم') + '. ' +
-            (fcAt + fcNear === 0 ? 'لا يُحسب جريان عند أي مدرسة ولا ضمن 500 متر منها، وهذا ليس ضمانًا للسلامة.'
-              : 'المدارس التي يُحسب عندها جريان: ' + fcAt + '، والتي يُحسب جريان ضمن 500 متر منها: ' + fcNear + '، ويجتمع الجريان عند المدرسة والخطر المرتفع عند ' + fcBoth + ' منها. وهذا لا يعني أن الماء يصل إليها.') }
+            'مجموع المطر المتوقع ليوم ' + day(fc.forecast_day) + ' (بتوقيت فلسطين، من النموذج الأوروبي للطقس ECMWF): ' + (fc.rain_min === fc.rain_max ? fc.rain_max + ' مم في كل مكان' : 'من ' + fc.rain_min + ' إلى ' + fc.rain_max + ' مم') + '. ' +
+            (fcAt + fcNear === 0 ? 'حسب هذا التوقع، لا يجري الماء عند أي مدرسة ولا على بعد 500 متر منها. وهذا ليس ضمانًا للسلامة.'
+              : 'حسب هذا التوقع، يجري الماء في خلية ' + fcAt + ' مدرسة، وعلى بعد 500 متر من ' + fcNear + ' مدرسة أخرى. ومن الأولى ' + fcBoth + ' أرضها من الأكثر قابلية للفيضان. وهذا لا يعني أن الماء سيصل إليها.') }
       ];
       var C0 = { runoff_at_school: 0, runoff_nearby: 0, no_modelled_runoff: N, insufficient_data: 0 };
       var cnt = ch === 5 ? (fok ? fc.counts : C0) : (COUNTS ? COUNTS[Math.max(0, Math.min(100, Math.floor(R)))] : C0);
@@ -138,9 +139,9 @@
       var soak = (s.soak || [{ P: 0, Q: 0, ia: 33.9 }, { P: 0, Q: 0, ia: 9 }, { P: 0, Q: 0, ia: 1 }]).map(function (v, i) { var run = v.Q > 0.05; return { name: GROUNDS[i], P: v.P.toFixed(0), S: (v.P - v.Q).toFixed(0), Q: v.Q.toFixed(1), ia: v.ia.toFixed(0), pill: v.P < 0.5 ? 'لا مطر بعد' : run ? 'جريان' : 'الأرض تحتفظ بالمطر كله', bg: run ? '#1F4BFF' : v.P < 0.5 ? '#F2F4F7' : '#ECFDF3', fg: run ? '#FFFFFF' : v.P < 0.5 ? '#475467' : '#067647' }; });
       var L = this.lens(), Map3D = window.SaylMap3D;
       var cards = [
-        { n: '01 · الأرض', t: 'كم مطرًا تحتمل الأرض؟', b: 'التربة تحتفظ بالمطر، أما الصخر والأسطح والطرق فتحتفظ بالقليل. ولكل خلية مساحتها 100 متر، تحدّد البيانات المنشورة كم مليمترًا تحتفظ به الأرض قبل أن يبدأ الجريان.', bg: '#FFFFFF', fg: '#0B0D12', art: '#F2F5FF', i: 0 },
-        { n: '02 · المطر', t: 'كم مطرًا يُتوقع غدًا؟', b: 'يأخذ سَيل مجموع المطر المتوقع للغد، من منتصف الليل إلى منتصف الليل بتوقيت فلسطين، من النموذج الأوروبي ECMWF (نقاط تبعد نحو 9 كم). وحيث يكون التحديث التلقائي مثبّتًا، يُبحث عن توقع جديد كل ساعة. ولا يُعرض توقع قديم على أنه توقع الغد.', bg: '#1F4BFF', fg: '#FFFFFF', art: 'rgba(255,255,255,.14)', i: 1 },
-        { n: '03 · المدارس', t: 'هل يُحسب جريان عند المدرسة أو قربها؟', b: 'يفحص سَيل الخلية التي تقع فيها كل مدرسة والمنطقة حتى 500 متر حولها، ويعرض النتيجة بجانب مؤشر خطر الفيضان. ولا يقول إن كان الماء سيصل إلى المدرسة، ولا كم سيكون عمقه.', bg: '#0B0D12', fg: '#FFFFFF', art: '#F6F7F9', i: 2 }
+        { n: '01 · الأرض', t: 'كم مطرًا تحتمل الأرض؟', b: 'التربة تمتص المطر، أما الصخر والأسطح والطرق فتمتص القليل. ولكل خلية مساحتها 100 متر، نعرف كم مليمترًا من المطر تمتص الأرض قبل أن يبدأ الماء بالجريان.', bg: '#FFFFFF', fg: '#0B0D12', art: '#F2F5FF', i: 0 },
+        { n: '02 · المطر', t: 'كم مطرًا يُتوقع غدًا؟', b: 'يأخذ سَيل مجموع المطر المتوقع للغد، من منتصف الليل إلى منتصف الليل بتوقيت فلسطين، من النموذج الأوروبي للطقس ECMWF. وحين يكون التحديث التلقائي مفعّلًا يتجدّد التوقع كل ساعة. ويُكتب دائمًا تاريخ التوقع، ولا يُعرض توقع قديم على أنه توقع الغد.', bg: '#1F4BFF', fg: '#FFFFFF', art: 'rgba(255,255,255,.14)', i: 1 },
+        { n: '03 · المدارس', t: 'هل يُحسب جريان عند المدرسة أو قربها؟', b: 'ينظر سَيل إلى الخلية التي تقع فيها كل مدرسة وإلى المنطقة حتى 500 متر حولها، ويعرض النتيجة بجانب قابلية الأرض للفيضان. ولا يقول إن كان الماء سيصل إلى المدرسة، ولا كم سيكون عمقه.', bg: '#0B0D12', fg: '#FFFFFF', art: '#F6F7F9', i: 2 }
       ];
       var ART = [
         html`<svg width="220" height="170" viewBox="0 0 220 170" aria-hidden="true"><rect x="10" y="70" width="200" height="90" rx="10" fill="#E7D3B3"/><rect x="10" y="70" width="200" height="12" rx="4" fill="#7BA05B"/><rect x="10" y="88" width="200" height="34" fill="#1F4BFF" opacity=".28"/><path d="M60 20v26M90 10v30M120 22v24M150 12v28" stroke="#1F4BFF" stroke-width="3" stroke-linecap="round"/></svg>`,
@@ -149,9 +150,9 @@
       ];
       var trip = [
         { n: '01 · الغيمة', t: 'مطر متوقع', b: 'يعطي التوقع مجموع مطر الغد، بالمليمتر، لكل خلية.', d: 'M30 60a16 16 0 0 1 3-31 22 22 0 0 1 42 4 14 14 0 0 1 3 27z', o: 1 },
-        { n: '02 · الأرض', t: 'الأرض تحتفظ بأول المطر', b: 'التربة والنبات والمنخفضات الصغيرة تحتفظ بأول المليمترات (Ia). لا جريان بعد.', d: 'M14 80h92M14 92h92M14 104h92', o: 0.7 },
-        { n: '03 · الجريان', t: 'جزء مما يزيد يجري', b: 'بعد أن يتجاوز المطر Ia، يتحوّل جزء من المطر الزائد إلى جريان، وتبقى الأرض تحتفظ بجزء آخر منه.', d: 'M10 84c14-8 26-8 40 0s26 8 40 0 20-6 20-6', o: 0.5 },
-        { n: '04 · المدرسة', t: 'سَيل يعطي النتيجة', b: 'جريان محسوب عند المدرسة، أو ضمن 500 متر منها، أو لا جريان. أما أين يذهب الماء بعد ذلك فلا يحسبه النموذج.', d: 'M36 104V70l24-16 24 16v34zM52 104V88h16v16', o: 0.3 }
+        { n: '02 · الأرض', t: 'الأرض تحتفظ بأول المطر', b: 'التربة والنبات والحفر الصغيرة تمتص أول المليمترات من المطر، فلا يجري الماء بعد.', d: 'M14 80h92M14 92h92M14 104h92', o: 0.7 },
+        { n: '03 · الجريان', t: 'جزء مما يزيد يجري', b: 'حين يتجاوز المطر ما تمتصه الأرض أولًا، يجري جزء من المطر الزائد على السطح، وتمتص الأرض جزءًا آخر.', d: 'M10 84c14-8 26-8 40 0s26 8 40 0 20-6 20-6', o: 0.5 },
+        { n: '04 · المدرسة', t: 'سَيل يعطي النتيجة', b: 'يجري الماء في خلية المدرسة، أو على بعد 500 متر منها، أو لا يجري. أما أين يذهب الماء بعد ذلك، فلا يتتبّعه سَيل.', d: 'M36 104V70l24-16 24 16v34zM52 104V88h16v16', o: 0.3 }
       ];
       var openAgent = function () { self.setState({ wipe: true }); setTimeout(goAgent, 600); };
       var btn = 'height:44px;padding:0 16px;border-radius:10px;border:1px solid #D0D5DD;background:#fff;font-weight:500;font-size:15px;cursor:pointer';
@@ -181,7 +182,7 @@
    <div style="max-width:1320px;width:100%;margin:0 auto;padding:0 32px 120px;box-sizing:border-box">
     <div style="max-width:700px;display:flex;flex-direction:column;gap:22px;pointer-events:auto">
      <h1 ref=${this.set_h1} style="margin:0;font-weight:700;font-size:clamp(42px,5.4vw,72px);line-height:1.25;text-shadow:0 2px 24px rgba(255,255,255,.9)">اعرف أين يتحوّل المطر إلى جريان حول كل مدرسة.</h1>
-     <p style="margin:0;font-size:19px;color:#344054;max-width:580px;text-shadow:0 1px 12px rgba(255,255,255,.9)">أداة فحص لمدارس محافظة نابلس (${N} مدرسة)، وليست توقعًا للفيضانات ولا إنذارًا.</p>
+     <p style="margin:0;font-size:19px;color:#344054;max-width:580px;text-shadow:0 1px 12px rgba(255,255,255,.9)">يساعدك سَيل على معرفة أيّ مدارس محافظة نابلس (${N} مدرسة) يُنظر إليها أولًا حين يُتوقع المطر. وهو ليس توقعًا للفيضانات ولا إنذارًا.</p>
      <div ref=${this.set_btns} style="display:flex;gap:12px;flex-wrap:wrap">
       <button type="button" data-magnetic="1" onClick=${function () { var r = self.el.journey.getBoundingClientRect(); window.scrollTo({ top: window.scrollY + r.top - 68 + L.dive + 2, behavior: 'smooth' }); }} style="height:56px;padding:0 28px;border-radius:14px;border:0;background:#1F4BFF;color:#fff;font-weight:600;font-size:17px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(31,75,255,.7)">شاهد الخريطة</button>
       <button type="button" data-magnetic="1" onClick=${openAgent} style="height:56px;padding:0 26px;border-radius:14px;border:1px solid #D0D5DD;background:rgba(255,255,255,.92);font-weight:600;font-size:17px;cursor:pointer">اسأل عن مدرسة</button>
@@ -211,7 +212,7 @@
     <div style="border-radius:12px;background:#FDE8E7;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#B42318">${bc.both}</div><div style="font-size:13px;line-height:1.5;color:#7A271A">جريان عند المدرسة وخطر مرتفع</div></div>
     <div style="border-radius:12px;background:#EEF2FF;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#1F4BFF">${bc.runoff_only}</div><div style="font-size:13px;line-height:1.5;color:#1D2F6F">جريان عند المدرسة فقط</div></div>
     <div style="border-radius:12px;background:#FBF5E8;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#93370D">${bc.hazard_only}</div><div style="font-size:13px;line-height:1.5;color:#7A2E0E">خطر مرتفع دون جريان عند المدرسة</div></div></div>
-   <span style="font-size:13px;line-height:1.7;color:#667085">«خطر مرتفع» هنا يعني فئة «مرتفعة» أو «مرتفعة جدًا» من مؤشر خطر الفيضان. وفي بطاقة كل مدرسة يبقى الأمران منفصلين.</span>`}
+   <span style="font-size:13px;line-height:1.7;color:#667085">«خطر مرتفع» يعني أن الأرض مصنّفة «مرتفعة» أو «مرتفعة جدًا» في مؤشر خطر الفيضان.</span>`}
    ${ch >= 2 && ch !== 3 && html`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
     <div style="border-radius:12px;background:#FEF3F2;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#D92D20">${cnt.runoff_at_school}</div><div style="font-size:13px;line-height:1.5;color:#7A271A">جريان عند المدرسة</div></div>
     <div style="border-radius:12px;background:#FFF6ED;padding:10px 12px"><div style="font-size:26px;font-weight:700;color:#C4320A">${cnt.runoff_nearby}</div><div style="font-size:13px;line-height:1.5;color:#7E2410">جريان ضمن 500 م</div></div>
@@ -235,7 +236,7 @@
    <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1"><div style="font-weight:700;font-size:17px;line-height:1.5">${pop.ar}</div><div dir="ltr" style="font-family:'Geist Mono',monospace;font-size:11px;color:#667085;text-align:right">${pop.id}</div></div><button type="button" aria-label="إغلاق" onClick=${function () { self.setState({ pop: null }); }} style="width:34px;height:34px;border-radius:8px;border:0;background:#F2F4F7;cursor:pointer;font-size:17px">×</button></div>
    <div style=${'border-radius:12px;padding:10px 12px;font-weight:600;line-height:1.6;background:' + STC[popKey][0] + ';color:' + STC[popKey][1]}>${stText(popKey)}<span style="font-weight:400">${rNow != null ? ' · ' + rNow + ' مم على كل الخلايا' : ' · توقع الغد'}</span></div>
    ${ch === 3 && pop.status === 2 && pop.k >= 4 && html`<div style="border-radius:12px;padding:8px 12px;font-weight:600;background:#FDE8E7;color:#B42318">يجتمع هنا الأمران: جريان عند المدرسة، وخطر مرتفع.</div>`}
-   <div style="font-size:14px;line-height:1.8;color:#344054">${popF && popF.R != null ? html`المطر المتوقع هنا <b>${popF.R} مم</b>${popF.Q > 0 ? html`، والجريان المحسوب <b>${popF.Q_ar}</b>` : ''}. ` : ''}يبدأ النموذج بحساب جريان في هذه الخلية عندما يزيد المطر على <b>${pop.ia != null ? pop.ia.toFixed(1) : '؟'} مم</b>. مؤشر خطر الفيضان (على المدى الطويل): <b>${fhiText(pop.k)}</b>.</div>
+   <div style="font-size:14px;line-height:1.8;color:#344054">${popF && popF.R != null ? html`المطر المتوقع هنا <b>${popF.R} مم</b>${popF.Q > 0 ? html`، والجريان المحسوب <b>${popF.Q_ar}</b>` : ''}. ` : ''}يبدأ الجريان في هذه الخلية عندما يزيد المطر على <b>${pop.ia != null ? pop.ia.toFixed(1) : '؟'} مم</b>. قابلية الأرض للفيضان: <b>${fhiText(pop.k)}</b>.</div>
   </div>`}`}
  </div>
 </section>
@@ -248,12 +249,12 @@
   </div>
   <div style="background:#fff;border:1px solid #E4E7EC;border-radius:28px;padding:12px;box-shadow:0 30px 60px -40px rgba(16,24,40,.3)">
    <canvas ref=${this.set_soak} role="img" aria-label="غيوم تمطر على تربة وسفح صخري وأسطح وطرق. التربة تحتفظ بمعظم المطر، ويجري الماء عن الأسطح والطرق." style="display:block;width:100%;height:420px"></canvas>
-   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:8px 24px 16px">${soak.map(function (g) { return html`<div style="display:flex;flex-direction:column;gap:6px"><span style=${'align-self:flex-start;font-size:14px;font-weight:600;padding:2px 12px;border-radius:12px;background:' + g.bg + ';color:' + g.fg}>${g.pill}</span><span style="font-size:15px;color:#475467">المطر <b style="color:#0B0D12">${g.P} مم</b> · احتفظت به الأرض <b style="color:#0B0D12">${g.S} مم</b> · الجريان <b style="color:#1F4BFF">${g.Q} مم</b></span><span style="font-size:14px;color:#667085">يبدأ الجريان هنا بعد ${g.ia} مم (Ia)</span></div>`; })}</div>
+   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:8px 24px 16px">${soak.map(function (g) { return html`<div style="display:flex;flex-direction:column;gap:6px"><span style=${'align-self:flex-start;font-size:14px;font-weight:600;padding:2px 12px;border-radius:12px;background:' + g.bg + ';color:' + g.fg}>${g.pill}</span><span style="font-size:15px;color:#475467">المطر <b style="color:#0B0D12">${g.P} مم</b> · احتفظت به الأرض <b style="color:#0B0D12">${g.S} مم</b> · الجريان <b style="color:#1F4BFF">${g.Q} مم</b></span><span style="font-size:14px;color:#667085">يبدأ الجريان هنا بعد ${g.ia} مم</span></div>`; })}</div>
   </div>
   <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
    <button type="button" data-magnetic="1" aria-pressed=${s.soakOn} onClick=${function () { var on = !s.soakOn; self.setState({ soakOn: on }); if (self.soakApi) self.soakApi.set({ raining: on }); }} style="height:48px;padding:0 24px;border-radius:12px;border:0;background:#1F4BFF;color:#fff;font-weight:600;font-size:16px;cursor:pointer">${s.soakOn ? 'أوقف المطر' : 'ابدأ المطر'}</button>
    <button type="button" onClick=${function () { self.setState({ soakOn: false }); if (self.soakApi) self.soakApi.reset(); }} style=${btn + ';height:48px'}>من جديد</button>
-   <span style="font-size:15px;color:#667085">قيم توضيحية لأنواع الأرض، وليست قياسات من نابلس. يطبّق سَيل المعادلة نفسها على كل خلية، ببيانات الأرض المنشورة.</span>
+   <span style="font-size:15px;color:#667085">الأرقام هنا للتوضيح فقط، وليست قياسات من نابلس. أما الخريطة فتستخدم بيانات حقيقية لكل خلية.</span>
   </div>
  </div>
 </section>
@@ -282,7 +283,7 @@
 
 <section id="numbers" style="position:relative;z-index:5;background:#0B0D12;color:#fff">
  <div style="max-width:1240px;margin:0 auto;padding:104px 32px;display:flex;flex-direction:column;gap:44px">
-  <div style="display:flex;flex-direction:column;gap:10px"><span style="font-size:16px;font-weight:600;color:#8FA9FF">التحقق</span><h2 style=${h2}>بُني بعناية، وتحقّقنا منه مرتين.</h2></div>
+  <div style="display:flex;flex-direction:column;gap:10px"><span style="font-size:16px;font-weight:600;color:#8FA9FF">التحقق</span><h2 style=${h2}>كيف تحقّقنا من النتائج.</h2></div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:36px 48px">${NUMBERS.map(function (x, i) { return html`<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid #1F2430;padding-top:18px"><canvas ref=${self.tankRef[i]} role="img" aria-label=${x[0] + ' ' + x[1]} style="display:block;width:100%;height:130px"></canvas><span style="font-size:17px;color:#98A2B3">${x[1]}</span></div>`; })}</div>
  </div>
 </section>

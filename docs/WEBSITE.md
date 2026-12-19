@@ -37,7 +37,7 @@ The sketch from the meeting went S and R → Q, then Q compared with FHI, then a
 - no millimetre threshold, no level and no score is added, and it is never called a warning (decision T10 still holds: there are no flood records to validate one);
 - the school card still shows the two facts separately.
 
-Where: the home page step "حيث يجتمع الاثنان" (after "ماذا لو أمطرت؟", same rain amounts), and the map view "الاثنان معًا" on the assistant page, for a rain scenario or tomorrow's forecast. The rule is `SaylModel.both` in `engines/model.js`; `tests/test_web.py` checks it against `point_query.cell_report` for 10 rain amounts.
+Where: the home page step "حيث يجتمع الاثنان" (it opens at 50 mm if no rain amount was chosen) (after "ماذا لو أمطرت؟", same rain amounts), and the map view "الاثنان معًا" on the assistant page, for a rain scenario or tomorrow's forecast. The rule is `SaylModel.both` in `engines/model.js`; `tests/test_web.py` checks it against `point_query.cell_report` for 10 rain amounts.
 
 With the same rain on every cell, for the 323 schools: 50 mm gives 262 schools where both meet (185 Very high, 77 High), 15 with runoff only and 27 with high hazard only. Because 289 of the 323 schools are in High or Very high, this view is close to "runoff at the school" in Nablus.
 
@@ -54,6 +54,7 @@ The pages follow `docs/SCIENCE_SUMMARY.md` section 3:
 - The soil, rock and road panel uses example values and says so.
 - No sentence tells the visitor how to use the page ("drag", "click", "scroll"). Every button and control names what it does, for example the rain amounts "بلا مطر · 10 مم · 25 مم · 50 مم · 80 مم".
 - The pages say "خلية" (cell) for a 100 m square, as the assistant's answers do.
+- Every sentence speaks to the visitor: what they see and what it means for them. No project-internal or technical wording on the pages (no "the model computes", no Ia, no tool or program names, no reference to the professors' diagram); sources are named where a figure comes from a study.
 
 ## Tests
 

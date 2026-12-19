@@ -223,5 +223,7 @@ def test_website_is_arabic_and_gives_no_usage_instructions():
     js = static / "js"
     text = "\n".join(p.read_text(encoding="utf-8") for p in [js / "home.js", js / "app.js", js / "map3d.js", js / "engines" / "soak.js"])
     for phrase in ("Drag", "drag me", "Move your mouse", "Scroll down", "Keep scrolling", "Hover", "click a school", "Press and hold",
-                   "اسحب", "انقر", "حرّك", "مرّر", "اضغط", "اكتب سؤالك", "اكتب اسم"):
+                   "اسحب", "انقر", "حرّك", "مرّر", "اضغط", "اكتب سؤالك", "اكتب اسم",
+                   # the pages speak to the visitor, not about the project's internals
+                   "بأداة pytest", "(Ia)", "يحسب النموذج", "يبدأ النموذج", "مخطط د.", "بيانات المشروع"):
         assert phrase not in text, phrase

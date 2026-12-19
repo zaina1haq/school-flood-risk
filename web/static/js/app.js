@@ -63,7 +63,7 @@
           self.setState({ busy: false, msgs: self.state.msgs.concat([{ role: 'assistant', content: r.text || '', r: r, ids: ids }]), context: r.context || self.state.context,
             sel: ids.length === 1 ? ids[0] : null, mode: ids.length ? 'hazard' : self.state.mode });
         })
-        .catch(function () { self.setState({ busy: false, msgs: self.state.msgs.concat([{ role: 'assistant', content: 'تعذّر الاتصال بالخادم. تأكد أن الموقع يعمل ثم حاول مرة أخرى.', r: null, ids: [] }]) }); });
+        .catch(function () { self.setState({ busy: false, msgs: self.state.msgs.concat([{ role: 'assistant', content: 'تعذّر الاتصال الآن. حاول مرة أخرى بعد قليل.', r: null, ids: [] }]) }); });
     }
     back() { var self = this; this.setState({ wipe: true }); setTimeout(function () { try { sessionStorage.setItem('sayl-wipe', '1'); } catch (e) { } window.location.href = '/'; }, 600); }
     render(_, s) {
@@ -119,7 +119,7 @@
 <main style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
 <section aria-label="المحادثة" style="flex:0 1 440px;min-width:340px;background:#fff;border-left:1px solid #EAECF0;display:flex;flex-direction:column;height:calc(100vh - 64px);position:sticky;top:64px">
  <div style="flex:1;overflow:auto;padding:22px 20px;display:flex;flex-direction:column;gap:16px">
- ${s.msgs.length === 0 && html`<div style="display:flex;flex-direction:column;gap:6px"><h1 style="margin:0;font-size:24px;font-weight:700;line-height:1.4">مرحبًا، عن أي مدرسة تريد أن تعرف؟</h1><p style="margin:0;color:#475467">أجيب من بيانات المشروع والأبحاث، وأذكر المصدر.</p></div>
+ ${s.msgs.length === 0 && html`<div style="display:flex;flex-direction:column;gap:6px"><h1 style="margin:0;font-size:24px;font-weight:700;line-height:1.4">مرحبًا، عن أي مدرسة تريد أن تعرف؟</h1><p style="margin:0;color:#475467">أجيب من بيانات المدارس والمطر ومن الأبحاث، وأذكر مصدر كل معلومة.</p></div>
   <div style="display:flex;flex-direction:column;gap:10px">${SUGGEST.map(function (x) { return html`<button class="card" type="button" onClick=${function () { self.ask(x[0]); }} style="text-align:right;display:flex;flex-direction:column;padding:14px;border:1px solid #EAECF0;border-radius:14px;background:#fff;cursor:pointer"><span style="font-weight:600">${x[0]}</span><span style="font-size:13px;color:#667085">${x[1]}</span></button>`; })}</div>`}
  ${s.msgs.map(function (m, mi) {
     if (m.role === 'user') return html`<div style="align-self:flex-start;max-width:85%;background:#1F4BFF;color:#fff;border-radius:16px 16px 16px 6px;padding:10px 14px">${m.content}</div>`;
@@ -153,7 +153,7 @@
    <input id="ask" type="text" value=${s.text} onInput=${function (e) { self.setState({ text: e.target.value }); }} placeholder=${school ? 'سؤالك عن هذه المدرسة' : 'سؤالك عن المدارس أو المطر'} style="flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;padding:8px 10px" />
    <button type="submit" aria-label="إرسال" disabled=${s.busy} style=${'width:44px;height:44px;border-radius:10px;border:0;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;background:' + (s.busy ? '#98A2B3' : '#1F4BFF')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
   </div>
-  <span style="font-size:12px;color:#667085">أداة فحص، وليست توقعًا للفيضان ولا إنذارًا. عدم حساب جريان ليس ضمانًا للسلامة.</span>
+  <span style="font-size:12px;color:#667085">سَيل ليس توقعًا للفيضانات ولا إنذارًا، وعدم وجود جريان ليس ضمانًا للسلامة.</span>
  </form>
 </section>
 
@@ -164,7 +164,7 @@
    <button type="button" aria-pressed=${s.mode === 'hazard'} onClick=${function () { self.setState({ mode: 'hazard' }); }} style=${seg(s.mode === 'hazard')}>مؤشر خطر الفيضان</button>
    <button type="button" aria-pressed=${s.mode === 'both'} onClick=${function () { self.setState({ mode: 'both' }); }} style=${seg(s.mode === 'both')}>الاثنان معًا</button>
   </div>
-  <span style="font-size:14px;color:#475467">${s.mode === 'both' ? (uniform ? 'سيناريو افتراضي: ' + s.wi + ' مم على كل المحافظة' : (fok ? fc.label_ar : 'لا يوجد توقع للغد بعد')) + '. حيث يُحسب جريان وتكون فئة مؤشر خطر الفيضان «مرتفعة» أو «مرتفعة جدًا». ليس إنذارًا.' : s.mode === 'runoff' ? (uniform ? 'سيناريو افتراضي: ' + s.wi + ' مم على كل المحافظة (ليس توقعًا)' : (fok ? fc.label_ar : 'لا يوجد توقع للغد بعد')) + '. الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة.' : 'كل مربع 100 م. مؤشر خطر الفيضان (FHI): قابلية الأرض للفيضان على المدى الطويل، لا يتغير مع المطر.'}</span>
+  <span style="font-size:14px;color:#475467">${s.mode === 'both' ? (uniform ? 'سيناريو افتراضي: ' + s.wi + ' مم على كل المحافظة' : (fok ? fc.label_ar : 'لا يوجد توقع للغد بعد')) + '. الأحمر: يجري الماء على سطح الأرض، والأرض من الأكثر قابلية للفيضان. وهذا ليس إنذارًا.' : s.mode === 'runoff' ? (uniform ? 'سيناريو افتراضي: ' + s.wi + ' مم على كل المحافظة (ليس توقعًا)' : (fok ? fc.label_ar : 'لا يوجد توقع للغد بعد')) + '. الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة.' : 'قابلية الأرض للفيضان في كل خلية مساحتها 100 متر. وهي ثابتة لا تتغيّر مع المطر.'}</span>
  </div>
  <div style="height:calc(100vh - 64px - 170px);min-height:480px;position:relative;border-radius:20px;background:#fff;border:1px solid #EAECF0;overflow:hidden">
   <${Map3D} lang="ar" mode=${s.mode} rain=${s.wi} forecast=${!uniform && fok ? fc : null} highlight=${hl.join(',')} autorotate=${!hl.length} h="100%" onPick=${function (x) { if (x) self.setState({ sel: x.id }); }} />
@@ -183,36 +183,36 @@
   <div style=${'border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;background:' + (stKey ? ST[stKey][0] : '#F2F4F7')}>
    <span style="font-size:13px;color:#475467;font-weight:500">${fok ? fc.label_ar : 'توقع الغد'}</span>
    <span style=${'font-size:18px;font-weight:700;color:' + (stKey ? ST[stKey][1] : '#475467')}>${stKey ? stAr(map, stKey) : 'لا يوجد توقع للغد بعد'}</span>
-   <span style="font-size:13px;color:#344054">${sf && sf.R != null ? html`المطر المتوقع هنا <b>${sf.R} مم</b>${sf.Q > 0 ? html`، والجريان المحسوب <b>${sf.Q_ar}</b>` : ''}. ` : ''}يبدأ النموذج بحساب جريان في هذه الخلية عندما يزيد المطر على <b>${school.ia} مم</b>.</span>
-   <span style="font-size:12px;color:#667085">هذا عمق جريان متولد في الخلية، ولا يقول هل يصل الماء إلى المدرسة أو كم يكون عمقه.</span>
+   <span style="font-size:13px;color:#344054">${sf && sf.R != null ? html`المطر المتوقع هنا <b>${sf.R} مم</b>${sf.Q > 0 ? html`، والجريان المحسوب <b>${sf.Q_ar}</b>` : ''}. ` : ''}يبدأ الجريان في هذه الخلية عندما يزيد المطر على <b>${school.ia} مم</b>.</span>
+   <span style="font-size:12px;color:#667085">هذا ما يجري على سطح هذه الخلية وحدها، ولا يقول إن كان الماء سيصل إلى المدرسة أو كم يكون عمقه.</span>
   </div>
-  ${schoolBoth && html`<div style="border-radius:14px;padding:10px 14px;background:#FDE8E7;color:#B42318;font-weight:600;font-size:14px;line-height:1.7">يجتمع هنا الأمران: جريان محسوب عند المدرسة، وفئة خطر «${fhiAr(map, school.k)}»${uniform ? ' (سيناريو ' + s.wi + ' مم)' : ''}.</div>`}
+  ${schoolBoth && html`<div style="border-radius:14px;padding:10px 14px;background:#FDE8E7;color:#B42318;font-weight:600;font-size:14px;line-height:1.7">يجتمع هنا الأمران: يجري الماء في خلية المدرسة، وقابلية الأرض للفيضان «${fhiAr(map, school.k)}»${uniform ? ' (سيناريو ' + s.wi + ' مم)' : ''}.</div>`}
   <div style="border:1px solid #EAECF0;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
-   <span style="font-size:13px;color:#667085;font-weight:500">مؤشر خطر الفيضان (FHI): قابلية الأرض، لا يتغير مع المطر</span>
+   <span style="font-size:13px;color:#667085;font-weight:500">قابلية الأرض للفيضان (ثابتة لا تتغيّر مع المطر)</span>
    <span style=${'font-size:18px;font-weight:700;color:' + (CL[school.k] ? CL[school.k][1] : '#475467')}>${fhiAr(map, school.k)}${school.fhi != null ? html` <span dir="ltr" style="font-family:'Geist Mono',monospace;font-size:13px;color:#667085">FHI ${school.fhi}</span>` : ''}</span>
    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px">${[1, 2, 3, 4, 5].map(function (k) { return html`<span style=${'height:8px;border-radius:2px;background:' + (k <= school.k ? CL[k][0] : '#F2F4F7')}></span>`; })}</div>
   </div>
   ${curve && html`<figure style="margin:0;border:1px solid #EAECF0;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
-   <figcaption style="font-size:14px;font-weight:600">كم مم من الجريان يحسب النموذج في خلية المدرسة؟</figcaption>
+   <figcaption style="font-size:14px;font-weight:600">كم يجري من الماء في خلية المدرسة، حسب كمية المطر؟</figcaption>
    <svg viewBox="0 0 300 150" role="img" aria-label="منحنى الجريان المحسوب حسب كمية المطر" style="width:100%;height:auto;direction:ltr">
     <line x1="0" y1="130" x2="300" y2="130" stroke="#D0D5DD"/><line x1="0" y1="70" x2="300" y2="70" stroke="#F2F4F7"/><line x1="0" y1="10" x2="300" y2="10" stroke="#F2F4F7"/>
     <path d=${curve.d} fill="none" stroke="#1F4BFF" stroke-width="2.5" stroke-linejoin="round"/>
     <line x1=${curve.x} y1="10" x2=${curve.x} y2="130" stroke="#0B0D12" stroke-dasharray="3 3"/><circle cx=${curve.x} cy=${curve.y} r="5" fill="#1F4BFF" stroke="#fff" stroke-width="2"/>
     <text x="0" y="146" font-size="11" fill="#667085" font-family="Geist Mono, monospace">0</text><text x="300" y="146" font-size="11" fill="#667085" text-anchor="end" font-family="Geist Mono, monospace">100 mm</text><text x="4" y="66" font-size="11" fill="#667085" font-family="Geist Mono, monospace">20 mm</text>
    </svg>
-   ${s.wi > 0 && html`<span style="font-size:13px;color:#344054">${curve.q > 0 ? 'إذا أمطرت ' + s.wi + ' مم، يحسب النموذج هنا جريانًا قدره ' + curve.q.toFixed(1) + ' مم.' : 'إذا أمطرت ' + s.wi + ' مم، لا يحسب النموذج جريانًا في هذه الخلية.'}</span>`}
+   ${s.wi > 0 && html`<span style="font-size:13px;color:#344054">${curve.q > 0 ? 'إذا أمطرت ' + s.wi + ' مم، يجري هنا نحو ' + curve.q.toFixed(1) + ' مم.' : 'إذا أمطرت ' + s.wi + ' مم، تمتص الأرض هنا المطر كله.'}</span>`}
   </figure>`}
   <button type="button" onClick=${function () { self.ask('اعرض بطاقة المدرسة ' + school.ar); }} style="height:44px;border-radius:12px;border:0;background:#0B0D12;color:#fff;font-weight:600;cursor:pointer">اسأل المساعد عن هذه المدرسة</button>`
   : html`
   <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:#667085">محافظة نابلس</span><h2 style="margin:0;font-size:21px;font-weight:700;line-height:1.4">${!fc ? 'جارٍ قراءة التوقع…' : !fok ? 'لا يوجد توقع للغد بعد' : fcAll ? 'جريان محسوب عند ' + counts.runoff_at_school + ' مدرسة وضمن 500 م من ' + counts.runoff_nearby : 'لا جريان محسوب عند أي مدرسة ولا ضمن 500 م'}</h2>
-   ${fok && html`<span style="font-size:14px;color:#475467">مجموع المطر المتوقع ليوم ${fc.forecast_day} (بتوقيت فلسطين، نموذج ECMWF): ${fc.rain_min} إلى ${fc.rain_max} مم. أقل عتبة بين خلايا المدارس ${fc.lowest_threshold} مم.</span>`}
+   ${fok && html`<span style="font-size:14px;color:#475467">مجموع المطر المتوقع ليوم ${fc.forecast_day} (بتوقيت فلسطين، نموذج ECMWF): ${fc.rain_min} إلى ${fc.rain_max} مم. ويبدأ الجريان عند أول المدارس بعد ${fc.lowest_threshold} مم.</span>`}
    ${fc && !fok && html`<span style="font-size:14px;color:#475467">${fc.text_ar || ''} لا يُعرض توقع قديم على أنه توقع الغد.</span>`}
-   ${(fok || uniform) && html`<span style="font-size:14px;color:#B42318;font-weight:600">يجتمع الجريان عند المدرسة والخطر المرتفع عند ${bc.both} مدرسة${uniform ? ' (سيناريو ' + s.wi + ' مم)' : ''}.</span>`}
+   ${(fok || uniform) && html`<span style="font-size:14px;color:#B42318;font-weight:600">مدارس يجتمع فيها الأمران (جريان في خليتها، وأرض من الأكثر قابلية للفيضان): ${bc.both}${uniform ? ' (سيناريو ' + s.wi + ' مم)' : ''}.</span>`}
    <span style="font-size:13px;color:#667085">الجريان المحسوب لا يعني أن الماء يصل إلى المدرسة، وعدمه ليس ضمانًا للسلامة.</span></div>
-  <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><figcaption style="font-size:14px;font-weight:600">كم مطرًا تحتمل خلية كل مدرسة قبل أن يبدأ الجريان؟ (Ia)</figcaption>
+  <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><figcaption style="font-size:14px;font-weight:600">كم مليمترًا من المطر تمتص أرض كل مدرسة قبل أن يبدأ الجريان؟</figcaption>
    ${need.map(function (n) { return html`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="flex:0 0 64px;color:#475467"><span dir="ltr">${n[0]}</span> مم</span><span style="flex:1;height:16px;background:#F2F4F7;border-radius:4px;overflow:hidden;display:flex"><span style=${'width:' + (n[1] / needMax * 100).toFixed(1) + '%;background:#1F4BFF;border-radius:4px'}></span></span><span style="flex:0 0 30px;font-family:'Geist Mono',monospace;text-align:left">${n[1]}</span></div>`; })}
   </figure>
-  <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><figcaption style="font-size:14px;font-weight:600">المدارس حسب فئة مؤشر خطر الفيضان</figcaption>
+  <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><figcaption style="font-size:14px;font-weight:600">المدارس حسب قابلية الأرض للفيضان</figcaption>
    ${hz.map(function (z) { return html`<div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="flex:0 0 84px;color:#475467">${fhiAr(map, z[0])}</span><span style="flex:1;height:16px;background:#F2F4F7;border-radius:4px;overflow:hidden;display:flex"><span style=${'width:' + (z[1] / hzMax * 100).toFixed(1) + '%;background:' + CL[z[0]][0] + ';border-radius:4px'}></span></span><span style="flex:0 0 30px;font-family:'Geist Mono',monospace;text-align:left">${z[1]}</span></div>`; })}
   </figure>
   `}
