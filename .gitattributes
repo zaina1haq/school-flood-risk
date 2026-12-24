@@ -1,0 +1,5 @@
+# The data package checker compares this file's SHA-256 (DATA_MANIFEST.csv): keep LF line endings on every computer.
+rag/corpus/manifest.json text eol=lf
+
+# Windows batch files need CRLF line endings
+*.bat text eol=crlf

@@ -1,0 +1,5 @@
+﻿source,reference_date,schools_in_nablus,note
+PCBS (official),2024/2025,347,"all supervising authorities: government 282, UNRWA 15, private 50; excludes kindergartens"
+OSM/HOT (cleaned),snapshot 2026-12-02,231,"amenity=school + stand-alone building=school, de-duplicated; includes 14 Hebrew-named (Israeli settlement) schools; clipped to nablus_governorate.gpkg (COD-AB)"
+"OSM/HOT (cleaned), without Hebrew-named schools",snapshot 2026-12-02,217,closest to the PCBS scope; unnamed settlement schools cannot be identified
+MoE/UNICEF (official list),2015,323,official school codes (schid); clipped to COD-AB Nablus; PCBS for 2014/2015 counted 303; 215 of 323 have an OSM school within 150 m

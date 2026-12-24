@@ -1,0 +1,7 @@
+P_mm,condition,mean_Q_mm,pct_cells_with_runoff,volume_Mm3
+20,"dry (AMC-I, as given)",0.0,4.7,0.0
+40,"dry (AMC-I, as given)",0.3,17.4,1.4
+60,"dry (AMC-I, as given)",1.8,68.7,10.1
+80,"dry (AMC-I, as given)",5.3,91.8,30.1
+100,"dry (AMC-I, as given)",10.8,92.1,60.6
+160,"dry (AMC-I, as given)",35.7,92.8,201.4

@@ -1,0 +1,12 @@
+﻿check,value,expected
+schools in Nablus Governorate,323,323
+unique school codes (schid),323,323
+inside the master grid,323,323
+on a valid S cell,323,323
+on a valid FHI cell,323,323
+schools sharing exact coordinates with another school,2,reported
+schools sharing a 100 m cell with another school,41,reported
+with locality_code,93,93
+with locality_name,91,reported
+with name_en,319,reported
+authority_inferred government / UNRWA / private,303 / 15 / 5,reported (PCBS 2024/25: 282 / 15 / 50)

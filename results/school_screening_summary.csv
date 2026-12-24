@@ -1,0 +1,5 @@
+﻿,forecast local day,"R at schools, mm (min-max)",schools with Q > 0 at their cell,schools with runoff generated within 500 m,I2 500 m coverage ok / partial / insufficient,runoff_status at school / nearby / none / insufficient data,"closest school to runoff onset: min(Ia - R), mm"
+TEST_uniform50,"(scenario, not a forecast)",50.0-50.0,277,321,323/0/0,277/44/2/0,-32.0
+TEST_uniform80,"(scenario, not a forecast)",80.0-80.0,323,323,323/0/0,323/0/0/0,-62.0
+TEST_uniform100,"(scenario, not a forecast)",100.0-100.0,323,323,323/0/0,323/0/0/0,-82.0
+ecmwf_ifs_2026121106_for20261212,2026-12-12,0.1-2.7,0,0,323/0/0,0/0/323/0,15.3

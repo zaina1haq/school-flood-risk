@@ -1,0 +1,28 @@
+﻿point_row,name_pt,index_poly,name_poly,dist_m,decision
+15,Bazaria Secondary School For Boys- Under Construction,14,,17.5,same school: merged into polygon
+17,Bazaria Elemintary Mix School,16,,24.6,same school: merged into polygon
+30,Beita Secondary School For Boys,31,,40.6,same school: merged into polygon
+38,Aqraba Elemintary School For Boys,37,,7.0,same school: merged into polygon
+40,Aqraba Secondary School For Boys,39,,19.8,same school: merged into polygon
+49,Beita Girls Elementary School,50,,25.6,same school: merged into polygon
+53,Khawlah Bint Al Azwar For Girls,42,,13.6,same school: merged into polygon
+54,Khalid Bin Al Walid School For Boys,55,,21.2,same school: merged into polygon
+61,Oudala Elemintary Mix School (B),60,,11.4,same school: merged into polygon
+63,Oudala Elemintary Mix School (A),62,,3.3,same school: merged into polygon
+70,Awarta Elemintary School For Girls,71,,17.7,same school: merged into polygon
+116,Omar Bin Al Khatab School,117,,12.7,same school: merged into polygon
+118,Ainabous Secondary School For Girls,119,,19.2,same school: merged into polygon
+121,Huwara Boys Elementary School,123,,26.9,same school: merged into polygon
+122,Ainabous Secondary School For Boys,124,,19.6,same school: merged into polygon
+142,Rafidia Girls School,144,,39.9,different names: kept point; unnamed polygon dropped
+143,Kamal Junblat Secondary Girls School,144,,44.9,different names: kept point; unnamed polygon dropped
+148,مدرسه الفاطمية,147,,24.6,same school: merged into polygon
+150,Ibn Kotaybah Elemintary School For Boys,151,,21.6,same school: merged into polygon
+192,Sarrah Secondary School,193,,31.1,different names: kept point; unnamed polygon dropped
+194,Sarrah Secondary School For Girls,193,,28.7,different names: kept point; unnamed polygon dropped
+200,בית ספר שבי שומרון,199,,28.2,same school: merged into polygon
+202,Burqa Secondary School For Girls,201,Burqa Boys Middle School,16.6,different names: kept point
+204,Burqa Elemintary School,206,,47.6,different names: kept point; unnamed polygon dropped
+205,مدرسة برقة الاساسية للبنين,206,,11.6,different names: kept point; unnamed polygon dropped
+227,ישיבת ההסדר ברכת יוסף,228,,1.7,same school: merged into polygon
+230,בית ספר נחלת צבי,231,,4.4,same school: merged into polygon

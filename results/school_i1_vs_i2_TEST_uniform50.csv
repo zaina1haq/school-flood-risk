@@ -1,0 +1,5 @@
+﻿,I1 (school cell),I2 250 m,I2 500 m
+distinct values among 323 schools,5.0,88.0,203.0
+schools tied at the top value,175.0,63.0,15.0
+rank correlation with I1,,0.78,0.69
+schools whose value differs > 50 % from their own cell,,138.0,184.0
