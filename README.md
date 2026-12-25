@@ -137,7 +137,6 @@ This repository is a cleaned publication of the final system. Internal records (
 - **Zaina** ([@zaina1haq](https://github.com/zaina1haq))
 - **Basmala** ([@Baasmaala](https://github.com/Baasmaala))
 
-Both students developed the project together.
 
 ## Project Supervisor
 
